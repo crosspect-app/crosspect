@@ -101,6 +101,21 @@ async function go(t, b, c, v, opts){
   render();
   if (BV.v.length) scrollToSel(); else if (!opts.keepScroll) scrollTop();
 }
+/* Сменить перевод основного окна, оставшись на том же тексте: номера пересчитываются (Псалом 22 СП = Psalm 23).
+   Нет книги в одном из переводов или не загрузилось — номера остаются как были */
+async function switchTr(t){
+  const from = BV.t, b = BV.b, c = BV.c, v = BV.v.slice();
+  let nc = c, nv = v;
+  try {
+    const [a, z] = await Promise.all([trIndex(from), trIndex(t)]);
+    if (a[b] && z[b]){
+      const refs = mapVerses(a, z, b, c, v.length ? v : [1]).refs;
+      if (refs.length){ nc = refs[0][0]; if (v.length) nv = refs.filter(r => r[0] === nc).map(r => r[1]); }
+    }
+  } catch(e){}
+  if (BV.t !== from || BV.b !== b || BV.c !== c) return;   // пока грузилось, ушли в другое место
+  go(t, b, nc, nv, { keepScroll:true });
+}
 function setHash(replace){
   const hs = hashOf(BV.t, BV.b, BV.c, BV.v) + (BV.vpage ? '&s=1' : '');
   if (location.hash === hs) return;
@@ -330,7 +345,7 @@ function trList(adding){
       items.map(t => {
         const on = adding ? SIDE.cmp.includes(t.id) : t.id === BV.t;
         return h('button', { type:'button', class:'tr-row' + (on ? ' on' : ''), 'aria-pressed':String(on), disabled:adding && on,
-          onclick:() => { BV.sheet = null; if (adding){ addTr(t.id); render(); } else go(t.id, BV.b, BV.c, BV.v, { keepScroll:true }); } },
+          onclick:() => { BV.sheet = null; if (adding){ addTr(t.id); render(); } else switchTr(t.id); } },
         h('span', { class:'tr-name', text:t.label }), t.note ? h('span', { class:'tr-note', text:t.note }) : null,
           adding && on ? h('span', { class:'tr-note', text:'в списке' }) : null);
       }));

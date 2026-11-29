@@ -88,6 +88,24 @@ def test_every_psalm_verse_lands_on_text(browser, base_url):
     assert not bad, "\n".join(map(repr, bad))
 
 
+def pick_translation(pg, name):
+    pg.locator(".wh-tr").click()
+    pg.get_by_role("button", name=name, exact=True).click()
+
+
+def test_switch_translation_renumbers(browser, base_url):
+    ctx, pg = open_at(browser, base_url, "#t=ru&b=19&c=22")
+    pick_translation(pg, "King James Version")
+    pg.wait_for_function("location.hash === '#t=enk&b=19&c=23'")
+    pg.wait_for_function("document.querySelector('.vt').textContent.includes('my shepherd')")
+    pg.goto(base_url + "/bible/#t=ru&b=19&c=50&v=3")
+    pg.wait_for_function("document.querySelector('.sb-ref')?.textContent === 'Псалом 50:3'")
+    pick_translation(pg, "King James Version")
+    pg.wait_for_function("location.hash === '#t=enk&b=19&c=51&v=1'")
+    assert not pg.errors, pg.errors
+    ctx.close()
+
+
 # ----- боковые окна -----
 
 def test_side_follows_main(side):
@@ -148,10 +166,10 @@ def test_add_remove_reorder(side):
     assert side.locator(".tr-row", has_text="Новый русский перевод").is_disabled()
     side.locator(".tr-row", has_text="Современный русский перевод").click()
     assert order(side) == ["ru", "nrt", "enk", "srp"]
+    side.wait_for_selector(".cmp-row[data-t='srp'] .cmp-text")   # догрузка перерисовывает список и снимает фокус
     row(side, "srp").locator(".cmp-drag").focus()
     side.keyboard.press("ArrowUp")
     assert order(side) == ["ru", "nrt", "srp", "enk"]
-    side.wait_for_selector(".cmp-row[data-t='srp'] .cmp-text")
     a, z = row(side, "enk").locator(".cmp-drag").bounding_box(), row(side, "ru").bounding_box()
     side.mouse.move(a["x"] + 5, a["y"] + 5)
     side.mouse.down()
