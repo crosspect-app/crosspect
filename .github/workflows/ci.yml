@@ -98,10 +98,12 @@ jobs:
       - name: Собрать сайт
         run: |
           mkdir _site
-          cp -r index.html css js data img fonts _site/
+          cp -r index.html css js data img fonts bible _site/
           cp favicon.ico favicon.svg favicon-48.png favicon-192.png apple-touch-icon.png _site/
+          # Библия (этап 20.7.1): тексты по книгам из data/bibles/, в репозиторий не кладутся
+          python3 tools/bible_data.py _site/data/bible
           # номер выпуска в ссылках на файлы: браузер не смешает старые и новые файлы после обновления
-          sed -i "s/__BUILD__/${GITHUB_SHA::8}/g" _site/index.html
+          sed -i "s/__BUILD__/${GITHUB_SHA::8}/g" _site/index.html _site/bible/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
