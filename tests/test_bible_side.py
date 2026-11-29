@@ -1,0 +1,199 @@
+"""Этап 20.7.2: боковые окна, режим «Стих», нумерация переводов, страница стиха на телефоне."""
+import re
+
+import pytest
+
+from conftest import ENGINE
+from test_bible import AUTHOR, PHONE, bible_page, built  # noqa: F401  (built — сборка данных)
+
+
+def open_at(browser, base_url, hash, **opts):
+    ctx, pg = bible_page(browser, base_url, user=AUTHOR, hash=hash, **opts)
+    pg.wait_for_selector(".vt .v")
+    return ctx, pg
+
+
+def row(pg, tid):
+    return pg.locator(f".cmp-row[data-t='{tid}']").first
+
+
+def order(pg):
+    return pg.eval_on_selector_all(".win.side .cmp-row", "els => els.map(e => e.dataset.t)")
+
+
+@pytest.fixture
+def side(browser, base_url):
+    ctx, pg = open_at(browser, base_url, "#t=ru&b=43&c=1", viewport={"width": 1400, "height": 900})
+    pg.get_by_role("button", name="＋ Окно").click()
+    yield pg
+    assert not pg.errors, pg.errors
+    ctx.close()
+
+
+# ----- нумерация -----
+
+# (основной перевод, другой, книга, глава, стих, ожидаемые [глава, стих])
+PLACES = [
+    ("ru", "enk", 19, 22, 1, [[23, 1]]),
+    ("ru", "enk", 19, 50, 3, [[51, 1]]),                    # два стиха надписания
+    ("enk", "ru", 19, 51, 1, [[50, 1], [50, 2], [50, 3]]),
+    ("ru", "enk", 19, 9, 22, [[10, 1]]),
+    ("enk", "ru", 19, 10, 1, [[9, 22]]),
+    ("enk", "ru", 19, 9, 1, [[9, 1], [9, 2]]),
+    ("ru", "enk", 19, 113, 9, [[115, 1]]),
+    ("enk", "ru", 19, 116, 10, [[115, 1]]),
+    ("ru", "enk", 19, 147, 1, [[147, 12]]),
+    ("ru", "pl", 19, 50, 3, [[51, 3]]),                     # в польском надписание тоже считается
+    ("pl", "enk", 19, 23, 1, [[23, 1]]),
+    ("ru", "enk", 45, 14, 24, [[16, 25]]),
+    ("enk", "ru", 45, 16, 27, [[14, 26]]),
+    ("enk", "ukh", 29, 2, 28, [[3, 1]]),
+    ("ukh", "ru", 29, 4, 1, [[3, 1]]),
+    ("pl", "enk", 29, 3, 6, [[3, 1]]),
+    ("ru", "ukt", 39, 4, 1, [[3, 19]]),
+    ("ru", "enk", 43, 3, 16, [[3, 16]]),
+]
+
+
+def test_numbering(browser, base_url):
+    ctx, pg = open_at(browser, base_url, "#t=ru&b=43&c=1")
+    bad = pg.evaluate("""async places => {
+      const bad = [];
+      for (const [a, z, b, c, v, want] of places){
+        const got = mapVerses(await trIndex(a), await trIndex(z), b, c, [v]).refs;
+        if (JSON.stringify(got) !== JSON.stringify(want)) bad.push([a, z, b, c, v, JSON.stringify(got)]);
+      }
+      return bad;
+    }""", PLACES)
+    ctx.close()
+    assert not bad, "\n".join(map(repr, bad))
+
+
+def test_every_psalm_verse_lands_on_text(browser, base_url):
+    """Любой стих синодального псалма находится в западных и польских переводах."""
+    ctx, pg = open_at(browser, base_url, "#t=ru&b=43&c=1")
+    bad = pg.evaluate("""async () => {
+      const ru = await trIndex('ru'), bad = [];
+      for (const id of ['enk', 'pl', 'ukh', 'uk']){
+        const to = await trIndex(id), book = await bookText(id, 19);
+        for (const [c, n] of ru[19]) for (let v = 1; v <= n && c <= 150; v++){
+          if (id === 'ukh' && c === 90 && v === 16) continue;   // у Хоменка в этом псалме на стих меньше
+          const refs = mapVerses(ru, to, 19, c, [v]).refs;
+          if (!refs.some(([rc, rv]) => (book[rc] || []).some(x => x[0] === rv))) bad.push([id, c, v, JSON.stringify(refs)]);
+        }
+      }
+      return bad.slice(0, 15);
+    }""")
+    ctx.close()
+    assert not bad, "\n".join(map(repr, bad))
+
+
+# ----- боковые окна -----
+
+def test_side_follows_main(side):
+    assert side.locator(".win.side .cmp-empty").inner_text() == "Нажмите на стих в тексте."
+    side.locator(".vt .v[data-v='5']").click()
+    assert side.locator(".win.side .wh-ref").inner_text() == "1:5 · из основного"
+    assert order(side) == ["ru", "nrt", "bti", "enk"]
+    side.wait_for_function("document.querySelector(\".cmp-row[data-t='enk'] .cmp-text\")?.textContent.includes('light shineth')")
+    side.locator(".vt .v[data-v='6']").click()
+    assert side.locator(".win.side .wh-ref").inner_text().startswith("1:6")
+    side.keyboard.press("Escape")
+    assert side.locator(".win.side .cmp-row").count() == 0
+
+
+def test_two_windows_at_most_and_remembered(side):
+    side.get_by_role("button", name="＋ Окно").click()
+    assert side.locator(".win.side").count() == 2
+    assert side.get_by_role("button", name="＋ Окно").count() == 0
+    side.reload()
+    side.wait_for_selector(".vt .v")
+    assert side.locator(".win.side").count() == 2
+    side.locator(".win.side").first.get_by_role("button", name="Закрыть окно").click()
+    assert side.locator(".win.side").count() == 1
+    assert side.get_by_role("button", name="＋ Окно").count() == 1
+
+
+def test_pin_and_return(side):
+    side.locator(".vt .v[data-v='5']").click()
+    side.get_by_role("button", name="Закрепить").click()
+    side.locator(".bt-nav").get_by_role("button", name="Следующая глава").click()
+    side.wait_for_function("document.querySelector('.bt-place').textContent.startsWith('От Иоанна 2')")
+    side.locator(".vt .v[data-v='3']").click()
+    ref = side.locator(".win.side .wh-ref")
+    assert ref.inner_text() == "От Иоанна 1:5"
+    ref.click()   # место в боковом окне — основное переходит туда
+    side.wait_for_function("document.querySelector('.bt-place').textContent.startsWith('От Иоанна 1')")
+    side.wait_for_selector(".vt .v.on[data-v='5']")
+    side.get_by_role("button", name="Открепить").click()
+    assert side.locator(".win.side .wh-ref").inner_text() == "1:5 · из основного"
+
+
+def test_psalm_numbers_in_list(browser, base_url):
+    ctx, pg = open_at(browser, base_url, "#t=ru&b=19&c=22&v=1", viewport={"width": 1400, "height": 900})
+    pg.get_by_role("button", name="＋ Окно").click()
+    pg.wait_for_selector(".cmp-row[data-t='enk'] .cmp-text")
+    assert row(pg, "enk").locator(".cmp-ref").inner_text() == "Psalm 23:1"
+    assert "The LORD is my shepherd" in row(pg, "enk").locator(".cmp-text").inner_text()
+    assert row(pg, "nrt").locator(".cmp-ref").count() == 0
+    assert not pg.errors, pg.errors
+    ctx.close()
+
+
+def test_add_remove_reorder(side):
+    side.locator(".vt .v[data-v='1']").click()
+    row(side, "bti").get_by_role("button", name=re.compile("Убрать")).click()
+    assert order(side) == ["ru", "nrt", "enk"]
+    side.get_by_role("button", name="＋ Добавить перевод").click()
+    assert side.locator(".tr-row", has_text="Новый русский перевод").is_disabled()
+    side.locator(".tr-row", has_text="Современный русский перевод").click()
+    assert order(side) == ["ru", "nrt", "enk", "srp"]
+    row(side, "srp").locator(".cmp-drag").focus()
+    side.keyboard.press("ArrowUp")
+    assert order(side) == ["ru", "nrt", "srp", "enk"]
+    side.wait_for_selector(".cmp-row[data-t='srp'] .cmp-text")
+    a, z = row(side, "enk").locator(".cmp-drag").bounding_box(), row(side, "ru").bounding_box()
+    side.mouse.move(a["x"] + 5, a["y"] + 5)
+    side.mouse.down()
+    side.mouse.move(a["x"] + 5, z["y"] + 4, steps=8)
+    side.mouse.up()
+    assert order(side) == ["enk", "ru", "nrt", "srp"]
+    side.reload()
+    side.wait_for_selector(".win.side .cmp-row")
+    assert order(side) == ["enk", "ru", "nrt", "srp"]
+
+
+def test_differences(side):
+    side.locator(".vt .v[data-v='5']").click()
+    side.wait_for_selector(".cmp-row[data-t='nrt'] .cmp-text")
+    side.get_by_role("button", name="≠ Различия").click()
+    side.wait_for_selector(".cmp-row[data-t='nrt'] .df")
+    assert row(side, "ru").locator(".df").count() == 0     # первый по списку — с ним сравнивают
+    assert row(side, "enk").locator(".df").count() == 0    # единственный на английском
+    assert "свет" not in [w.strip(".,;").lower() for w in row(side, "nrt").locator(".df").all_inner_texts()]
+
+
+# ----- телефон -----
+
+def test_phone_verse_page(browser, base_url):
+    if ENGINE == "firefox":
+        pytest.skip("Firefox не умеет is_mobile")
+    ctx, pg = open_at(browser, base_url, "#t=ru&b=43&c=1", **PHONE)
+    pg.locator(".vt .v[data-v='51']").tap()
+    assert pg.locator(".vp-ref").inner_text() == "1:51"
+    assert "s=1" in pg.url
+    pg.wait_for_selector(".vpage .cmp-row[data-t='enk'] .cmp-text")
+    pg.get_by_role("button", name="Следующий стих").tap()
+    pg.wait_for_function("document.querySelector('.vp-ref').textContent === '2:1'")
+    pg.get_by_role("button", name="Предыдущий стих").tap()
+    pg.wait_for_function("document.querySelector('.vp-ref').textContent === '1:51'")
+    assert pg.evaluate("document.querySelector('.vpage').scrollWidth <= window.innerWidth")
+    pg.go_back()
+    pg.wait_for_selector(".vpage", state="detached")
+    assert pg.locator(".win.side").count() == 0
+    pg.locator(".vt .v").first.tap()
+    pg.get_by_role("button", name="‹ Глава").tap()
+    pg.wait_for_selector(".vpage", state="detached")
+    assert pg.locator(".selbar").count() == 0
+    assert not pg.errors, pg.errors
+    ctx.close()

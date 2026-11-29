@@ -279,6 +279,7 @@ def test_phone_strip_and_tap_select(browser, base_url):
     assert pg.locator(".bs-here").inner_text().lower() == "вы здесь"
     assert pg.locator(".bt-tr-abbr").inner_text() == "СП"
     pg.locator(".vt .v[data-v='16']").tap()
+    pg.get_by_role("button", name="Выделить несколько").tap()
     pg.locator(".vt .v[data-v='17']").tap()
     assert pg.locator(".sb-ref").inner_text() == "От Иоанна 3:16–17"
     pg.locator(".vt .v[data-v='16']").tap()

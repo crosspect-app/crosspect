@@ -143,6 +143,52 @@ body.at-gate::before{content:"";position:fixed;inset:0;background-image:var(--gr
 
 .toast{position:fixed;z-index:50;left:50%;top:calc(var(--top) + 12px);transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:var(--surface-3);border:1px solid var(--line-2);box-shadow:0 18px 50px rgba(0,0,0,.6);font-size:13px;max-width:calc(100vw - 24px)}
 
+/* боковые окна и режим «Стих» (этап 20.7.2) */
+.bw.split .win.main{flex:1.35}
+.bw.split .win.main .wb{padding-left:14px;padding-right:14px}
+.bw.split .chap-num{font-size:48px}
+.win.side .wh{gap:8px}
+.win.side .wb{padding:0 14px 110px}
+.wh-add{white-space:nowrap}
+.wh-ref{min-width:0;height:30px;padding:0 8px;border:0;border-radius:9px;background:none;font:600 12px/1 var(--head);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wh-ref:hover{background:var(--surface-2)}
+.wh-from{font:400 12px/1 'Inter',sans-serif;color:var(--faint)}
+.wh-pin,.wh-x{width:30px;height:30px;flex:none;border-radius:50%;border:0;background:none;color:var(--muted)}
+.wh-pin{font-size:17px}
+.wh-pin:hover:not(:disabled),.wh-x:hover{background:var(--surface-2);color:var(--text)}
+.wh-pin.on,.wh-pin.on:hover{background:var(--accent);color:var(--on-accent)}
+.wh-pin:disabled{opacity:.3}
+.cmp-tools{display:flex;justify-content:flex-end;padding:10px 0 2px}
+.cmp-diff{height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);background:none;font-size:12px;color:var(--muted)}
+.cmp-diff.on{border-color:var(--accent);color:var(--accent);background:var(--warn-bg)}
+.cmp-row{padding:8px 0 12px;border-bottom:1px solid var(--line)}
+.cmp-row.drag{opacity:.6;background:var(--surface-2)}
+.cmp-h{display:flex;align-items:center;gap:6px;min-height:28px}
+.cmp-drag{width:24px;height:28px;flex:none;padding:0;border:0;border-radius:7px;background:none;color:var(--faint);cursor:grab;touch-action:none}
+.cmp-name{font:600 11px/1.3 var(--head);text-transform:uppercase;letter-spacing:.04em;color:var(--accent);min-width:0}
+.cmp-ref{font-size:12px;color:var(--faint)}
+.cmp-x{margin-left:auto;width:28px;height:28px;flex:none;border:0;border-radius:50%;background:none;color:var(--faint);font-size:12px}
+.cmp-x:hover,.cmp-drag:hover{background:var(--surface-2);color:var(--text)}
+.cmp-text{margin:4px 0 0;font:400 17px/1.62 var(--book);color:#efe6da;hyphens:auto;-webkit-hyphens:auto}
+.cmp-text .vn{margin-right:.2em;font:600 10px/0 var(--head);color:var(--accent);opacity:.75}
+.df{background:rgba(255,222,89,.22);color:inherit;border-radius:3px}
+.cmp-msg{margin:4px 0;font:400 13px/1.55 'Inter','Segoe UI',Arial,sans-serif;color:var(--muted)}
+.cmp-empty{padding-top:14px}
+.cmp-warn{margin:6px 0 0;font-size:12px;line-height:1.5;color:var(--faint)}
+.link{padding:0;border:0;background:none;text-decoration:underline;color:var(--text)}
+.cmp-add{margin-top:12px;height:36px;padding:0 14px;border-radius:999px;border:1px dashed var(--line-2);background:none;color:var(--muted);font-size:13px}
+.cmp-add:hover{color:var(--text);border-color:#555}
+.tr-row:disabled{cursor:default}
+
+.cmp-ref{white-space:nowrap}
+.wh .mode-pill{flex:none}
+/* узкое окно с боковыми: убираем второстепенное, чтобы место стиха читалось */
+@media (min-width:761px) and (max-width:1100px){
+  .bw.split{gap:8px;padding:8px}
+  .bw.split .wh{gap:4px;padding:0 8px}
+  .bw.split .wh-from,.bw.split .win.main .wh-flow:not(.wh-add){display:none}
+}
+
 /* полоса книги — только на телефоне */
 .bstrip{display:none}
 
@@ -184,6 +230,20 @@ body.at-gate::before{content:"";position:fixed;inset:0;background-image:var(--gr
   .sh-body{padding:6px 16px calc(22px + env(safe-area-inset-bottom))}
   .sh-head{padding:12px 10px 8px 16px}
   .umenu{top:calc(var(--top) + env(safe-area-inset-top) - 4px)}
+  /* страница стиха: прокручивается целиком, стих закреплён сверху */
+  body.at-verse{overflow:hidden}
+  .vpage{position:fixed;inset:0;z-index:28;overflow:auto;overscroll-behavior:contain;background:var(--bg)}
+  .vp-top{position:sticky;top:0;z-index:2;padding-top:env(safe-area-inset-top);background:var(--bg);border-bottom:1px solid var(--line)}
+  .vp-bar{display:flex;align-items:center;gap:2px;height:var(--top);padding:0 8px}
+  .vp-back{height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);background:none;color:var(--muted)}
+  .vp-bar .nav-btn{width:40px;height:40px}
+  .vp-ref{min-width:52px;text-align:center;font:600 14px/1 var(--head);color:var(--accent)}
+  .vp-verse{max-height:34vh;max-height:34dvh;overflow:auto;padding:2px 16px 12px}
+  .vp-name{font-size:12px;color:var(--faint)}
+  .vp-text{margin:4px 0 0;font:400 18.5px/1.6 var(--book);color:#efe6da}
+  .vp-body{padding:14px 16px calc(40px + env(safe-area-inset-bottom))}
+  .cmp-drag{width:32px;height:36px}
+  .cmp-x{width:36px;height:36px}
 }
 /* сплошной текст на телефоне переключается в шапке окна, которой там нет: столбиком всегда */
 @media (max-width:760px){
