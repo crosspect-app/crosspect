@@ -43,7 +43,7 @@ def test_background_click_and_escape_clear_selection(page, sermon):
     assert page.locator(".side .ly-card.on").count() == 1 and page.locator(".stage .pic-hit.sel").count() == 1
     # щелчок по пустому фону слайда (вне рамок) — выделение снято
     bx = page.locator(".stage .stage-slide").bounding_box()
-    page.mouse.click(bx["x"] + 4, bx["y"] + 4)
+    page.mouse.click(bx["x"] + 4, bx["y"] + bx["height"] / 2)   # у левого края, не в углу: углы слайда скруглены, и в Firefox щелчок в самый угол идёт мимо слайда
     assert sel(page) is None
     assert page.locator(".side .ly-card.on").count() == 0 and page.locator(".side .ly-body").count() == 0
     assert page.locator(".stage .pic-hit.sel").count() == 0
