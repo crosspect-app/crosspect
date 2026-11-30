@@ -215,3 +215,20 @@ def test_phone_verse_page(browser, base_url):
     assert pg.locator(".selbar").count() == 0
     assert not pg.errors, pg.errors
     ctx.close()
+
+
+def test_many_translations_load_once(side):
+    """Много переводов: каждый файл грузится один раз, перерисовок немного (была лавина и зависание)."""
+    side.evaluate("""() => {
+      window.__loads = {}; window.__paints = 0;
+      const wrap = (name) => { const f = window[name]; window[name] = (...a) => { const k = name + a.join('/'); __loads[k] = (__loads[k] || 0) + 1; return f(...a); }; };
+      const rp = repaintSides; window.repaintSides = () => { __paints++; return rp(); };
+      wrap('trIndex'); wrap('bookText');
+    }""")
+    side.locator(".vt .v[data-v='5']").click()
+    ids = ["ru", "nrt", "bti", "pls", "ukn", "ukh", "enk", "plp", "uk", "ene"]
+    side.evaluate(f"SIDE.cmp = {ids}; saveSides(); repaintSides()")
+    side.wait_for_function("![...document.querySelectorAll('.win.side .cmp-msg')].some(m => m.textContent.startsWith('Загружаю'))", timeout=15000)
+    loads = side.evaluate("__loads")
+    assert all(n == 1 for k, n in loads.items() if k.startswith("bookText")), loads
+    assert side.evaluate("__paints") < 40

@@ -24,10 +24,24 @@ function saveSides(){
 }
 
 /* index.json или книга: готовое значение, иначе null (загрузка начата, по окончании окна перерисуются) */
+/* Загрузка начинается один раз на файл: без PENDING каждая перерисовка добавляла новый обработчик,
+   и с несколькими переводами перерисовки множились лавиной (окно «Загружаю…» висело, вкладка зависала) */
+const PENDING = {};
 function ready(cache, key, load){
   if (cache[key]) return cache[key];
-  if (!FAILED[key]) load().then(d => { cache[key] = d; repaintSides(); }, () => { FAILED[key] = true; repaintSides(); });
+  if (!FAILED[key] && !PENDING[key]){
+    PENDING[key] = true;
+    load().then(d => { cache[key] = d; }, () => { FAILED[key] = true; })
+      .then(() => { delete PENDING[key]; repaintSoon(); });
+  }
   return null;
+}
+/* Несколько файлов пришли почти одновременно — одна перерисовка */
+let repaintQueued = false;
+function repaintSoon(){
+  if (repaintQueued) return;
+  repaintQueued = true;
+  requestAnimationFrame(() => { repaintQueued = false; repaintSides(); });
 }
 const idxNow = t => ready(IDXR, t, () => trIndex(t));
 const bookNow = (t, b) => ready(BOOKR, t + '/' + b, () => bookText(t, b));
