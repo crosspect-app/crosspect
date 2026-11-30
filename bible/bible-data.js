@@ -72,12 +72,14 @@ function findPlaces(t, query){
   const m = /^(.+?)\s*(\d+)(?:\s*[:\s]\s*([\d,\s–—-]+))?$/.exec(q);   // «ин 3:16» и «мф 2 5»
   let name = q, c = 0, v = [];
   if (m && /[^\d\s]/.test(m[1])){ name = m[1].trim(); c = +m[2]; v = m[3] ? parseSel(m[3]) : []; }
-  const out = [];
+  const out = [], byWord = [];
   BOOK_SEQ.forEach(b => {
     const names = [bookName(t, b), bookRefName(t, b), BOOKS.ru[b - 1], ABBR[b - 1]].map(normName);
     if (names.some(n => n.startsWith(name) || n.replace(/ /g, '').startsWith(name.replace(/ /g, '')))) out.push({ b, c, v });
+    /* «иоанн» — «От Иоанна», «1 Иоанна»…: начало любого слова названия (после совпадений с начала) */
+    else if (!/^\d/.test(name) && names.some(n => n.split(' ').some(w => w.startsWith(name)))) byWord.push({ b, c, v });
   });
-  return out;
+  return out.concat(byWord);
 }
 
 /* Адрес страницы: #t=ru&b=43&c=1&v=5-7 */

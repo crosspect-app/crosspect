@@ -332,8 +332,6 @@ function sideWindow(w, i){
   }
   const head = h('div', { class:'wh', title:SIDE.wins.length > 1 ? 'Перетащите за шапку, чтобы поменять окна местами' : null, onpointerdown:e => startSwap(e, i) },
     h('span', { class:'wh-kind', text:KINDS[w.kind] }), tools, ref, h('div', { class:'sp' }),
-    chap ? sideBtn('wh-pin wh-sync' + (SIDE.sync ? ' on' : ''), SIDE.sync ? 'Прокручивать отдельно' : 'Прокручивать вместе с основным', '⇅',
-      () => { SIDE.sync = !SIDE.sync; saveSides(); repaintSides(); syncScroll(); }, { 'aria-pressed':String(SIDE.sync) }) : null,
     chap ? null : sideBtn('wh-pin' + (w.pin ? ' on' : ''), w.pin ? 'Открепить' : 'Закрепить', '⚲', () => togglePin(i),
       { disabled:!place, 'aria-pressed':String(!!w.pin), title:w.pin ? 'Открепить: показывать выделенное в основном окне' : 'Закрепить это место' }),
     sideBtn('wh-x', 'Закрыть окно', '✕', () => closeSide(i)));

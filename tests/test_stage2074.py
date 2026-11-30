@@ -113,8 +113,8 @@ def test_chapter_mode_aligned_with_other_numbering(browser, base_url):
     # наведение — подсветка в обоих окнах
     pg.locator(".win.main .vt .v[data-v='4']").hover()
     assert "hl" in pg.locator(".win.side .vt.al .v[data-v='4']").get_attribute("class").split()
-    # ⇅ — прокрутка вместе
-    pg.get_by_role("button", name="Прокручивать вместе с основным").click()
+    # прокрутка всегда вместе с основным, кнопки нет
+    assert pg.locator(".wh-sync").count() == 0
     pg.locator(".win.main .wb").evaluate("e => { e.scrollTop = 320; e.dispatchEvent(new Event('scroll')); }")
     pg.wait_for_function("document.querySelector('.win.side .wb').scrollTop > 100")
     # нажатие на строку — стих выделяется в основном
@@ -163,6 +163,13 @@ def test_find_by_typing_and_recent(browser, base_url):
     assert pg.locator(".find-it b").first.inner_text() == "От Матфея 2:5"
     pg.keyboard.press("Escape")
     assert pg.locator(".find-wrap").count() == 0
+    # слово из середины названия: «иоанн» — От Иоанна, потом послания
+    pg.keyboard.press("Control+k")
+    pg.keyboard.type("иоанн")
+    pg.wait_for_function("document.querySelectorAll('.find-it').length >= 4")
+    assert [b.split(" 1")[0] for b in pg.locator(".find-it b").all_inner_texts()][:4] == ["От Иоанна", "1 Иоанна", "2 Иоанна", "3 Иоанна"]
+    pg.keyboard.type(" 3 16")
+    pg.wait_for_function("document.querySelector('.find-it b')?.textContent === 'От Иоанна 3:16'")
     assert not pg.errors, pg.errors
     ctx.close()
 

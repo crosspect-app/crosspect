@@ -156,7 +156,7 @@ function progress(){
 }
 window.addEventListener('scroll', () => { progress(); }, { passive:true });
 
-/* ----- «Переводы → Глава»: строки выровнены по стихам основного, ⇅ — прокрутка вместе ----- */
+/* ----- «Переводы → Глава»: строки выровнены по стихам основного и прокручиваются вместе с ним ----- */
 let alignT = 0;
 const alignSoon = () => { clearTimeout(alignT); alignT = setTimeout(align, 30); };
 function align(){
@@ -174,7 +174,7 @@ if (document.fonts) document.fonts.ready.then(() => alignSoon());
 let syncLock = false;
 function syncScroll(){
   const m = winBody();
-  if (!SIDE.sync || !m || syncLock || narrow()) return;
+  if (!m || syncLock || narrow()) return;   // «Глава» всегда прокручивается вместе с основным (Виталий, 30 ноября)
   const top = m.getBoundingClientRect().top + 8;
   const v = Array.from(m.querySelectorAll('.vt .v')).find(x => x.getBoundingClientRect().bottom > top);
   if (!v) return;
