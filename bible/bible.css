@@ -367,7 +367,7 @@ body.swapping,body.swapping *{cursor:grabbing!important;user-select:none}
 @media (hover:none){ .vt{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none} }
 .win.main .vt{touch-action:pan-y}
 @media (prefers-reduced-motion:reduce){
-  .vt.in-r,.vt.in-l,.chap-n>span,.cpy,.find-wrap{animation:none}
+  .vt.in-r,.vt.in-l,.chap-n>span,.find-wrap{animation:none}
   .win.side,.cmp-row,.prog{transition:none}
 }
 
@@ -376,9 +376,12 @@ body.swapping,body.swapping *{cursor:grabbing!important;user-select:none}
 .tb .wh-flow{flex:none;height:34px}
 .win.main{box-shadow:inset 0 2px 0 var(--accent)}
 .win.main .wh{height:52px;gap:8px}
-.cpy{flex:none;display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--accent);background:var(--warn-bg);color:var(--accent);font:600 12px/1 var(--head);white-space:nowrap;animation:pop-in .15s ease-out}
-.cpy:hover{background:rgba(255,222,89,.2)}
-.cpy i{font-style:normal;font-size:14px}
+/* ⧉ при наведении на стих — слева от номера */
+.hcp{position:absolute;left:-26px;top:calc(3px + var(--vsize,17px) * (var(--vlh,1.62) - 1) / 2 - 5px);width:24px;height:24px;padding:0;border:0;border-radius:7px;background:none;color:var(--muted);font-size:13px;line-height:1}
+.hcp:hover{opacity:1;color:var(--accent);background:var(--surface-2)}
+.vt.flow .hcp{display:none}
+@media (min-width:761px){ .vt{padding-left:26px} }   /* место для ⧉ слева от номера */
+@media (hover:none){ .hcp{display:none} }
 .win.side .wh{height:52px}
 .wh-ctr{display:inline-flex;align-items:center;min-width:0;height:30px;padding:0 10px;border:0;border-radius:9px;background:none;font-weight:500;color:var(--text);white-space:nowrap}
 .wh-ctr:hover{background:var(--surface-2)}

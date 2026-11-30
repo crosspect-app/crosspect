@@ -175,15 +175,15 @@ def test_select_and_copy(bible, browser):
     assert sel(bible) == "От Иоанна 1:1–3"
     assert "v=1-3" in bible.url
     assert bible.locator(".selbar").count() == 0             # без плашки внизу
-    assert bible.locator(".win.main .cpy").inner_text().endswith("Копировать Ин 1:1–3")   # кнопка в шапке основного окна
-    bible.locator(".win.main .cpy").click()
+    bible.locator(".vt .v[data-v='2']").hover()                 # ⧉ при наведении; стих в выделении — копируется весь отрывок
+    bible.locator(".vt .v[data-v='2'] .hcp").click()
     bible.wait_for_function("document.querySelector('.toast')?.textContent === 'Скопировано: Ин 1:1–3 (СП)'")
     text = bible.evaluate("navigator.clipboard.readText()")
     lines = text.split("\n")
     assert lines[0].startswith("1 В начале было Слово") and lines[2].startswith("3 Все чрез Него")
     assert lines[-1] == "От Иоанна 1:1–3 (Синодальный)"
     bible.keyboard.press("Escape")
-    assert bible.locator(".vt .v.on").count() == 0 and bible.locator(".cpy").count() == 0
+    assert bible.locator(".vt .v.on").count() == 0
 
 
 def test_click_toggles_single_verse(bible):
@@ -204,7 +204,7 @@ def test_drag_selects_one_block_and_ctrl_c(bible, browser):
     bible.mouse.move(z["x"] + 60, z["y"] + 8, steps=6)
     bible.mouse.up()
     assert sel(bible) == "От Иоанна 1:3–6" and bible.locator(".vt .v.on").count() == 4
-    assert bible.locator(".win.main .wh .cpy").inner_text().endswith("Копировать Ин 1:3–6")
+    assert bible.locator(".win.main .wh .cpy").count() == 0   # без кнопки в шапке
     assert bible.evaluate("String(getSelection())") == ""      # буквы не выделились
     bible.locator(".vt .v[data-v='8']").click(modifiers=["Shift"])
     assert sel(bible) == "От Иоанна 1:3–8"

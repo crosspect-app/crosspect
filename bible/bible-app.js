@@ -274,8 +274,8 @@ function selText(){
   const map = new Map(BV.chap), many = BV.v.length > 1;
   return BV.v.map(n => (many ? n + ' ' : '') + (map.get(n) || '')).join('\n') + '\n' + placeRef(BV.t, BV.b, BV.c, BV.v) + ' (' + trLabel(BV.t) + ')';
 }
-async function copySel(){
-  const text = selText();
+const copySel = () => copyText(selText(), shortRef(BV.t, BV.b, BV.c, BV.v) + ' (' + trAbbr(BV.t) + ')');
+async function copyText(text, label){
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; }
   catch(e){
@@ -283,7 +283,7 @@ async function copySel(){
     try { ok = document.execCommand('copy'); } catch(e2){}
     ta.remove();
   }
-  toast(ok ? 'Скопировано: ' + shortRef(BV.t, BV.b, BV.c, BV.v) + ' (' + trAbbr(BV.t) + ')' : 'Не получилось скопировать');
+  toast(ok ? 'Скопировано: ' + label : 'Не получилось скопировать');
   BV.multi = false;
 }
 function scrollToSel(){

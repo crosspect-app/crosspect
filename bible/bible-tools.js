@@ -60,7 +60,7 @@ function selectVerse(n){
 }
 function mouseSelect(e){
   const el = e.target.closest('.v');
-  if (!el || e.button !== 0 || e.target.closest('.cp')) return;
+  if (!el || e.button !== 0 || e.target.closest('.hcp')) return;
   e.preventDefault();   // протяжка выделяет стихи, а не буквы
   const n = +el.dataset.v, only = BV.v.length === 1 && BV.v[0] === n;
   const anchor = e.shiftKey && BV.anchor ? BV.anchor : n;
@@ -81,13 +81,22 @@ function mouseSelect(e){
   };
   window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
 }
-/* «⧉ Копировать Иуд 1:3» в шапке основного окна — только когда что-то выделено (вариант А, Виталий 30 ноября) */
-const copyBtn = () => BV.v.length && BV.chap ? h('button', { type:'button', class:'cpy', title:'Копировать (Ctrl+C)', onclick:() => copySel() },
-  h('i', { 'aria-hidden':'true', text:'⧉' }), 'Копировать ' + shortRef(BV.t, BV.b, BV.c, BV.v)) : null;
+/* ⧉ при наведении на стих, слева от номера, в любом окне (Виталий, 30 ноября: кнопка в шапке — слишком крупно).
+   Основное окно: стих внутри выделения — весь отрывок, иначе этот стих; «Глава» — стих этого перевода */
+const hoverCopy = h('button', { type:'button', class:'hcp', title:'Копировать (Ctrl+C — выделенное)', 'aria-label':'Копировать стих',
+  onpointerdown:e => e.stopPropagation(), onclick:e => { e.stopPropagation(); copyHovered(hoverCopy.parentNode); } }, '⧉');
+function copyHovered(v){
+  if (!v || !v.dataset.v) return;
+  const n = +v.dataset.v;
+  if (v.closest('.win.main')){
+    if (BV.v.includes(n)) return copySel();
+    const text = (new Map(BV.chap || [])).get(n) || '';
+    return copyText(text + '\n' + placeRef(BV.t, BV.b, BV.c, [n]) + ' (' + trLabel(BV.t) + ')', shortRef(BV.t, BV.b, BV.c, [n]) + ' (' + trAbbr(BV.t) + ')');
+  }
+  if (v.dataset.ctext) copyText(v.dataset.ctext + '\n' + v.dataset.cref + ' (' + trLabel(v.dataset.ct) + ')', v.dataset.cshort + ' (' + trAbbr(v.dataset.ct) + ')');
+}
 function placeCopyBtn(){
-  const old = document.querySelector('.win.main .wh .cpy'), nu = copyBtn(), prog = document.querySelector('.win.main .wh .prog');
-  if (old) old.remove();
-  if (nu && prog) prog.before(nu);
+  if (hoverCopy.isConnected && !hoverCopy.parentNode.isConnected) hoverCopy.remove();
 }
 
 /* ----- телефон: нажатие выделяет стих, долгое нажатие — меню, свайп — соседняя глава ----- */
@@ -192,9 +201,11 @@ document.addEventListener('mouseover', e => {
   if (!document.querySelector('.win.main') || narrow()) return;
   const v = e.target.closest && e.target.closest('.vt .v[data-v]');
   const prev = document.querySelectorAll('.vt .v.hl');
-  if (!v){ prev.forEach(x => x.classList.remove('hl')); return; }
+  if (!v){ prev.forEach(x => x.classList.remove('hl')); if (!(e.target.closest && e.target.closest('.hcp'))) hoverCopy.remove(); return; }
   prev.forEach(x => { if (x.dataset.v !== v.dataset.v) x.classList.remove('hl'); });
   document.querySelectorAll('.vt .v[data-v="' + v.dataset.v + '"]').forEach(x => { if (x !== v && x.closest('.win') !== v.closest('.win')) x.classList.add('hl'); });
+  if (v.closest('.win.main') || v.dataset.ctext){ if (hoverCopy.parentNode !== v) v.prepend(hoverCopy); }
+  else hoverCopy.remove();
 });
 
 /* ----- поиск: Ctrl+K или просто начать печатать («мф 2 5», «ин 3:16»), пусто — недавние ----- */

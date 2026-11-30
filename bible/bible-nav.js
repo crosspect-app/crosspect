@@ -294,9 +294,9 @@ function toolBar(){
     h('span', { class:'wh-sep', 'aria-hidden':'true' }), chapterButton(1)];
   return h('div', { class:'tb', role:'toolbar', 'aria-label':'Книга и глава' }, nav, h('div', { class:'sp' }), aa, add);
 }
-/* Шапка основного окна: перевод и «Копировать», когда есть выделение; жёлтая линия сверху — основное окно */
+/* Шапка основного окна: перевод; жёлтая линия сверху — основное окно. Копировать — ⧉ при наведении на стих (bible-tools.js) */
 function mainHead(){
   const tr = h('button', { type:'button', class:'wh-tr', 'aria-haspopup':'dialog', title:'Перевод', onclick:() => openSheet('tr') },
     h('span', { class:'wh-tr-full', text:trLabel(BV.t) }), h('span', { class:'wh-tr-abbr', text:(TR.byId[BV.t] || {}).abbr || trLabel(BV.t) }), h('span', { class:'caret', text:'▾' }));
-  return h('div', { class:'wh' }, tr, h('div', { class:'sp' }), copyBtn(), h('div', { class:'prog', 'aria-hidden':'true' }));
+  return h('div', { class:'wh' }, tr, h('div', { class:'sp' }), h('div', { class:'prog', 'aria-hidden':'true' }));
 }

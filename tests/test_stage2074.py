@@ -117,6 +117,14 @@ def test_chapter_mode_aligned_with_other_numbering(browser, base_url):
     assert pg.locator(".wh-sync").count() == 0
     pg.locator(".win.main .wb").evaluate("e => { e.scrollTop = 320; e.dispatchEvent(new Event('scroll')); }")
     pg.wait_for_function("document.querySelector('.win.side .wb').scrollTop > 100")
+    # ⧉ при наведении на строку «Главы» копирует стих этого перевода
+    if ENGINE == "chromium":
+        pg.context.grant_permissions(["clipboard-read", "clipboard-write"])
+        pg.locator(".win.side .vt.al .v[data-v='3']").hover()
+        pg.locator(".win.side .vt.al .v[data-v='3'] .hcp").click()
+        pg.wait_for_function("document.querySelector('.toast')?.textContent === 'Скопировано: Psalm 51:1 (KJV)'")
+        assert pg.evaluate("navigator.clipboard.readText()").startswith("Have mercy upon me")
+        assert sel(pg) == ""   # нажатие на ⧉ не выделяет стих
     # нажатие на строку — стих выделяется в основном
     pg.locator(".win.side .vt.al .v[data-v='6']").click()
     assert sel(pg) == "Псалом 50:6"

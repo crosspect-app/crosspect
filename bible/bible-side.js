@@ -204,7 +204,10 @@ function chapterSide(w){
     cur = nw[nw.length - 1][0]; last = nw[nw.length - 1];
     const differs = nw[0][1] !== n || nw[0][0] !== BV.c;
     const text = nw.map((r, k) => [k ? h('sup', { class:'sx', text:String(r[1]) }) : null, ((book[r[0]] || []).find(x => x[0] === r[1]) || [0, ''])[1] || '—', ' ']);
-    rows.push(h('div', { class:'v' + (band ? ' hb' : '') + (BV.v.includes(n) ? ' sel2' : ''), 'data-v':String(n) }, band,
+    const ctext = nw.map(r => ((book[r[0]] || []).find(x => x[0] === r[1]) || [0, ''])[1]).join(nw.length > 1 ? ' ' : '');
+    const cv = nw.filter(r => r[0] === nw[0][0]).map(r => r[1]);
+    rows.push(h('div', { class:'v' + (band ? ' hb' : '') + (BV.v.includes(n) ? ' sel2' : ''), 'data-v':String(n),
+      'data-ct':id, 'data-ctext':ctext, 'data-cref':placeRef(id, BV.b, nw[0][0], cv), 'data-cshort':shortRef(id, BV.b, nw[0][0], cv) }, band,
       h('span', { class:'vn' + (differs ? ' d' : ''), title:differs ? 'У ' + trAbbr(id) + ' это ' + nw[0][0] + ':' + nw[0][1] + ', у ' + trAbbr(BV.t) + ' — ' + BV.c + ':' + n : null, text:String(nw[0][1]) }), text));
   }
   /* стихи этого перевода после последнего сопоставленного — у основного их нет */
