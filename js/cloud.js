@@ -11,7 +11,7 @@ const BUILD_ID = (document.currentScript && /[?&]v=([^&]+)/.exec(document.curren
 const FIREBASE_VERSION = '13.1.0';
 const ROLE_NAMES = { admin:'админ', editor:'редактор', preacher:'автор' };   // в данных и правилах роль автора — preacher
 
-/* mode: wait — подключаемся, out — не вошли, noaccess — почты нет ни в одном пространстве, nospaces — админ, но пространств
+/* mode: wait — подключаемся, out — не вошли, noaccess — почты нет ни в одном пространстве, nonotes — только оператор, nospaces — админ, но пространств
    ещё нет, error — не вышло, in — всё есть.
    spaces — куда можно войти: [{ id, name, settings, role, member }]; role — admin (админ всей формы), editor или preacher (автор).
    list — живой список проповедей текущего пространства: Map id → строка-сводка (cloud-api.mjs, fromSummary) */
@@ -19,7 +19,7 @@ const cloud = { mode:'wait', api:null, user:null, admin:false, spaces:[], space:
   list:null, fromCache:false, listError:'', error:'', unsub:null, started:false, authOn:false };
 const cloudOn = () => cloud.mode === 'in';
 /* Что показывать вместо главной и проповеди: null — ничего, можно работать */
-const cloudGate = () => cloudOn() ? (introHold() ? 'wait' : null) : cloud.mode;   // при открытии формы заставка держится ~1,5 с (motion.js)
+const cloudGate = () => cloudOn() || cloud.mode === 'nonotes' ? (introHold() ? 'wait' : cloudOn() ? null : 'nonotes') : cloud.mode;   // при открытии формы заставка держится ~1,5 с (motion.js)
 const inAppBrowser = () => /Telegram|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent || '');
 
 async function loadFirebaseAPI(){
@@ -57,13 +57,13 @@ function startAuth(){
 
 async function cloudUser(user){
   stopListen(); resetCloud(); photoBankStop();   // фотобанк общий, слушается с первого обращения (photos.js); сменился человек — заново
-  Object.assign(cloud, { user, admin:false, spaces:[], list:null, space:'', spaceName:'', role:'', member:null, settings:{}, error:'' });
+  Object.assign(cloud, { user, admin:false, operator:false, spaces:[], list:null, space:'', spaceName:'', role:'', member:null, settings:{}, error:'' });
   if (!user){ cloud.mode = 'out'; cloudChanged(); return; }
   cloud.mode = 'wait'; cloudChanged();
   try {
     cloud.spaces = await spacesFor(user.email);
     if (cloud.user !== user) return;   // пока ждали, вошли под другой почтой или вышли
-    if (!cloud.spaces.length){ cloud.mode = cloud.admin ? 'nospaces' : 'noaccess'; cloudChanged(); return; }
+    if (!cloud.spaces.length){ cloud.mode = cloud.admin ? 'nospaces' : cloud.operator ? 'nonotes' : 'noaccess'; cloudChanged(); return; }
     // «Последний вход» в таблице людей (этап 10.1.2): при каждом входе во всех пространствах, где человек участник
     if (cloud.api.markSeen) cloud.spaces.forEach(sp => { if (sp.member) cloud.api.markSeen(sp.id, user.email).catch(() => {}); });
     // пространство: из ссылки (#…&sp=…), иначе то, где человек был в прошлый раз, иначе первое по алфавиту
@@ -81,7 +81,9 @@ async function cloudUser(user){
    Старая роль admin у участника (до этапа 8) — это редактор. Оператор (этап 10.1.2) в форму не входит, даже если у него есть почта */
 async function spacesFor(email){
   cloud.admin = cloud.api.isAdmin ? await cloud.api.isAdmin(email) : false;
-  const mine = (await cloud.api.spacesOf(email)).filter(m => m.role !== 'operator' && m.role !== 'claude');   // claude — бывшая роль «Claude User» (этап 10.5, убрана): тоже без входа
+  const member = (await cloud.api.spacesOf(email)).filter(m => m.role !== 'claude');   // claude — бывшая роль «Claude User» (этап 10.5, убрана): без входа
+  const mine = member.filter(m => m.role !== 'operator');
+  cloud.operator = mine.length < member.length;   // где-то оператор: экран выбора и Библия открыты, конспекты того пространства — нет
   let list;
   if (cloud.admin){
     const all = await cloud.api.allSpaces();
@@ -111,7 +113,7 @@ function switchSpace(id, keepRoute){
   stopListen();
   useSpace(sp);
   startListen();
-  if (!keepRoute){ if (location.hash) navigate(''); else renderAll(); }
+  if (!keepRoute){ if (location.hash && location.hash !== LIST_HASH) navigate(LIST_HASH); else renderAll(); }
   return true;
 }
 const multiSpace = () => cloudOn() && cloud.spaces.length > 1;

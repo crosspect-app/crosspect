@@ -71,7 +71,7 @@ def test_help_page_and_back(browser, base_url):
     page.wait_for_selector(".help")
     assert page.inner_text(".help h1") == "Как пользоваться"
     page.locator(".topbar .btn.ghost", has_text="Назад").click()
-    page.wait_for_function("screen === 'home' && !location.hash")   # «Назад» — это history.back(): ждём, пока он отработает
+    page.wait_for_function("screen === 'home' && location.hash === '#list'")   # «Назад» — это history.back(): ждём, пока он отработает
     # из конспекта в правке: «⋯ → Как пользоваться» и обратно — правка и замок на месте
     open_sermon(page, "s1")
     start_edit(page)

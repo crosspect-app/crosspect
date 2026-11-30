@@ -115,8 +115,8 @@ def test_person_without_email_and_moving_email(browser, base_url):
 def test_operator_with_email_cannot_enter(browser, base_url):
     members = dict(MEMBERS, **{"op@x.pl": {"role": "operator", "firstName": "Опер"}})
     ctx, page = cloud_page(browser, base_url, user={"email": "op@x.pl", "name": "Опер"}, members=members, admins=())
-    page.wait_for_selector("text=Нет доступа")
-    assert page.evaluate("cloud.mode") == "noaccess"
+    page.wait_for_selector(".pk-gate")   # с этапа 20.7.3: в конспекты не входит, но экран выбора и Библия открыты
+    assert page.evaluate("cloud.mode") == "nonotes" and page.locator(".home-top").count() == 0
     ctx.close()
     # в таблице у оператора вместо входа — прочерк, и в авторах его нет
     ctx, page = cloud_page(browser, base_url, user=ED, members=members, admins=())

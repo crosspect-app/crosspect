@@ -153,7 +153,10 @@ function topBar(){
   const prev = BV.idx && stepChapter(BV.idx, BV.b, BV.c, -1), next = BV.idx && stepChapter(BV.idx, BV.b, BV.c, 1);
   const me = AUTH.user || {}, letter = (me.name || me.email || '?').trim().charAt(0).toUpperCase();
   return h('header', { class:'bt' },
-    h('a', { class:'bt-logo', href:'./', title:'Библия' }, logoMark(), h('span', { class:'bt-name', text:'Библия' })),
+    h('a', { class:'bt-logo', href:'../', title:'Crosspect: Библия и конспекты', 'aria-label':'Crosspect: Библия и конспекты' },   // на экран выбора (этап 20.7.3)
+      logoMark(), h('span', { class:'bt-word', text:'Crosspect' })),
+    h('span', { class:'bt-sep', 'aria-hidden':'true' }),
+    h('span', { class:'bt-name', text:'Библия' }),
     h('div', { class:'bt-nav' },
       h('button', { type:'button', class:'nav-btn', 'aria-label':'Предыдущая глава', title:'Предыдущая глава (←)', disabled:!prev, onclick:() => step(-1) }, '‹'),
       h('button', { type:'button', class:'bt-place', 'aria-haspopup':'dialog', onclick:() => openSheet('books') },
@@ -169,7 +172,7 @@ function userMenu(){
   return h('div', { class:'umenu-wrap', onclick:e => { if (e.target === e.currentTarget) close(); } },
     h('div', { class:'umenu', role:'menu' },
       h('div', { class:'umenu-mail', text:(AUTH.user || {}).email || '' }),
-      h('a', { class:'umenu-item', role:'menuitem', href:'../' }, 'Конспекты'),
+      h('a', { class:'umenu-item', role:'menuitem', href:'../#list' }, 'Конспекты'),
       h('button', { type:'button', class:'umenu-item', role:'menuitem', onclick:() => { BV.menu = false; signOut(); } }, 'Выйти')));
 }
 

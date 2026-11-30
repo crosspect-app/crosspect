@@ -1761,6 +1761,30 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
 .picc-h.c-nw{left:-9px;top:-9px;cursor:nwse-resize}.picc-h.c-se{right:-9px;bottom:-9px;cursor:nwse-resize}
 .picc-h.c-ne{right:-9px;top:-9px;cursor:nesw-resize}.picc-h.c-sw{left:-9px;bottom:-9px;cursor:nesw-resize}
 
+/* ---------- Экран выбора «Библия» / «Конспекты» (этап 20.7.3, pick.js) ---------- */
+.pick,.pk-gate{min-height:calc(100vh - 80px);min-height:calc(100dvh - 80px);display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.pk-wins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;width:100%;max-width:700px}
+.pk-win{display:block;overflow:hidden;border-radius:18px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);text-decoration:none;transition:border-color var(--motion-fast),transform var(--motion) var(--ease-out)}
+.pk-win:hover{border-color:#555;transform:translateY(-2px)}
+.pk-win:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.pk-art{display:flex;align-items:center;justify-content:center;height:170px;overflow:hidden}
+.pk-notes .pk-art{background:url(../img/wall-phone.webp) 50% 22% / cover;filter:brightness(1.7)}
+.pk-name{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 22px;border-top:1px solid var(--line);font:600 20px/1.2 'Unbounded',sans-serif;letter-spacing:-.02em}
+.pk-go{color:var(--accent)}
+.pk-screens{display:flex;gap:10px;transform:rotate(-6deg)}
+.pk-scr{display:block;flex:none;width:96px;height:130px;overflow:hidden;padding:9px 8px;border-radius:9px;border:2px solid #4a453d;background:#1b1a18}
+.pk-text{display:block;font:400 8.5px/1.6 'Literata',Georgia,serif;color:#cfc4b5}
+.pk-text sup{font-size:6px;line-height:0}
+.pk-mark{background:rgba(255,222,89,.22)}
+.pk-inter{display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px 7px}
+.pk-pair{display:flex;flex-direction:column;line-height:1.25}
+.pk-gr{font-size:10.5px}
+.pk-ru{font-size:7.5px;color:var(--accent)}
+.pk-com{display:flex;flex-direction:column;gap:6px}
+.pk-com i{display:block;height:4px;border-radius:2px;background:#4a453d}
+.pk-com i.h{background:var(--accent)}
+.pk-com i.s{background:#8f877c}
+
 /* ---------- Телефон (этап 10.1.1) ----------
    Вид меняется только в узком окне (max-width:760px), а всё про скорость (стена-картинка, без размытия и движения) — только на телефоне:
    касание без наведения (то же условие, что isPhone() в util.js). На компьютере ничего не меняется, даже в узком окне: стена остаётся стеной */
@@ -1874,4 +1898,13 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
 /* Меню «⋯» на телефоне — нижняя панель (этап А, 24 ноября): на всю ширину, не выше 80 % окна, лишнее прокручивается */
 @media (hover:none) and (pointer:coarse) and (max-width:760px){
   .menu{left:0;right:0;top:auto;bottom:0;max-width:none;min-width:0;max-height:80dvh;border-radius:18px 18px 0 0;border-bottom:0;padding:8px 8px max(10px, env(safe-area-inset-bottom));box-shadow:0 -12px 40px rgba(0,0,0,.5)}
+}
+
+/* экран выбора: окна друг под другом, надпись Crosspect в шапке остаётся (этап 20.7.3) */
+@media (max-width:760px){
+  .topbar.is-home.is-pick .logo .logo-t{display:inline}
+  .pk-wins{grid-template-columns:minmax(0,1fr);gap:16px;max-width:360px}
+  .pk-art{height:140px}
+  .pk-scr{height:104px}
+  .pk-name{font-size:18px}
 }

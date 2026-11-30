@@ -118,7 +118,7 @@ def test_link_to_trashed_sermon(browser, base_url):
     ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"t1": trashed("t1", "В корзине")}, hash="#s=t1&sp=sp1")
     page.wait_for_selector(".home-top")
     page.wait_for_function("document.querySelector('.toast') && document.querySelector('.toast').textContent.includes('в корзине')")
-    assert page.evaluate("screen") == "home" and page.evaluate("location.hash") == ""
+    assert page.evaluate("screen") == "home" and page.evaluate("location.hash") == "#list"
     page.locator(".toast button", has_text="Корзина").click()
     page.wait_for_selector(".trash-row")
     assert not page.errors, page.errors

@@ -65,7 +65,7 @@ def test_home_wall_is_one_node_and_shows_after_leave_animation(browser, base_url
     assert page.evaluate("document.querySelector('.home-bg').parentElement === document.body && document.body.classList.contains('wall-on')")
     open_sermon(page, "s1")
     assert page.evaluate("!document.body.classList.contains('wall-on') && getComputedStyle(document.querySelector('.home-bg')).opacity") == "0"
-    page.evaluate("navigate('')")
+    page.evaluate("navigate('#list')")
     page.wait_for_selector(".home")
     assert not page.evaluate("document.body.classList.contains('wall-on')")   # пока конспект уезжает, стены нет
     assert page.evaluate("document.querySelector('.home').getAnimations().every(a => !a.effect.getKeyframes().some(k => 'opacity' in k && k.opacity !== ''))")

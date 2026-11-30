@@ -1,9 +1,10 @@
 'use strict';
 
 /* ========= Экраны, шапка, окно «О проповеди» =========
-   Адрес: пусто — главная; #s=<id>&sp=<пространство> — проповедь в виде «Слайды»; …&v=text — в виде «Текст»; #op=<ключ> — страница оператора (этап 9).
+   Адрес: пусто — экран выбора «Библия» / «Конспекты» (этап 20.7.3, pick.js); #list — список конспектов; #s=<id>&sp=<пространство> — проповедь в виде «Слайды»; …&v=text — в виде «Текст»; #op=<ключ> — страница оператора (этап 9).
    sp (этап 8) — в каком пространстве проповедь: ссылка открывает её, даже если человек сейчас в другом.
    Ссылка без sp (до этапа 8) открывает проповедь в текущем пространстве. */
+const LIST_HASH = '#list';
 function navigate(hash){
   if ((location.hash || '') === hash || (!hash && !location.hash)) route();   // тот же адрес: события hashchange не будет
   else location.hash = hash;
@@ -13,6 +14,7 @@ const sermonHash = (id, v) => '#s=' + encodeURIComponent(id) + (cloud.space ? '&
 function route(){
   const seq = ++routeSeq;
   const p = new URLSearchParams(location.hash.slice(1)), id = p.get('s'), help = p.has('help');
+  const pick = !id && !help && !p.has('list');   // ни конспекта, ни списка — экран выбора
   // инструкция открывается поверх работы: правка, замок и история отмены остаются, «Назад» возвращает в тот же конспект
   if (!help && (!id || !state || state.id !== id)) hist.id = null;   // ушли с проповеди: история отмены начнётся заново
   if (metaNew && (!id || id !== metaNew)) dropNewSermon();   // ушли от нового конспекта, не подтвердив «О проповеди», — как «Отмена» (этап 10.1.3)
@@ -20,10 +22,12 @@ function route(){
   if (!help && ed.id && ed.id !== id) endCloud();   // ушли с облачной проповеди: сохранить и отпустить замок
   if (p.has('op')){ openOperator(p.get('op')); return; }   // страница оператора (этап 9, operator.js): открывается без входа
   if (screen === 'op') closeOperator();   // ушли со страницы оператора: дальше обычная форма
-  if (cloudGate()){ screen = 'home'; renderAll(); return; }   // сначала вход; адрес остаётся, после входа откроется эта же проповедь
+  const gate = cloudGate();
+  if (gate === 'nonotes'){ screen = pick ? 'pick' : 'nonotes'; renderAll(); window.scrollTo(0, 0); return; }   // оператор: оба окна, вместо конспектов — сообщение
+  if (gate){ screen = 'home'; renderAll(); return; }   // сначала вход; адрес остаётся, после входа откроется эта же проповедь
   const sp = p.get('sp');
   if (sp && sp !== cloud.space && !switchSpace(sp, true)){   // ссылка из другого пространства: переключаемся (cloud.js)
-    screen = 'home'; renderAll(); navigate(''); toast('Эта ссылка — из пространства, куда у вас нет доступа'); return;
+    screen = 'home'; renderAll(); navigate(LIST_HASH); toast('Эта ссылка — из пространства, куда у вас нет доступа'); return;
   }
   if (help){   // «Как пользоваться» (этап 7.8): своя страница, «Назад» возвращает туда, откуда пришли
     screen = 'help'; renderAll(); window.scrollTo(0, 0); return;
@@ -38,7 +42,7 @@ function route(){
         clearTimeout(skel);
         if (!r || seq !== routeSeq) return;
         if (r.missing){
-          screen = 'home'; renderAll(); navigate('');
+          screen = 'home'; renderAll(); navigate(LIST_HASH);
           if (r.trashed) toast('Этот конспект в корзине', canTrash(cloud.list && cloud.list.get(id) || {}) ? 'Корзина' : null, () => openTrash());
           else toast(r.failed ? 'Нет связи с облаком, конспект не открылся' : 'Этот конспект не найден');
           return;
@@ -55,6 +59,8 @@ function route(){
       return;
     }
     showSermon(p);
+  } else if (pick){
+    screen = 'pick'; renderAll(); window.scrollTo(0, 0);
   } else {
     const from = screen === 'sermon' ? leaveSermon() : null;   // (со страницы инструкции — без анимации)   // «← Проповеди»: экран проповеди уезжает вправо (этап 7.7)
     if (from) wallHold = true;   // стена слайдов появится, когда конспект уедет (этап 9.2): её показ занимает главный поток, и движение вставало
@@ -174,6 +180,8 @@ function renderMain(){
   const gate = !(screen === 'home' && cloudGate()) ? gateDissolve() : null;   // уходим с экрана входа: он расплывается (этап 7.7)
   mainEl.innerHTML = '';
   if (screen === 'home' && cloudGate()){ document.title = 'Вход · Crosspect'; renderGate(); }
+  else if (screen === 'pick'){ document.title = 'Crosspect'; renderPick(); }
+  else if (screen === 'nonotes'){ document.title = 'Конспекты · Crosspect'; renderNoNotes(); }
   else if (screen === 'home'){ document.title = 'Конспекты · ' + (cloud.spaceName || 'Crosspect'); renderHome(); }
   else if (screen === 'help'){ document.title = 'Как пользоваться · Crosspect'; renderHelp(); }
   else if (screen === 'op') renderOperator();   // страница оператора: свой заголовок страницы
@@ -202,9 +210,19 @@ function renderTopbar(){
     topbar.className = 'topbar is-home is-splash';   // экран входа и заставка — без шапки (этап 7.8; с 14.11 и экран входа): «Войти через другой аккаунт» — на самой карточке
     return;
   }
+  const who = () => cloud.user ? h('span', { class:'who hide-sm', title:cloud.user.email,
+    text:(cloud.user.name || cloud.user.email) + ' · ' + (cloudOn() ? ROLE_NAMES[cloud.role] || '' : 'оператор') }) : null;
+  const home = { href:'#', title:'Crosspect: Библия и конспекты' };   // Crosspect в шапке — на экран выбора
+  if (screen === 'pick' || screen === 'nonotes'){
+    topbar.className = 'topbar is-home is-pick';
+    logoReset();
+    MOTION.ui.id = '';
+    put(topbar, logoLockup('logo', home), h('div', { class:'grow' }), who(), more);
+    return;
+  }
   if (screen === 'help'){
     topbar.className = 'topbar is-home';
-    topbar.append(logoLockup('logo', { href:'#', title:'Конспекты' }), h('span', { class:'vsep' }),
+    topbar.append(logoLockup('logo', home), h('span', { class:'vsep' }),
       h('button', { type:'button', class:'btn ghost', onclick:() => closeHelp() }, ic('back'), 'Назад'), h('div', { class:'grow' }), more);
     return;
   }
@@ -215,22 +233,22 @@ function renderTopbar(){
       oninput:e => { homeQuery = e.target.value; renderHomeList(); } });
     const closeSearch = () => { homeQuery = ''; q.value = ''; topbar.classList.remove('sq-open'); renderHomeList(); };
     put(topbar,
-      logoLockup('logo', { href:'#', title:'Конспекты' }),
+      logoLockup('logo', home),
       spacePicker(),
       h('div', { class:'grow' }),
       h('button', { type:'button', class:'icon-btn hd-sq', title:'Поиск', 'aria-label':'Поиск', onclick:() => { topbar.classList.add('sq-open'); q.focus(); } }, ic('search')),   // только на телефоне (css)
       h('label', { class:'search' }, ic('search'), q,
         h('button', { type:'button', class:'icon-btn sq-close', title:'Закрыть поиск', 'aria-label':'Закрыть поиск', onclick:closeSearch }, ic('close'))),
       h('button', { type:'button', class:'btn ghost hd-help', title:'Как пользоваться Crosspect', onclick:() => openHelp() }, ic('help'), h('span', { class:'hide-sm', text:'Как пользоваться' })),
-      cloudOn() ? h('span', { class:'who hide-sm', title:cloud.user.email, text:(cloud.user.name || cloud.user.email) + ' · ' + (ROLE_NAMES[cloud.role] || '') }) : null,
+      cloudOn() ? who() : null,
       more);
     return;
   }
   topbar.className = 'topbar';
   const m = state.meta, st = sermonStatus(state);
   topbar.append(
-    h('a', { class:'logo logo-only', href:'#', title:'Crosspect: к списку конспектов', 'aria-label':'Crosspect: к списку конспектов' }, logoMark()),   // здесь знак мигает при сохранении (logo.js)
-    h('a', { class:'btn ghost hd-back', href:'#', title:'К списку конспектов' }, ic('back'), 'Конспекты'),   // на телефоне скрыта: к списку ведёт знак
+    h('a', { class:'logo logo-only', href:LIST_HASH, title:'Crosspect: к списку конспектов', 'aria-label':'Crosspect: к списку конспектов' }, logoMark()),   // здесь знак мигает при сохранении (logo.js)
+    h('a', { class:'btn ghost hd-back', href:LIST_HASH, title:'К списку конспектов' }, ic('back'), 'Конспекты'),   // на телефоне скрыта: к списку ведёт знак
     h('span', { class:'vsep' }),
     h('button', { type:'button', class:'hd-title', title:readOnly() ? 'О проповеди' : 'Изменить название, дату, автора', onclick:() => openMeta() },
       h('span', { class:'hd-name' + (m.title ? '' : ' empty'), text:m.title || 'Без названия' }),
@@ -359,7 +377,7 @@ function openMeta(){
 /* «Отмена» у нового конспекта: его не создаём — черновик в браузере стираем, в облако он не уходил (metaNew) */
 function cancelNewSermon(){
   dropNewSermon();
-  if (screen === 'sermon') navigate('');
+  if (screen === 'sermon') navigate(LIST_HASH);
 }
 function dropNewSermon(){
   const id = metaNew; metaNew = null;

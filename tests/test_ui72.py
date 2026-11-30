@@ -232,7 +232,7 @@ def test_layout_keeps_proportions_on_any_screen(browser, base_url):
     shares = []
     for w in (1900, 1280):
         page.set_viewport_size({"width": w, "height": 900})
-        page.evaluate("history.replaceState(null, '', location.pathname)")
+        page.evaluate("history.replaceState(null, '', location.pathname + '#list')")
         page.reload()
         page.wait_for_selector(".scard")
         open_sermon(page, "s1")

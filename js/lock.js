@@ -104,7 +104,7 @@ function onRemote(id, r, meta){
   if (!r){
     if (meta.fromCache || ed.mode === 'edit') return;   // правлю: следующее сохранение создаст её заново
     resetCloud();
-    if (screen === 'sermon' && state && state.id === id){ state = blank(); navigate(''); toast('Этот конспект удалили из облака'); }
+    if (screen === 'sermon' && state && state.id === id){ state = blank(); navigate(LIST_HASH); toast('Этот конспект удалили из облака'); }
     return;
   }
   ed.remote = r;
@@ -389,7 +389,7 @@ async function trashedAway(id, s){
   const dirty = !!s && ed.mode === 'edit' && isUnsaved(s);
   resetCloud(); rememberAt(id, 0);
   const copy = dirty ? await rescueCopy(s) : null;
-  if (state && state.id === id){ state = blank(); if (screen === 'sermon') navigate(''); }
+  if (state && state.id === id){ state = blank(); if (screen === 'sermon') navigate(LIST_HASH); }
   const title = s && s.meta && s.meta.title ? '«' + s.meta.title + '»' : 'Этот конспект';
   toast(title + ' убрали в корзину' + (copy ? '. Ваши несохранённые правки — в копии «' + copy.title + '»' : ''));
 }

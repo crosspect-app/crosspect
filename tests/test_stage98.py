@@ -157,7 +157,7 @@ def test_leaving_edit_keeps_copy_too(browser, base_url):
     wait_home(page)
     open_sermon(page, "s1")
     start_edit(page)
-    page.evaluate("state.meta.title = 'Ушёл без «Готово»'; change(); navigate('')")
+    page.evaluate("state.meta.title = 'Ушёл без «Готово»'; change(); navigate('#list')")
     wait_home(page)
     page.wait_for_function("((fakeCloud.db().versions || {}).s1 || []).length === 1")
     assert versions(page) == ["Ушёл без «Готово»"]

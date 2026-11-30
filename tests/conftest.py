@@ -111,7 +111,7 @@ def cloud_page(browser, base_url, *, user=None, members=None, sermons=None, sett
     pg.errors = []
     pg.on("pageerror", lambda e: pg.errors.append(str(e)))
     pg.on("console", lambda m: pg.errors.append(m.text) if m.type == "error" and "Failed to load resource" not in m.text else None)
-    pg.goto(base_url + "/index.html" + hash)
+    pg.goto(base_url + "/index.html" + (hash or "#list"))   # этап 20.7.3: без адреса — экран выбора (hash="#"), тесты формы начинают со списка
     return ctx, pg
 
 

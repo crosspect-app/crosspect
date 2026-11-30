@@ -234,7 +234,7 @@ def test_thumbnail_icons_always_visible_on_touch_screens(browser, base_url):
     ctx.add_init_script(conftest.FAKE_CLOUD)
     page = ctx.new_page(); page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
-    page.goto(base_url + "/index.html")
+    page.goto(base_url + "/index.html#list")
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
     start_edit(page)
@@ -342,7 +342,7 @@ def test_logo_resets_on_home(browser, base_url):
     ctx, page = editor_page(browser, base_url)
     page.evaluate("LG.STEP = 50; logoTo(2)")
     page.wait_for_function("LG.level === 2")
-    page.evaluate("navigate('')")
+    page.evaluate("navigate('#list')")
     page.wait_for_selector(".home-top")
     assert page.evaluate("LG.level") == 0
     assert page.evaluate("document.querySelector('.topbar .logo-mark').dataset.lg") == "0"

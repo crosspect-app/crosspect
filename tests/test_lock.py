@@ -186,7 +186,7 @@ def test_offline_copy_shows_on_home_and_goes_to_cloud(browser, base_url):
     db_eval(page, "r.lock = { email:'admin@x.pl', name:'Админ', at:Date.now() + 999999, beat:Date.now() + 999999 }")
     page.wait_for_selector(".sheet[aria-label='Правку забрали']")
     assert "откройте её на главной" in page.inner_text(".sheet[aria-label='Правку забрали']")
-    page.evaluate("closeSettings(); navigate('')")
+    page.evaluate("closeSettings(); navigate('#list')")
     page.wait_for_function("screen === 'home'")
     card = page.locator(".card-wrap", has_text="Без сети (копия)")
     assert "Не сохранено в облако" in card.inner_text()
@@ -297,7 +297,7 @@ def test_leaving_clean_sermon_releases(browser, base_url):
     wait_home(page)
     open_sermon(page, "s1")
     start_edit(page)
-    page.evaluate("navigate('')")
+    page.evaluate("navigate('#list')")
     wait_home(page)
     page.wait_for_function("fakeCloud.db().sermons.s1.lock === null")
     assert page.evaluate("fakeCloud.db().sermons.s1.updatedAt") == 5000

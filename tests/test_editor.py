@@ -226,7 +226,7 @@ def test_editor_sets_todo_outside_lock(browser, base_url):
     assert flags(page)["b2"]["t"] == 1
     assert page.evaluate("fakeCloud.calls.save") == 0   # проповедь не записывалась
     # переоткрыть: отметки на месте и в ленте, и на кнопке над слайдом (в боковой панели отметки больше нет)
-    page.evaluate("navigate('')")
+    page.evaluate("navigate('#list')")
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
     assert todo(page) == [False, True, True]
@@ -289,7 +289,7 @@ def test_editors_own_edit_does_not_bring_todo_back(browser, base_url):
     page.get_by_role("button", name="Готово", exact=True).click()
     page.wait_for_function("ed.mode === 'view'")
     page.wait_for_timeout(2500)   # отметки уходят с небольшой паузой
-    page.evaluate("navigate('')")
+    page.evaluate("navigate('#list')")
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
     assert todo(page) == [False, False, False]

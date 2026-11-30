@@ -55,7 +55,7 @@ def test_reduced_motion_zeroes_everything(browser, base_url):
     assert not page.evaluate("document.getAnimations().some(a => a.animationName === 'hl-out')")   # рамка стоит без движения
     page.wait_for_function("!document.querySelector('.st.hl')", timeout=3000)
     # главная: фон и зерно стоят
-    page.evaluate("navigate('')")
+    page.evaluate("navigate('#list')")
     page.wait_for_selector(".home-bg")
     assert page.evaluate("getComputedStyle(document.querySelector('.hb-haze')).animationName") == "none"
     assert not page.errors, page.errors

@@ -254,7 +254,7 @@ def test_author_sees_format_field_only_when_allowed(browser, base_url):
     page.evaluate("newSermon()")
     page.wait_for_selector(".meta-sheet")
     assert page.locator(".meta-sheet [aria-label='Формат фона']").count() == 0
-    page.evaluate("dropNewSermon(); navigate('')")
+    page.evaluate("dropNewSermon(); navigate('#list')")
     put_slides(page, dict(FMT, defaultFormat="f1", pickRoles=["preacher"]))
     page.wait_for_function("slidesCfg().pickRoles.includes('preacher')")
     page.evaluate("newSermon()")

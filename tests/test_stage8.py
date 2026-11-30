@@ -145,7 +145,7 @@ def test_switch_while_editing_saves_and_releases(browser, base_url):
     page.locator("#app").get_by_role("button", name="Редактировать").click()
     page.wait_for_function("ed.mode === 'edit' && !ed.busy")
     page.evaluate("state.meta.title = 'Вера перед переходом'; change()")
-    page.evaluate("navigate('')")
+    page.evaluate("navigate('#list')")
     page.wait_for_function("screen === 'home'")
     page.wait_for_selector(".topbar .org-pick")
     pick_space(page, "sp2")

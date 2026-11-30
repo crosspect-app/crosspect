@@ -671,7 +671,7 @@ async function spaceGone(sp){
   if (sp.id === cloud.space){   // удалили текущее: заново все пространства, текущим станет первое
     closeSettings(true);
     if (cloudOn()) endCloud();
-    if (location.hash) navigate('');
+    if (location.hash !== LIST_HASH) navigate(LIST_HASH);
     await cloudUser(cloud.user);
     return;
   }
@@ -698,7 +698,7 @@ function openNewSpace(back){
       closeSettings(true);
       if (cloudOn()) endCloud();   // открытую правку — сохранить и отпустить
       LS.set('swp-space', sp.id);
-      if (location.hash) navigate('');
+      if (location.hash !== LIST_HASH) navigate(LIST_HASH);
       await cloudUser(cloud.user);   // заново: все пространства, новое — текущее
       toast('Пространство «' + v + '» создано');
       if (cloudOn()) openSpaces(sp.id, 'people');

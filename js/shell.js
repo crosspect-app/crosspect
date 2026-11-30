@@ -14,7 +14,7 @@ const menuEl = h('div', { class:'menu', id:'menu' });
    новый конспект делает кнопка на списке, копии базы — ночной бэкап */
 function fillMenu(){
   menuEl.innerHTML = '';
-  if (!cloudOn()){   // экран входа: из меню — только выйти, если вошли не той почтой
+  if (!cloudOn() || screen === 'pick'){   // экран входа и экран выбора: из меню — только выйти
     if (cloud.user) menuEl.append(h('div', { class:'menu-who', text:cloud.user.email }), menuItem('back', 'Выйти', () => cloudSignOut()));
     return;
   }
