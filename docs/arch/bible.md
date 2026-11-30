@@ -6,8 +6,9 @@
 |---|---|
 | `bible/index.html` | страница `crosspect.app/bible/`; общие с формой — `js/firebase-config.js`, `defaults.js` (`CONTACT_EMAIL`), `util.js` (`h`, `LS`), `logo.js` (`logoMark`), `refs.js` (`BOOKS`, `BOOK_ORDER_*`, `ABBR`, `bookName`, `formatSel`, `parseSel`); `?v=__BUILD__` CI заменяет и здесь |
 | `bible/bible-data.js` | переводы из `data/config.json` сайта (`loadTranslations` → `TR`), загрузка `trIndex(t)` / `bookText(t, b)` (кеш на страницу), `stepChapter` (соседняя глава через границу книги), `placeRef`, `findPlaces` (поиск книги и места: «ин 3:16», «1 кор»), адрес `readHash` / `hashOf` |
-| `bible/bible-app.js` | вход (`AUTH`, `loadAuthAPI` — Firebase без кеша в браузере или `CROSSPECT_FAKE_API` в тестах; `hasAccess`), экран входа `renderGate`, чтение: состояние `BV`, `go(t, b, c, v)`, `render` (шапка, полоса книги, основное окно, полоса выделения, окна выбора), выделение `verseClick` / `paintSel`, `copySel`, клавиши |
+| `bible/bible-app.js` | вход (`AUTH`, `loadAuthAPI` — Firebase без кеша в браузере или `CROSSPECT_FAKE_API` в тестах; `hasAccess`), экран входа `renderGate`, чтение: состояние `BV`, `go(t, b, c, v)`, `render` (шапка, полоса книги, панель книг, основное окно, полоса выделения, окно перевода), выделение `verseClick` / `paintSel`, `copySel`, клавиши |
 | `bible/bible-versif.js` | нумерация переводов (20.7.2): `mapVerses(idxОт, idxВ, b, c, стихи)` → `{ refs, shaky }` |
+| `bible/bible-nav.js` | «Aa» (`VIEW`, `loadView`, `applyView` → `--vsize`, `--vlh`), группы книг `BOOK_GROUPS`, список столбцом `bookList` (панель слева и телефон, состояние `BV.list`), выпадающие списки `popEl` / `placePop` (`BV.pop`), шапка окна чтения `mainHead` (20.7.3) |
 | `bible/bible-side.js` | боковые окна и режим «Стих», перетаскивание списка, «≠ Различия», страница стиха на телефоне (20.7.2) |
 | `bible/bible.css` | своя страница, токены — копия `:root` формы; телефон — блок `@media (max-width:760px)` в конце |
 | `css/bible-fonts.css`, `fonts/literata-*` | Literata 400 и 500 (кириллица, латиница); отдельно от `css/fonts.css`, который встраивается в JPEG слайдов |
@@ -26,10 +27,12 @@
 - Файлы текстов при этом открыты по прямой ссылке (как и `data/bibles/`): вход прячет текст только в интерфейсе — см. `docs/LICENSES.md`.
 
 ## Чтение
-- Адрес: `/bible/#t=ru&b=43&c=1&v=5-7`. Смена главы — новый шаг истории браузера (`pushState`), выделение — замена (`replaceState`). Последнее место — `localStorage swp-bible` (`{t, b, c}`), вид текста — `swp-bible-flow` (`1` — сплошной). В первый раз — Евангелие от Иоанна, 1, первый перевод из `config.json`.
+- Адрес: `/bible/#t=ru&b=43&c=1&v=5-7`. Смена главы — новый шаг истории браузера (`pushState`), выделение — замена (`replaceState`). Последнее место — `localStorage swp-bible` (`{t, b, c}`), вид текста — `swp-bible-flow` (`1` — сплошной), `swp-bible-size`, `swp-bible-lines`, выбор книги — `swp-bible-nav` (`top` / `side`). В первый раз — Евангелие от Иоанна, 1, первый перевод из `config.json`.
 - Выделение: щелчок — один стих (повторный снимает), Shift — диапазон, Ctrl / ⌘ — добавить; на сенсорном экране (`hover:none`) нажатие добавляет и убирает. Ctrl+C без выделенного мышью текста и «Копировать» — стихи (несколько — с номерами) и строка «Место (Перевод)». Esc — снять выделение или закрыть окно выбора; ← → — главы.
 - Нет книги в переводе — сообщение с «Выбрать книгу» и «Другой перевод»; при смене перевода место и стихи сохраняются.
 - Телефон (`max-width:760px`): прокручивается страница, шапки окна нет (перевод — сокращением в шапке страницы), под шапкой полоса книги `.bstrip`: главы по объёму (`flex-grow` = число стихов), жёлтая — текущая, «вы здесь»; нажатие — переход к главе. Сплошного текста на телефоне нет.
+
+- Телефон (760 px) и панель слева (от 1000 px) — по `matchMedia`; переходы в верхней шапке (`.bt-nav`) есть в разметке всегда, на компьютере скрыты стилями. Узкое окно чтения — контейнерные запросы `read` в `bible.css`.
 
 ## Боковые окна и «Стих» (20.7.2)
 - `SIDE`: `wins` (до `MAX_SIDES`, у окна `pin` — `{t, b, c, v}` или `null`), `cmp` (переводы списком, общий для окон), `diff`. Хранение — `localStorage swp-bible-win`, `swp-bible-cmp`, `swp-bible-diff`. Режим пока один, поле режима появится вместе со вторым (20.7.5).

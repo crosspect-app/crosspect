@@ -135,7 +135,7 @@ def test_two_windows_at_most_and_remembered(side):
 def test_pin_and_return(side):
     side.locator(".vt .v[data-v='5']").click()
     side.get_by_role("button", name="Закрепить").click()
-    side.locator(".bt-nav").get_by_role("button", name="Следующая глава").click()
+    side.locator(".wh").get_by_role("button", name="Следующая глава").click()
     side.wait_for_function("document.querySelector('.bt-place').textContent.startsWith('От Иоанна 2')")
     side.locator(".vt .v[data-v='3']").click()
     ref = side.locator(".win.side .wh-ref")

@@ -200,26 +200,26 @@ def test_chapters_and_books_in_a_row(browser, base_url):
     pg.wait_for_function("document.querySelector('.bt-place').textContent.startsWith('Деяния 1')")
     pg.goto(base_url + "/bible/#t=ru&b=1&c=1")
     pg.wait_for_selector(".vt .v")
-    assert pg.get_by_role("button", name="Предыдущая глава").is_disabled()
+    assert pg.locator(".wh .wh-step.prev").count() == 0 and pg.locator(".wh .wh-step.next").count() == 1   # раньше Бытия ничего нет
     ctx.close()
 
 
 def test_book_and_chapter_picker(bible):
-    bible.locator(".bt-place").click()
-    bible.locator(".sheet .bk", has_text="Римлянам").click()
-    bible.locator(".sheet .ch", has_text=re.compile(r"^8$")).click()
+    bible.locator(".wh-book").click()
+    bible.locator(".pop .bk", has_text="Римлянам").click()
+    bible.locator(".pop .ch", has_text=re.compile(r"^8$")).click()
     bible.wait_for_function("document.querySelector('.bt-place').textContent.startsWith('Римлянам 8')")
-    assert bible.locator(".sheet").count() == 0
-    bible.locator(".bt-place").click()
-    bible.locator(".sh-find").fill("1 кор 13:4")
-    assert bible.locator(".sheet .bk").all_inner_texts() == ["1 Коринфянам"]
-    bible.locator(".sh-find").press("Enter")
+    assert bible.locator(".pop").count() == 0
+    bible.locator(".wh-book").click()
+    bible.locator(".pop .bl-find").fill("1 кор 13:4")
+    assert bible.locator(".pop .bk").all_inner_texts() == ["1 Коринфянам"]
+    bible.locator(".pop .bl-find").press("Enter")
     bible.wait_for_selector(".vt .v.on")
     assert bible.locator(".sb-ref").inner_text() == "1 Коринфянам 13:4"
-    bible.locator(".bt-place").click()
-    bible.locator(".sh-find").fill("иуд")
-    assert bible.locator(".sheet .bk").all_inner_texts() == ["Иуды"]
-    bible.locator(".sh-find").press("Enter")   # одна глава — сразу текст
+    bible.locator(".wh-book").click()
+    bible.locator(".pop .bl-find").fill("иуд")
+    assert bible.locator(".pop .bk").all_inner_texts() == ["Иуды"]
+    bible.locator(".pop .bl-find").press("Enter")   # одна глава — сразу текст
     bible.wait_for_function("document.querySelector('.bt-place').textContent.startsWith('Иуды 1')")
 
 
@@ -231,9 +231,9 @@ def test_translation_without_book(bible):
     bible.wait_for_selector(".vt-msg")
     assert "нет книги «Бытие»" in bible.locator(".vt-msg").inner_text()
     bible.get_by_role("button", name="Выбрать книгу").click()
-    assert bible.locator(".sheet .bk.off").count() == 39   # Ветхого Завета в этом переводе нет
-    bible.locator(".sheet .bk", has_text="От Марка").click()
-    bible.locator(".sheet .ch", has_text=re.compile(r"^1$")).click()
+    assert bible.locator(".pop .bk.off").count() == 39   # Ветхого Завета в этом переводе нет
+    bible.locator(".pop .bk", has_text="От Марка").click()
+    bible.locator(".pop .ch", has_text=re.compile(r"^1$")).click()
     bible.wait_for_selector(".vt .v")
     assert "t=srp" in bible.url
 
@@ -248,16 +248,18 @@ def test_switch_translation_keeps_place(bible):
 
 
 def test_flow_text_is_remembered(bible):
-    bible.get_by_role("button", name="Сплошной текст").click()
+    bible.locator(".wh-aa").click()
+    bible.get_by_role("button", name="Сплошным текстом").click()
     assert bible.locator(".vt.flow").count() == 1
     bible.reload()
     bible.wait_for_selector(".vt.flow .v")
-    bible.get_by_role("button", name="Стихи с новой строки").click()
+    bible.locator(".wh-aa").click()
+    bible.get_by_role("button", name="С новой строки").click()
     assert bible.locator(".vt.flow").count() == 0
 
 
 def test_last_place_is_remembered(bible):
-    bible.locator(".bt-nav").get_by_role("button", name="Следующая глава").click()
+    bible.locator(".wh").get_by_role("button", name="Следующая глава").click()
     bible.wait_for_function("document.querySelector('.bt-place').textContent.startsWith('От Иоанна 2')")
     bible.goto(bible.url.split("#")[0])
     bible.wait_for_selector(".vt .v")

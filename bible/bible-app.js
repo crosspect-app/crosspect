@@ -2,11 +2,12 @@
 
 /* ========= Библия: вход и окно чтения (этап 20.7.1) =========
    Вход — тот же Google, что в форме, и пускают тех же: админа и участников любого пространства (пространств и ролей
-   в Библии нет). Основное окно — чтение главы: книга, глава, перевод, выделение стихов, «Копировать».
+   в Библии нет). Основное окно — чтение главы: перевод, выделение стихов, «Копировать»; выбор книги, главы и вида текста — bible-nav.js.
    Боковые окна и страница стиха — bible-side.js. Устройство — docs/arch/bible.md */
 const BV_FIREBASE = '13.1.0';   // та же версия SDK, что FIREBASE_VERSION в js/cloud.js (сверяет тест)
 const AUTH = { api:null, user:null, mode:'wait', error:'' };   // mode: wait | out | noaccess | error | in
-const BV = { t:'', b:43, c:1, v:[], anchor:0, idx:null, chap:null, status:'', sheet:null, flow:false, menu:false, vpage:false };
+const BV = { t:'', b:43, c:1, v:[], anchor:0, idx:null, chap:null, status:'', sheet:null, flow:false, menu:false, vpage:false,
+  pop:null, list:{ at:0, open:0, nt:false, q:'', shown:false } };
 const app = document.getElementById('app');
 const inAppBrowser = () => /Telegram|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent || '');
 const tapMode = () => window.matchMedia('(hover:none)').matches;   // касание: нажатие добавляет и убирает стих
@@ -64,7 +65,7 @@ function renderGate(){
 /* ----- Чтение ----- */
 async function openReader(){
   if (!TR.list.length) await loadTranslations();
-  BV.flow = LS.get('swp-bible-flow') === '1';
+  loadView();
   loadSides();
   const last = (() => { try { return JSON.parse(LS.get('swp-bible') || 'null') || {}; } catch(e){ return {}; } })();
   const hp = readHash();
@@ -125,6 +126,7 @@ window.addEventListener('popstate', () => {
   if (AUTH.mode !== 'in') return;
   const hp = readHash();
   BV.vpage = narrow() && hp.s && hp.v.length > 0;
+  BV.pop = null;
   vpagePushed = BV.vpage;
   if (hp.b) go(TR.byId[hp.t] ? hp.t : BV.t, hp.b, hp.c || 1, hp.v, { replace:true });
 });
@@ -139,13 +141,17 @@ function render(){
   document.body.classList.remove('at-gate');
   const scroller = winBody(), keep = scroller ? scroller.scrollTop : 0, pageKeep = window.scrollY;
   const sideKeep = Array.from(document.querySelectorAll('.win.side .wb, .vpage'), el => el.scrollTop);
-  app.replaceChildren(...[topBar(), bookStrip(), h('main', { class:'bw' + (SIDE.wins.length ? ' split' : '') }, mainWindow(), sideWindows()), selBar(), versePage(),
-    BV.sheet ? sheetEl() : null, BV.menu ? userMenu() : null].filter(Boolean));
+  const listKeep = (document.querySelector('.bl-scroll') || {}).scrollTop;
+  const panel = !narrow() && sideNav() ? h('aside', { class:'bl-panel', 'aria-label':'Книги' }, bookList()) : null;
+  app.replaceChildren(...[topBar(), bookStrip(), h('main', { class:'bw' + (SIDE.wins.length ? ' split' : '') }, panel, mainWindow(), sideWindows()), selBar(), versePage(),
+    BV.sheet ? sheetEl() : null, popEl(), BV.menu ? userMenu() : null].filter(Boolean));
   document.body.classList.toggle('at-verse', !!document.querySelector('.vpage'));
   document.querySelectorAll('.win.side .wb, .vpage').forEach((el, i) => { el.scrollTop = sideKeep[i] || 0; });
   const s2 = winBody();
   if (s2) s2.scrollTop = keep;
   window.scrollTo(0, pageKeep);
+  placePop();
+  restoreList(listKeep);
 }
 const winBody = () => document.querySelector('.win.main .wb');
 
@@ -159,13 +165,14 @@ function topBar(){
     h('span', { class:'bt-name', text:'Библия' }),
     h('div', { class:'bt-nav' },
       h('button', { type:'button', class:'nav-btn', 'aria-label':'Предыдущая глава', title:'Предыдущая глава (←)', disabled:!prev, onclick:() => step(-1) }, '‹'),
-      h('button', { type:'button', class:'bt-place', 'aria-haspopup':'dialog', onclick:() => openSheet('books') },
-        h('span', { text:bookName(BV.t, BV.b) + ' ' + BV.c }), h('span', { class:'caret', text:'▾' })),
+      h('button', { type:'button', class:'bt-place', 'aria-haspopup':'dialog', onclick:() => openBooks() },
+        h('span', { class:'bt-book', text:bookName(BV.t, BV.b) }), h('span', { class:'bt-num', text:' ' + BV.c }), h('span', { class:'caret', text:'▾' })),
       h('button', { type:'button', class:'nav-btn', 'aria-label':'Следующая глава', title:'Следующая глава (→)', disabled:!next, onclick:() => step(1) }, '›')),
     h('div', { class:'sp' }),
     h('button', { type:'button', class:'bt-tr', 'aria-haspopup':'dialog', title:'Перевод', onclick:() => openSheet('tr') },
       h('span', { class:'bt-tr-full', text:trLabel(BV.t) }), h('span', { class:'bt-tr-abbr', text:(TR.byId[BV.t] || {}).abbr || trLabel(BV.t) }), h('span', { class:'caret', text:'▾' })),
-    h('button', { type:'button', class:'bt-user', title:me.email || '', 'aria-label':'Аккаунт', onclick:() => { BV.menu = !BV.menu; render(); } }, letter));
+    h('button', { type:'button', class:'bt-aa', 'aria-haspopup':'dialog', 'aria-label':'Размер и вид текста', onclick:() => openPop('aa') }, 'Aa'),
+    h('button', { type:'button', class:'bt-user', title:me.email || '', 'aria-label':'Аккаунт', onclick:() => { BV.menu = !BV.menu; BV.pop = null; render(); } }, letter));
 }
 function userMenu(){
   const close = () => { BV.menu = false; render(); };
@@ -193,19 +200,13 @@ function hereAt(chs, total){
 }
 
 function mainWindow(){
-  return h('section', { class:'win main', 'aria-label':'Чтение' },
-    h('div', { class:'wh' },
-      h('span', { class:'mode-pill', text:'Библия' }),
-      h('button', { type:'button', class:'wh-tr', onclick:() => openSheet('tr') }, trLabel(BV.t), h('span', { class:'caret', text:'▾' })),
-      h('div', { class:'sp' }),
-      SIDE.wins.length < MAX_SIDES ? h('button', { type:'button', class:'wh-flow wh-add', onclick:addSide }, '＋ Окно') : null,
-      h('button', { type:'button', class:'wh-flow', onclick:() => { BV.flow = !BV.flow; LS.set('swp-bible-flow', BV.flow ? '1' : '0'); render(); } }, BV.flow ? 'Стихи с новой строки' : 'Сплошной текст')),
+  return h('section', { class:'win main', 'aria-label':'Чтение' }, mainHead(),
     h('div', { class:'wb' }, chapterHead(), chapterBody(), chapterNav()));
 }
 function chapterHead(){
   return h('header', { class:'chap-h' },
-    h('div', { class:'chap-book', text:BV.b === 19 ? bookName(BV.t, 19) : bookName(BV.t, BV.b) }),
-    h('div', { class:'chap-num' }, BV.b === 19 ? [h('span', { class:'chap-word', text:bookRefName(BV.t, 19) }), ' '] : null, String(BV.c)));
+    h('div', { class:'chap-book', text:headBook(BV.t, BV.b) }),
+    h('div', { class:'chap-num', text:chapTitle(BV.t, BV.b, BV.c) }));
 }
 function chapterBody(){
   const st = BV.status;
@@ -215,7 +216,7 @@ function chapterBody(){
     h('button', { type:'button', class:'btn', onclick:() => { BV.chap = null; go(BV.t, BV.b, BV.c, BV.v, { replace:true }); } }, 'Повторить'));
   if (st === 'nobook') return h('div', { class:'vt' },
     h('p', { class:'vt-msg', text:'В переводе «' + trLabel(BV.t) + '» нет книги «' + bookName(BV.t, BV.b) + '».' }),
-    h('div', { class:'chips' }, h('button', { type:'button', class:'btn primary', onclick:() => openSheet('books') }, 'Выбрать книгу'),
+    h('div', { class:'chips' }, h('button', { type:'button', class:'btn primary', onclick:() => openBooks() }, 'Выбрать книгу'),
       h('button', { type:'button', class:'btn', onclick:() => openSheet('tr') }, 'Другой перевод')));
   const sel = new Set(BV.v);
   const verses = (BV.chap || []).map(([n, text]) => h('span', { class:'v' + (sel.has(n) ? ' on' : '') + (text ? '' : ' empty'), 'data-v':String(n) },
@@ -291,54 +292,18 @@ function scrollToSel(){
 }
 function scrollTop(){ const s = winBody(); if (s) s.scrollTop = 0; window.scrollTo(0, 0); }
 
-/* ----- Окна выбора: книга и глава, перевод ----- */
-function openSheet(kind){   // books | tr | add (перевод в список режима «Стих»)
- BV.sheet = { kind, book:0, q:'' }; BV.menu = false; render(); const f = document.querySelector('.sheet input'); if (f && !tapMode()) f.focus(); }
+/* ----- Окно выбора перевода (книга и глава — bible-nav.js) ----- */
+function openSheet(kind){   // tr | add (перевод в список режима «Стих»)
+  BV.sheet = { kind }; BV.menu = false; BV.pop = null; render();
+}
 function closeSheet(){ BV.sheet = null; render(); }
 function sheetEl(){
-  const s = BV.sheet;
-  const isTr = s.kind === 'tr' || s.kind === 'add';
-  const body = isTr ? trList(s.kind === 'add') : s.book ? chapterGrid(s.book) : bookGrid();
-  const title = s.kind === 'add' ? 'Добавить перевод' : isTr ? 'Перевод' : s.book ? bookName(BV.t, s.book) : 'Книга';
+  const adding = BV.sheet.kind === 'add', title = adding ? 'Добавить перевод' : 'Перевод';
   return h('div', { class:'sheet-wrap', onclick:e => { if (e.target === e.currentTarget) closeSheet(); } },
-    h('div', { class:'sheet' + (isTr ? ' tr' : ''), role:'dialog', 'aria-label':title },
-      h('div', { class:'sh-head' },
-        s.kind === 'books' && s.book ? h('button', { type:'button', class:'sh-back', onclick:() => { s.book = 0; render(); } }, '‹ Книги') : null,
-        h('h2', { text:title }),
-        h('div', { class:'sp' }),
+    h('div', { class:'sheet tr', role:'dialog', 'aria-label':title },
+      h('div', { class:'sh-head' }, h('h2', { text:title }), h('div', { class:'sp' }),
         h('button', { type:'button', class:'sh-x', 'aria-label':'Закрыть', onclick:closeSheet }, '✕')),
-      s.kind === 'books' && !s.book ? h('input', { type:'search', class:'sh-find', placeholder:'Книга или место: ин 3:16', value:s.q, 'aria-label':'Найти книгу',
-        oninput:e => { s.q = e.target.value; const g = document.querySelector('.sh-body'); if (g) g.replaceWith(h('div', { class:'sh-body' }, bookGrid())); },
-        onkeydown:e => { if (e.key === 'Enter') pickFirst(); } }) : null,
-      h('div', { class:'sh-body' }, body)));
-}
-function bookGrid(){
-  const s = BV.sheet, idx = BV.idx || {};
-  const found = s.q.trim() ? new Set(findPlaces(BV.t, s.q).map(x => x.b)) : null;
-  const col = (title, list) => {
-    const items = list.filter(b => !found || found.has(b));
-    if (!items.length) return null;
-    return h('section', { class:'bk-col' }, h('h3', { text:title }),
-      h('div', { class:'bk-grid' }, items.map(b => h('button', { type:'button', class:'bk' + (b === BV.b ? ' on' : '') + (idx[b] ? '' : ' off'),
-        disabled:!idx[b], title:idx[b] ? null : 'Нет в этом переводе', onclick:() => pickBook(b) }, bookName(BV.t, b).replace(/^(\d) /, '$1\u00a0')))));
-  };
-  const cols = [col('Ветхий Завет', BOOK_ORDER_OT), col('Новый Завет', BOOK_ORDER_NT)].filter(Boolean);
-  return cols.length ? h('div', { class:'bk-cols' }, cols) : h('p', { class:'vt-msg', text:'Такой книги нет' });
-}
-function pickBook(b){
-  const chs = chaptersOf(BV.idx || {}, b);
-  if (chs.length === 1){ BV.sheet = null; go(BV.t, b, chs[0], []); return; }
-  BV.sheet.book = b; render();
-}
-function pickFirst(){
-  const q = BV.sheet.q, hit = findPlaces(BV.t, q).find(x => (BV.idx || {})[x.b]);
-  if (!hit) return;
-  if (hit.c){ BV.sheet = null; go(BV.t, hit.b, hit.c, hit.v); }
-  else pickBook(hit.b);
-}
-function chapterGrid(b){
-  return h('div', { class:'ch-grid' }, chaptersOf(BV.idx || {}, b).map(c => h('button', { type:'button', class:'ch' + (b === BV.b && c === BV.c ? ' on' : ''),
-    onclick:() => { BV.sheet = null; go(BV.t, b, c, []); } }, String(c))));
+      h('div', { class:'sh-body' }, trList(adding))));
 }
 function trList(adding){
   return TR.groups.map(([g, name]) => {
@@ -366,11 +331,11 @@ document.addEventListener('keydown', e => {
   if (AUTH.mode !== 'in') return;
   const typing = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
   if (e.key === 'Escape'){
-    if (BV.sheet) closeSheet(); else if (BV.menu){ BV.menu = false; render(); } else if (BV.vpage) closeVPage(); else if (BV.v.length) clearSel();
+    if (BV.sheet) closeSheet(); else if (BV.pop) closePop(); else if (BV.menu){ BV.menu = false; render(); } else if (BV.vpage) closeVPage(); else if (BV.v.length) clearSel();
     return;
   }
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyC' && BV.v.length && !typing && !String(window.getSelection() || '').trim()){ e.preventDefault(); copySel(); return; }
-  if (typing || BV.sheet || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (typing || BV.sheet || BV.pop || e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.key === 'ArrowLeft'){ e.preventDefault(); BV.vpage ? stepVerse(-1) : step(-1); }
   else if (e.key === 'ArrowRight'){ e.preventDefault(); BV.vpage ? stepVerse(1) : step(1); }
 });
