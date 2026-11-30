@@ -1,16 +1,25 @@
-"""Этап 20.7.2: боковые окна, режим «Стих», нумерация переводов, страница стиха на телефоне."""
+"""Этапы 20.7.2 и 20.7.4: боковые окна «Переводы» и «Толкования», режимы «Стих» и «Глава», нумерация переводов, страница стиха на телефоне."""
 import re
 
 import pytest
 
 from conftest import ENGINE
-from test_bible import AUTHOR, PHONE, bible_page, built  # noqa: F401  (built — сборка данных)
+from test_bible import AUTHOR, PHONE, bible_page, built, long_press  # noqa: F401  (built — сборка данных)
 
 
 def open_at(browser, base_url, hash, **opts):
     ctx, pg = bible_page(browser, base_url, user=AUTHOR, hash=hash, **opts)
     pg.wait_for_selector(".vt .v")
     return ctx, pg
+
+
+def open_win(pg, kind="Переводы"):
+    pg.get_by_role("button", name="＋ Окно").click()
+    pg.locator(".pop .tr-row", has_text=kind).click()
+
+
+def ref(pg, i=0):
+    return pg.locator(".win.side .wh-ref").nth(i).inner_text().replace("\n", " · ")
 
 
 def row(pg, tid):
@@ -24,7 +33,7 @@ def order(pg):
 @pytest.fixture
 def side(browser, base_url):
     ctx, pg = open_at(browser, base_url, "#t=ru&b=43&c=1", viewport={"width": 1400, "height": 900})
-    pg.get_by_role("button", name="＋ Окно").click()
+    open_win(pg)
     yield pg
     assert not pg.errors, pg.errors
     ctx.close()
@@ -99,7 +108,7 @@ def test_switch_translation_renumbers(browser, base_url):
     pg.wait_for_function("location.hash === '#t=enk&b=19&c=23'")
     pg.wait_for_function("document.querySelector('.vt').textContent.includes('my shepherd')")
     pg.goto(base_url + "/bible/#t=ru&b=19&c=50&v=3")
-    pg.wait_for_function("document.querySelector('.sb-ref')?.textContent === 'Псалом 50:3'")
+    pg.wait_for_function("BV.chap && placeRef(BV.t, BV.b, BV.c, BV.v) === 'Псалом 50:3'")
     pick_translation(pg, "King James Version")
     pg.wait_for_function("location.hash === '#t=enk&b=19&c=51&v=1'")
     assert not pg.errors, pg.errors
@@ -109,27 +118,33 @@ def test_switch_translation_renumbers(browser, base_url):
 # ----- боковые окна -----
 
 def test_side_follows_main(side):
-    assert side.locator(".win.side .cmp-empty").inner_text() == "Нажмите на стих в тексте."
+    assert side.locator(".win.side .cmp-empty").inner_text() == "Нажмите на стих в тексте или протяните по нескольким."
+    assert side.locator(".win.side .wh-kind").inner_text().lower() == "переводы"
     side.locator(".vt .v[data-v='5']").click()
-    assert side.locator(".win.side .wh-ref").inner_text() == "1:5 · из основного"
+    assert ref(side) == "От Иоанна 1:5 · за основным"
     assert order(side) == ["ru", "nrt", "bti", "enk"]
     side.wait_for_function("document.querySelector(\".cmp-row[data-t='enk'] .cmp-text\")?.textContent.includes('light shineth')")
     side.locator(".vt .v[data-v='6']").click()
-    assert side.locator(".win.side .wh-ref").inner_text().startswith("1:6")
+    assert ref(side).startswith("От Иоанна 1:6")
     side.keyboard.press("Escape")
     assert side.locator(".win.side .cmp-row").count() == 0
 
 
-def test_two_windows_at_most_and_remembered(side):
+def test_each_kind_once_and_remembered(side):
     side.get_by_role("button", name="＋ Окно").click()
-    assert side.locator(".win.side").count() == 2
+    assert side.locator(".pop .tr-row").all_inner_texts()[0].startswith("Толкования")   # «Переводы» уже открыты
+    assert side.locator(".pop .tr-row").count() == 1
+    side.locator(".pop .tr-row").click()
+    assert side.locator(".win.side .wh-kind").all_inner_texts() == ["ПЕРЕВОДЫ", "ТОЛКОВАНИЯ"] or \
+        [x.lower() for x in side.locator(".win.side .wh-kind").all_inner_texts()] == ["переводы", "толкования"]
     assert side.get_by_role("button", name="＋ Окно").count() == 0
     side.reload()
     side.wait_for_selector(".vt .v")
     assert side.locator(".win.side").count() == 2
     side.locator(".win.side").first.get_by_role("button", name="Закрыть окно").click()
     assert side.locator(".win.side").count() == 1
-    assert side.get_by_role("button", name="＋ Окно").count() == 1
+    side.get_by_role("button", name="＋ Окно").click()
+    assert side.locator(".pop .tr-row").count() == 1 and side.locator(".pop .tr-row").inner_text().startswith("Переводы")
 
 
 def test_pin_and_return(side):
@@ -138,22 +153,22 @@ def test_pin_and_return(side):
     side.locator(".wh").get_by_role("button", name="Следующая глава").click()
     side.wait_for_function("document.querySelector('.bt-place').textContent.startsWith('От Иоанна 2')")
     side.locator(".vt .v[data-v='3']").click()
-    ref = side.locator(".win.side .wh-ref")
-    assert ref.inner_text() == "От Иоанна 1:5"
-    ref.click()   # место в боковом окне — основное переходит туда
+    assert ref(side) == "От Иоанна 1:5"   # закреплено — без «за основным»
+    side.locator(".win.side .wh-ref").click()   # место в боковом окне — основное переходит туда
     side.wait_for_function("document.querySelector('.bt-place').textContent.startsWith('От Иоанна 1')")
     side.wait_for_selector(".vt .v.on[data-v='5']")
     side.get_by_role("button", name="Открепить").click()
-    assert side.locator(".win.side .wh-ref").inner_text() == "1:5 · из основного"
+    assert ref(side) == "От Иоанна 1:5 · за основным"
 
 
 def test_psalm_numbers_in_list(browser, base_url):
     ctx, pg = open_at(browser, base_url, "#t=ru&b=19&c=22&v=1", viewport={"width": 1400, "height": 900})
-    pg.get_by_role("button", name="＋ Окно").click()
+    open_win(pg)
     pg.wait_for_selector(".cmp-row[data-t='enk'] .cmp-text")
     assert row(pg, "enk").locator(".cmp-ref").inner_text() == "Psalm 23:1"
     assert "The LORD is my shepherd" in row(pg, "enk").locator(".cmp-text").inner_text()
     assert row(pg, "nrt").locator(".cmp-ref").count() == 0
+    assert "diffn" in row(pg, "enk").get_attribute("class") and "diffn" not in row(pg, "nrt").get_attribute("class")   # другая нумерация видна сразу
     assert not pg.errors, pg.errors
     ctx.close()
 
@@ -163,8 +178,9 @@ def test_add_remove_reorder(side):
     row(side, "bti").get_by_role("button", name=re.compile("Убрать")).click()
     assert order(side) == ["ru", "nrt", "enk"]
     side.get_by_role("button", name="＋ Добавить перевод").click()
-    assert side.locator(".tr-row", has_text="Новый русский перевод").is_disabled()
-    side.locator(".tr-row", has_text="Современный русский перевод").click()
+    assert side.locator(".pop-addtr h3").all_inner_texts()[:2] == ["Русский", "Українська"] or side.locator(".pop-addtr h3").count() >= 2   # по языкам
+    assert side.locator(".pop-addtr .tr-row", has_text="Новый русский перевод").is_disabled()
+    side.locator(".pop-addtr .tr-row", has_text="Современный русский перевод").click()
     assert order(side) == ["ru", "nrt", "enk", "srp"]
     side.wait_for_selector(".cmp-row[data-t='srp'] .cmp-text")   # догрузка перерисовывает список и снимает фокус
     row(side, "srp").locator(".cmp-drag").focus()
@@ -197,7 +213,8 @@ def test_phone_verse_page(browser, base_url):
     if ENGINE == "firefox":
         pytest.skip("Firefox не умеет is_mobile")
     ctx, pg = open_at(browser, base_url, "#t=ru&b=43&c=1", **PHONE)
-    pg.locator(".vt .v[data-v='51']").tap()
+    long_press(pg, ".vt .v[data-v='51']")
+    pg.get_by_role("button", name="Все переводы").tap()
     assert pg.locator(".vp-ref").inner_text() == "1:51"
     assert "s=1" in pg.url
     pg.wait_for_selector(".vpage .cmp-row[data-t='enk'] .cmp-text")
@@ -209,10 +226,10 @@ def test_phone_verse_page(browser, base_url):
     pg.go_back()
     pg.wait_for_selector(".vpage", state="detached")
     assert pg.locator(".win.side").count() == 0
-    pg.locator(".vt .v").first.tap()
+    long_press(pg, ".vt .v[data-v='3']")
+    pg.get_by_role("button", name="Все переводы").tap()
     pg.get_by_role("button", name="‹ Глава").tap()
     pg.wait_for_selector(".vpage", state="detached")
-    assert pg.locator(".selbar").count() == 0
     assert not pg.errors, pg.errors
     ctx.close()
 

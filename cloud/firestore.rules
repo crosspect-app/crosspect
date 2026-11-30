@@ -455,14 +455,32 @@ service cloud.firestore {
     // ---------- личные настройки экрана (этап 7.2) ----------
     // people/{email}/prefs/screen — ширина и порядок панелей у человека, общие для всех его пространств.
     // Читает и пишет только сам человек. Удалить из браузера нельзя: «Сбросить» записывает пустую раскладку.
+    // people/{email}/prefs/bible (этап 20.7.4) — Библия: окна, ширина, порядок переводов, переключатели, недавние места.
+    function validScreen(d) {
+      return d.keys().hasAll(['layout', 'updatedAt'])
+        && d.keys().hasOnly(['layout', 'updatedAt'])
+        && d.layout is map
+        && d.layout.size() <= 20
+        && d.updatedAt == request.time;
+    }
+    function validBible(d) {
+      return d.keys().hasAll(['bible', 'updatedAt'])
+        && d.keys().hasOnly(['bible', 'updatedAt'])
+        && d.bible is map
+        && d.bible.keys().hasOnly(['wins', 'cmp', 'w', 'diff', 'sync', 'recent'])
+        && (!('wins' in d.bible) || (d.bible.wins is list && d.bible.wins.size() <= 2))
+        && (!('cmp' in d.bible) || (d.bible.cmp is list && d.bible.cmp.size() <= 40))
+        && (!('w' in d.bible) || (d.bible.w is list && d.bible.w.size() <= 3))
+        && (!('diff' in d.bible) || d.bible.diff is bool)
+        && (!('sync' in d.bible) || d.bible.sync is bool)
+        && (!('recent' in d.bible) || (d.bible.recent is list && d.bible.recent.size() <= 8))
+        && d.updatedAt == request.time;
+    }
     match /people/{email}/prefs/{doc} {
       allow get: if signedIn() && email == me();
-      allow create, update: if signedIn() && email == me() && doc == 'screen'
-        && request.resource.data.keys().hasAll(['layout', 'updatedAt'])
-        && request.resource.data.keys().hasOnly(['layout', 'updatedAt'])
-        && request.resource.data.layout is map
-        && request.resource.data.layout.size() <= 20
-        && request.resource.data.updatedAt == request.time;
+      allow create, update: if signedIn() && email == me()
+        && ((doc == 'screen' && validScreen(request.resource.data))
+          || (doc == 'bible' && validBible(request.resource.data)));
     }
 
     // ---------- фотобанк (этап 10.5) ----------

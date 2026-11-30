@@ -226,7 +226,6 @@ body.at-gate::before{content:"";position:fixed;inset:0;background-image:var(--gr
 .toast{position:fixed;z-index:50;left:50%;top:calc(var(--top) + 12px);transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:var(--surface-3);border:1px solid var(--line-2);box-shadow:0 18px 50px rgba(0,0,0,.6);font-size:13px;max-width:calc(100vw - 24px)}
 
 /* боковые окна и режим «Стих» (этап 20.7.2) */
-.bw.split .win.main{flex:1.35}
 .bw.split .win.main .wb{padding-left:14px;padding-right:14px}
 .win.side .wh{gap:8px}
 .win.side .wb{padding:0 14px 110px}
@@ -272,6 +271,112 @@ body.at-gate::before{content:"";position:fixed;inset:0;background-image:var(--gr
 
 .win.side{container:side / inline-size}
 @container side (max-width:310px){ .wh-from{display:none} }
+
+/* ===== окна, выделение, удобства (этап 20.7.4) ===== */
+.wh{position:relative}
+.prog{position:absolute;left:0;bottom:-1px;height:2px;width:0;border-radius:2px;background:var(--accent);pointer-events:none;transition:width .1s linear}
+.bt .prog{bottom:0}
+/* ручка ширины между окнами */
+.grip{flex:none;width:12px;margin:0 -7px;position:relative;cursor:col-resize;touch-action:none;z-index:2}
+.grip::before{content:"";position:absolute;top:24px;bottom:24px;left:5px;width:2px;border-radius:2px;background:transparent;transition:background .15s}
+.grip::after{content:"";position:absolute;top:50%;left:3px;width:6px;height:40px;margin-top:-20px;border-radius:4px;background:#3a3a3a;transition:background .15s}
+.grip:hover::before,.grip.on::before{background:var(--accent)}
+.grip:hover::after,.grip.on::after{background:var(--accent)}
+body.resizing,body.resizing *{cursor:col-resize!important;user-select:none}
+body.swapping,body.swapping *{cursor:grabbing!important;user-select:none}
+.win.side{transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
+.win.side.lift{position:relative;z-index:5;transition:box-shadow .2s;box-shadow:0 24px 70px rgba(0,0,0,.7);border-color:#3a3a3a}
+.bw.split .win.side .wh[title]{cursor:grab}
+.win.side .wh{min-width:0}
+.win.side .wh>*{flex:none}
+.win.side .wh>.sp{flex:1}
+.wh-kind{font:700 10.5px/1 var(--head);text-transform:uppercase;letter-spacing:.04em;color:var(--accent)}
+.wh-modes .seg-b{min-height:24px;padding:0 9px;font-size:11.5px}
+.wh .wh-ref{flex:0 1 auto;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;height:40px;text-align:left}
+.wh-ref b{font:600 12.5px/1.1 var(--head);letter-spacing:-.01em;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.wh-ref small{font:400 11px/1 'Inter',sans-serif;color:var(--faint)}
+.wh-ref.none{display:inline-flex;font:400 12px/1 'Inter',sans-serif;color:var(--faint);height:auto}
+.win.side .wh-ctr{flex:0 1 auto;min-width:0;overflow:hidden}
+.wh-ctr.open{background:var(--surface-2)}
+.wh-sync{font-size:15px}
+.win-pick{display:flex;flex-direction:column;gap:2px;min-width:260px}
+.win-pick .tr-row{flex-direction:column;gap:2px}
+.pop-addtr,.pop-ctr{width:320px}
+.pop-addtr .tr-group+.tr-group,.pop-ctr .tr-group+.tr-group{margin-top:10px}
+.pop-addtr .tr-row,.pop-ctr .tr-row{padding:7px 10px;font-size:13.5px}
+@container side (max-width:420px){ .wh-kind{display:none} }
+@container side (max-width:340px){ .wh-ref small{display:none} .win.side .wh-tr-full{display:none} .win.side .wh-tr-abbr{display:inline} }
+/* выделение: копировать у последнего стиха */
+.cp{position:absolute;right:-40px;bottom:2px;width:30px;height:30px;padding:0;border-radius:9px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--accent);font-size:15px;line-height:1;animation:pop-in .15s ease-out}
+.cp:hover{border-color:var(--accent)}
+.vt.flow .cp{position:relative;right:auto;bottom:auto;display:inline-block;width:26px;height:24px;margin-left:4px;vertical-align:-2px;font-size:13px}
+@container read (max-width:860px){ .cp{right:2px;bottom:-16px;z-index:2} }
+@keyframes pop-in{from{opacity:0;transform:scale(.9)}}
+.vt .v.hl{background:rgba(255,255,255,.045)}
+.vt .v.on.hl{background:var(--sel)}
+/* смена главы: текст уезжает, номер прокручивается */
+.vt.in-r{animation:in-r .32s cubic-bezier(.2,.8,.2,1)}
+.vt.in-l{animation:in-l .32s cubic-bezier(.2,.8,.2,1)}
+@keyframes in-r{from{opacity:0;transform:translateX(46px)}}
+@keyframes in-l{from{opacity:0;transform:translateX(-46px)}}
+.chap-n{display:inline-block;overflow:hidden;vertical-align:bottom;height:1.1em}
+.chap-n>span{display:inline-block}
+.chap-n.roll-up>span{animation:roll-up .42s cubic-bezier(.2,.8,.2,1)}
+.chap-n.roll-down>span{animation:roll-down .42s cubic-bezier(.2,.8,.2,1)}
+@keyframes roll-up{from{transform:translateY(100%)}}
+@keyframes roll-down{from{transform:translateY(-100%)}}
+/* надписание псалма без номера */
+.ps-title{margin:2px 0 8px;font:400 calc(var(--vsize,17px) - 2px)/1.5 var(--book);color:var(--muted)}
+.main-title{margin:2px 0 10px;padding-left:32px}
+.tlab{display:inline-block;margin-right:4px;padding:1px 7px;border-radius:999px;border:1px dashed var(--line-2);font:600 9.5px/1.5 var(--head);color:var(--faint);text-transform:uppercase;letter-spacing:.03em;vertical-align:2px}
+.ttxt{font-variant-caps:all-small-caps;letter-spacing:.03em}
+/* «Стих»: другая нумерация — видом */
+.cmp-row{position:relative;background:var(--surface);border-radius:10px;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.cmp-row.lift{z-index:5;transition:box-shadow .2s;background:#1d1d1d;border-color:transparent;box-shadow:0 16px 40px rgba(0,0,0,.6);transform:scale(1.03)}
+.cmp-row.diffn{box-shadow:inset 2px 0 var(--accent);padding-left:8px}
+.cmp-row.diffn.lift{box-shadow:0 16px 40px rgba(0,0,0,.6),inset 2px 0 var(--accent)}
+.cmp-ref{padding:2px 8px;border-radius:999px;border:1px solid var(--accent);font:600 10px/1.3 var(--head);color:var(--accent)}
+/* «Глава»: строки по стихам основного */
+.vt.al .v{border-top:1px solid rgba(255,255,255,.035);cursor:pointer}
+.vt.al .v.gap{display:flex;align-items:center;color:var(--faint);font:italic 400 13px/1.5 'Inter',sans-serif;background:repeating-linear-gradient(135deg,transparent 0 6px,rgba(255,255,255,.025) 6px 12px)}
+.vt.al .v.gap .vn{top:auto;color:var(--faint)}
+.vt.al .vn.d{left:4px;width:30px;padding:3px 0;border-radius:6px;background:var(--accent);color:var(--on-accent);opacity:1;text-align:center}
+.vt.al .v.hb .vn{top:calc(3px + 32px + var(--vsize,17px) * (var(--vlh,1.62) - 1) / 2)}
+.vt.al .v.sel2{background:rgba(255,222,89,.07)}
+.vt.al .v.ttl{color:var(--muted)}
+.vt.al .vn.nn{color:var(--faint)}
+.vt.al .v.extra{cursor:default;color:var(--muted)}
+.xnote{font:400 12px 'Inter',sans-serif;color:var(--faint)}
+.sx{margin:0 .15em;font:600 9px/0 var(--head);color:var(--accent);vertical-align:super}
+.cband{display:flex;align-items:center;gap:6px;margin:2px 0 8px -32px;height:24px;padding:4px 10px;border-radius:7px;background:rgba(255,222,89,.1);border:1px dashed rgba(255,222,89,.5);font:500 11.5px/1.3 'Inter',sans-serif;color:var(--accent)}
+.cband b{font:700 10px var(--head)}
+.xband{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;font:600 11.5px/1.2 var(--head)}
+.xband span{padding:4px 9px;border-radius:999px;background:var(--surface-2);color:var(--muted)}
+.xband span.d{background:none;border:1px solid var(--accent);color:var(--accent)}
+.xband i{font-style:normal;color:var(--accent)}
+.xband small{flex-basis:100%;font:400 11.5px 'Inter',sans-serif;color:var(--faint)}
+.win.side.chap .wb{padding:0 14px 110px}
+/* поиск Ctrl+K */
+.find-wrap{position:fixed;inset:0;z-index:45;background:rgba(0,0,0,.55);display:flex;justify-content:center;align-items:flex-start;padding:14vh 12px 12px;animation:fade .15s}
+@keyframes fade{from{opacity:0}}
+.find{width:min(560px,100%);padding:12px;border-radius:16px;border:1px solid var(--line-2);background:var(--surface-2);box-shadow:0 30px 80px rgba(0,0,0,.7)}
+.find .find-q{height:48px;font-size:17px}
+.find-res{margin-top:8px;max-height:60vh;overflow:auto}
+.find-it{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;padding:10px 12px;border:0;border-radius:10px;background:none}
+.find-it.on,.find-it:hover{background:var(--surface-3)}
+.find-it b{font:600 13px/1.3 var(--head);white-space:nowrap}
+.find-it span{min-width:0;color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.find-h{padding:8px 12px 2px;font-size:11px;color:var(--faint)}
+/* меню стиха (телефон) */
+.vmenu .mt{margin:0 0 6px;font:600 13px/1.3 var(--head)}
+.vmenu .mi{display:block;width:100%;text-align:left;padding:14px 6px;border:0;border-bottom:1px solid var(--line);background:none;font-size:15px}
+.vmenu .mi:last-child{border-bottom:0}
+@media (hover:none){ .vt{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none} }
+.win.main .vt{touch-action:pan-y}
+@media (prefers-reduced-motion:reduce){
+  .vt.in-r,.vt.in-l,.chap-n>span,.cp,.find-wrap{animation:none}
+  .win.side,.cmp-row,.prog{transition:none}
+}
 
 /* полоса книги — только на телефоне */
 .bstrip{display:none}
@@ -342,6 +447,11 @@ body.at-gate::before{content:"";position:fixed;inset:0;background-image:var(--gr
   .vp-body{padding:14px 16px calc(40px + env(safe-area-inset-bottom))}
   .cmp-drag{width:32px;height:36px}
   .cmp-x{width:36px;height:36px}
+  .grip{display:none}
+  .main-title{padding-left:26px}
+  .vmenu{padding-top:8px}
 }
 @media (max-width:370px){ .bt-place .caret{display:none} .bt-place{font-size:12px} }
 @media (prefers-reduced-motion:reduce){ .vt .v{transition:none} }
+.win.side .wh-tr{white-space:nowrap}
+.win.side .wh-tr-full{overflow:hidden;text-overflow:ellipsis}

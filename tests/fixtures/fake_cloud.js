@@ -382,6 +382,13 @@
       const db = load(); db.prefs = db.prefs || {}; db.prefs[who.email] = JSON.parse(JSON.stringify(layout || {}));
       store(db);
     },
+    /* Библия (этап 20.7.4): окна и списки человека */
+    async getBible(who){ offline(); const db = load(); const p = (db.bible || {})[who.email]; return p ? JSON.parse(JSON.stringify(p)) : null; },
+    async setBible(who, data){
+      calls.bible = (calls.bible || 0) + 1; offline();
+      const db = load(); db.bible = db.bible || {}; db.bible[who.email] = JSON.parse(JSON.stringify(data || {}));
+      store(db);
+    },
     /* Ссылка для оператора (этап 9): снимок — в корне базы, db.shares[ключ] = { spaceId, sermonId, sermon, createdBy, updatedAt };
        читает кто угодно (в том числе без входа). Создать и отключить — запись проповеди, как смена статуса (замок свободен или мой). */
     watchShare(key, onShare){

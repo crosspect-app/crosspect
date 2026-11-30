@@ -1008,6 +1008,40 @@ describe('настройки экрана человека (этап 7.2)', () =
   });
 });
 
+describe('Библия: окна и списки человека (этап 20.7.4)', () => {
+  const ref = (db, email) => doc(db, 'people', email, 'prefs', 'bible');
+  const bible = { wins: [{ kind: 'tr', mode: 'verse', tr: 'enk', pin: null }, { kind: 'comm', pin: { t: 'ru', b: 43, c: 3, v: [16] } }],
+    cmp: ['ru', 'nrt', 'enk'], w: [1.4, 1, 1], diff: false, sync: true, recent: [{ b: 40, c: 5, v: [3] }] };
+  const body = (extra = {}) => ({ bible, updatedAt: serverTimestamp(), ...extra });
+  test('свои пишутся и читаются, в том числе без пространства', async () => {
+    await assertSucceeds(setDoc(ref(as('ivan'), PEOPLE.ivan), body()));
+    await assertSucceeds(getDoc(ref(as('ivan'), PEOPLE.ivan)));
+    await assertSucceeds(setDoc(ref(as('ivan'), PEOPLE.ivan), body({ bible: {} })));
+    await assertSucceeds(setDoc(ref(as('stranger'), PEOPLE.stranger), body()));
+  });
+  test('чужие и без входа — нельзя', async () => {
+    await assertSucceeds(setDoc(ref(as('ivan'), PEOPLE.ivan), body()));
+    await assertFails(getDoc(ref(as('admin'), PEOPLE.ivan)));
+    await assertFails(setDoc(ref(as('ed'), PEOPLE.ivan), body()));
+    await assertFails(getDoc(ref(anon(), PEOPLE.ivan)));
+    await assertFails(setDoc(ref(anon(), PEOPLE.ivan), body()));
+  });
+  test('только известные поля нужного вида и размера, время сервера', async () => {
+    const db = as('ivan');
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ extra: 1 })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ bible: 'текст' })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ bible: { ...bible, other: 1 } })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ bible: { wins: [{}, {}, {}] } })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ bible: { cmp: 'ru' } })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ bible: { diff: 'да' } })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ bible: { recent: Array(9).fill({ b: 1, c: 1 }) } })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ updatedAt: minutesAgo(1) })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), { bible }));
+    await assertFails(setDoc(doc(db, 'people', PEOPLE.ivan, 'prefs', 'screen'), body()));   // раскладка формы — свой вид
+    await assertFails(deleteDoc(ref(db, PEOPLE.ivan)));
+  });
+});
+
 describe('ссылка для оператора', () => {
   const KEY = 'k'.repeat(24);
   const share = (who, extra = {}) => ({

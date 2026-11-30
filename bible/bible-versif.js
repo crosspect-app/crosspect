@@ -94,3 +94,24 @@ function mapVerses(from, to, b, c, vs){
   if (!special && refs.length) shaky = vCount(from, b, c) !== vCount(to, b, refs[0][0]);
   return { refs, shaky };
 }
+
+/* ----- Надписания псалмов (этап 20.7.4) ----- */
+/* Сколько первых стихов псалма c (в нумерации перевода) — надписание: 0 — перевод его не нумерует */
+function titleVerses(idx, c){
+  if (lxxPsalms(idx)){
+    if (c === 9) return 1;
+    if (PS_JOINS.some(r => r[0] === c)) return 0;
+    return titleShift(idx, c, psWest(c));
+  }
+  return titleShift(idx, c, c);
+}
+/* Стих v псалма c — надписание в переводе from, а перевод to надписание не нумерует: { c: псалом в to, first: первая строка надписания }.
+   Иначе null — стих сопоставляется как обычно (mapVerses) */
+function titleGap(from, to, c, v){
+  const k = titleVerses(from, c);
+  if (!k || v > k) return null;
+  const [w, pos] = psToWest(from, c, v)[0];
+  const [tc] = psFromWest(to, w, pos)[0];
+  if (titleVerses(to, tc)) return null;
+  return { c:tc, first:v === 1 || (c === 9 && lxxPsalms(from)) };
+}

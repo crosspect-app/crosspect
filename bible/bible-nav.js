@@ -46,8 +46,9 @@ function openBooks(){
   BV.list.at = 0;   // список открывается на текущей книге
   openPop('books');
 }
-function openPop(kind, book){
-  BV.pop = BV.pop && BV.pop.kind === kind && !book ? null : { kind, book:book || BV.b, q:'' };
+function openPop(kind, arg){
+  const same = BV.pop && BV.pop.kind === kind && (kind === 'chapters' ? !arg : BV.pop.i === arg);
+  BV.pop = same ? null : { kind, book:kind === 'chapters' && arg ? arg : BV.b, i:arg, q:'' };
   BV.menu = false;
   render();
   const f = document.querySelector('.pop .bl-find');
@@ -57,6 +58,7 @@ function closePop(){ BV.pop = null; render(); }
 function pickChapter(b, c, v){
   BV.pop = null; BV.list.q = '';
   if (b === BV.b && c === BV.c && !(v && v.length)){ render(); return; }
+  remember(b, c, v);
   go(BV.t, b, c, v || []);
 }
 const foundBooks = q => q.trim() ? new Set(findPlaces(BV.t, q).map(x => x.b)) : null;
@@ -203,8 +205,30 @@ function aaPanel(){
 }
 
 /* ----- Выпадающие списки (компьютер) и окна на телефоне ----- */
-const POP_ANCHOR = { books:'.wh-book', chapters:'.wh-ch', aa:'.wh-aa' };
-const POP_TITLE = { books:'Книга', chapters:'Глава', aa:'Вид текста' };
+const POP_ANCHOR = { books:'.wh-book', chapters:'.wh-ch', aa:'.wh-aa', win:'.wh-add', addtr:'.win.side .cmp-add', ctr:'.wh-ctr' };
+const POP_TITLE = { books:'Книга', chapters:'Глава', aa:'Вид текста', win:'Окно', addtr:'Добавить перевод', ctr:'Перевод' };
+const POP_RIGHT = { aa:true, win:true };
+/* Переводы по языкам: для «＋ Добавить перевод» и перевода «Главы» */
+function trPop(isOn, pick, inList){
+  return h('div', { class:'pop-body' }, TR.groups.map(([g, name]) => {
+    const items = TR.list.filter(t => t.group === g);
+    return items.length ? h('section', { class:'tr-group' }, h('h3', { text:name }), items.map(t => {
+      const on = isOn(t.id);
+      return h('button', { type:'button', class:'tr-row' + (on ? ' on' : ''), 'aria-pressed':String(on), disabled:inList && on, onclick:() => pick(t.id) },
+        h('span', { class:'tr-name', text:t.label }), inList && on ? h('span', { class:'tr-note', text:'в списке' }) : null);
+    })) : null;
+  }));
+}
+function popContent(p){
+  if (p.kind === 'aa') return aaPanel();
+  if (p.kind === 'books') return booksPop();
+  if (p.kind === 'chapters') return chaptersPop();
+  if (p.kind === 'win') return h('div', { class:'win-pick' }, freeKinds().map(k => h('button', { type:'button', class:'tr-row', onclick:() => addSide(k) },
+    h('span', { class:'tr-name', text:KINDS[k] }), h('span', { class:'tr-note', text:k === 'tr' ? 'стих или глава в других переводах' : 'к выделенным стихам' }))));
+  if (p.kind === 'addtr') return trPop(id => SIDE.cmp.includes(id), id => { BV.pop = null; addTr(id); render(); }, true);
+  const w = SIDE.wins[p.i];
+  return w ? trPop(id => id === chapTr(w), id => setChapTr(p.i, id), false) : null;
+}
 function popEl(){
   const p = BV.pop;
   if (!p) return null;
@@ -218,7 +242,7 @@ function popEl(){
   }
   return h('div', { class:'pop-wrap', onclick:outside },
     h('div', { class:'pop pop-' + p.kind, role:'dialog', 'aria-label':POP_TITLE[p.kind] },
-      p.kind === 'aa' ? aaPanel() : p.kind === 'books' ? booksPop() : chaptersPop()));
+      popContent(p)));
 }
 /* Поставить выпадающий список под его кнопкой, не выходя за край окна */
 function placePop(){
@@ -226,10 +250,16 @@ function placePop(){
   if (!pop || !BV.pop) return;
   const anchor = document.querySelector(POP_ANCHOR[BV.pop.kind]);
   const r = anchor ? anchor.getBoundingClientRect() : { left:14, right:window.innerWidth - 14, bottom:110 };
-  const w = pop.offsetWidth, left = BV.pop.kind === 'aa' ? r.right - w : r.left;
+  const w = pop.offsetWidth, left = POP_RIGHT[BV.pop.kind] ? r.right - w : r.left;
   pop.style.left = Math.max(8, Math.min(left, window.innerWidth - w - 8)) + 'px';
-  pop.style.top = r.bottom + 8 + 'px';
-  pop.style.maxHeight = window.innerHeight - r.bottom - 20 + 'px';
+  const below = window.innerHeight - r.bottom - 20, above = r.top - 20;
+  if (below < 260 && above > below){   // у нижнего края — над кнопкой
+    pop.style.maxHeight = above + 'px';
+    pop.style.top = Math.max(12, r.top - 8 - Math.min(pop.scrollHeight, above)) + 'px';
+  } else {
+    pop.style.top = r.bottom + 8 + 'px';
+    pop.style.maxHeight = below + 'px';
+  }
 }
 window.addEventListener('resize', () => { if (BV.pop && !narrow()) placePop(); });
 /* Перешли через границу «телефон» или «хватает места для панели слева» — перерисовать */
@@ -252,7 +282,7 @@ function mainHead(){
   const tr = h('button', { type:'button', class:'wh-tr', 'aria-haspopup':'dialog', title:'Перевод', onclick:() => openSheet('tr') },
     h('span', { class:'wh-tr-full', text:trLabel(BV.t) }), h('span', { class:'wh-tr-abbr', text:(TR.byId[BV.t] || {}).abbr || trLabel(BV.t) }), h('span', { class:'caret', text:'▾' }));
   const aa = h('button', { type:'button', class:'wh-flow wh-aa' + (pk === 'aa' ? ' open' : ''), 'aria-haspopup':'dialog', title:'Размер и вид текста', onclick:() => openPop('aa') }, 'Aa');
-  const add = SIDE.wins.length < MAX_SIDES ? h('button', { type:'button', class:'wh-flow wh-add', onclick:addSide }, '＋ Окно') : null;
+  const add = freeKinds().length ? h('button', { type:'button', class:'wh-flow wh-add' + (pk === 'win' ? ' open' : ''), 'aria-haspopup':'dialog', onclick:() => openPop('win') }, '＋ Окно') : null;
   const place = bookName(BV.t, BV.b) + ' ' + BV.c;
   const arrow = dir => h('button', { type:'button', class:'nav-btn', 'aria-label':dir < 0 ? 'Предыдущая глава' : 'Следующая глава',
     title:dir < 0 ? 'Предыдущая глава (←)' : 'Следующая глава (→)', disabled:!(BV.idx && stepChapter(BV.idx, BV.b, BV.c, dir)), onclick:() => step(dir) }, dir < 0 ? '‹' : '›');
@@ -263,5 +293,5 @@ function mainHead(){
     h('button', { type:'button', class:'wh-pick wh-ch' + (pk === 'chapters' ? ' open' : ''), 'aria-haspopup':'dialog', onclick:() => openPop('chapters') },
       h('span', { class:'wh-name' }, h('span', { class:'wh-word', text:chapWord(BV.t, BV.b) + ' ' }), String(BV.c)), h('span', { class:'caret', text:'▾' })),
     tr, h('span', { class:'wh-sep', 'aria-hidden':'true' }), chapterButton(1)];
-  return h('div', { class:'wh' }, nav, h('div', { class:'sp' }), aa, add);
+  return h('div', { class:'wh' }, nav, h('div', { class:'sp' }), aa, add, h('div', { class:'prog', 'aria-hidden':'true' }));
 }

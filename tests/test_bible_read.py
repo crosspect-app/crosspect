@@ -39,9 +39,10 @@ def test_text_size_and_lines_are_remembered(bible):
     assert size_of(bible) == 22 and line_of(bible) == 1.85
     # тот же размер — в боковом окне «Стих»
     bible.locator(".wh-add").click()
+    bible.locator(".pop .tr-row", has_text="Переводы").click()
     bible.locator(".vt .v[data-v='1']").click()
-    bible.wait_for_selector(".cmp-text")
-    assert size_of(bible, ".cmp-text") == 22
+    bible.wait_for_function("document.querySelector('.cmp-text')")
+    bible.wait_for_function("parseFloat(getComputedStyle(document.querySelector('.cmp-text')).fontSize) === 22")
 
 
 def test_chapter_head_and_toolbar(browser, base_url):
@@ -128,8 +129,10 @@ def test_books_on_the_left(bible):
 
 
 def test_narrow_main_window_header_fits(bible):
-    bible.locator(".wh-add").click()
-    bible.locator(".wh-add").click()
+    for kind in ("Переводы", "Толкования"):
+        bible.locator(".wh-add").click()
+        bible.locator(".pop .tr-row", has_text=kind).click()
+    assert bible.locator(".wh-add").count() == 0
     fits = bible.locator(".win.main .wh").evaluate(
         "e => { const r = e.getBoundingClientRect(); return [...e.querySelectorAll('button')].every(b => b.getBoundingClientRect().right <= r.right + 1); }")
     assert fits

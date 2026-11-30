@@ -476,6 +476,17 @@ export function createCloudAPI(fb){
         { layout: JSON.parse(JSON.stringify(layout || {})), updatedAt: F.serverTimestamp() });
     },
 
+    /* Библия (этап 20.7.4): people/{почта}/prefs/bible = { bible, updatedAt } — окна, их ширина, порядок переводов,
+       «≠ Различия», ⇅, недавние места. Одни на телефоне и компьютере, видит и пишет только сам человек. Нет документа — null */
+    async getBible(me){
+      const snap = await F.getDoc(F.doc(db, 'people', lower(me.email), 'prefs', 'bible'));
+      return snap.exists() ? (snap.data().bible || {}) : null;
+    },
+    async setBible(me, bible){
+      await F.setDoc(F.doc(db, 'people', lower(me.email), 'prefs', 'bible'),
+        { bible: JSON.parse(JSON.stringify(bible || {})), updatedAt: F.serverTimestamp() });
+    },
+
     /* Отметки редактора («доработать»): документ editor/state, пишет только редактор (и админ), замок не нужен;
        с этапа 9.7 читают все, кто видит проповедь (автор тоже видит отметки).
        flags = { <id слайда>: { t: 1 | 0, s: подпись } }. Нет документа или нет прав — пустой набор */

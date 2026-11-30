@@ -50,6 +50,11 @@ def bible(browser, base_url):
     ctx.close()
 
 
+def sel(pg):
+    """Выделенное место (плашки внизу с 20.7.4 нет)."""
+    return pg.evaluate("BV.v.length ? placeRef(BV.t, BV.b, BV.c, BV.v) : ''")
+
+
 def head(pg):
     return pg.locator(".bt-place").inner_text().replace("▾", "").strip()
 
@@ -99,7 +104,8 @@ def test_same_text_as_form(browser, base_url, tid):
           const c = +ch.getAttribute(T[4]), got = new Map(mine[c] || []);
           for (const v of ch.getElementsByTagName(T[2])){
             const n = +v.getAttribute(T[5]), want = cleanVerse(verseText(v));
-            if (got.get(n) !== want) bad.push([b, c, n, want, got.get(n)]);
+            const title = n === 1 && (mine.titles || {})[c], have = title ? title + ' ' + got.get(n) : got.get(n);   // надписание ESV отделено (20.7.4)
+            if (have !== want) bad.push([b, c, n, want, have]);
           }
         }
         if (!idx[b]) bad.push(['нет в index.json', b]);
@@ -157,7 +163,7 @@ def test_link_opens_place_with_verses(browser, base_url):
     assert head(pg) == "Псалтирь 22"
     assert pg.locator(".chap-num").inner_text().replace("\n", " ") == "Псалом 22"
     assert pg.locator(".vt .v.on").count() == 2
-    assert pg.locator(".sb-ref").inner_text() == "Псалом 22:2–3"
+    assert sel(pg) == "Псалом 22:2–3"
     ctx.close()
 
 
@@ -166,27 +172,46 @@ def test_select_and_copy(bible, browser):
     bible.context.grant_permissions(["clipboard-read", "clipboard-write"])
     bible.locator(".vt .v[data-v='1']").click()
     bible.locator(".vt .v[data-v='3']").click(modifiers=["Shift"])
-    assert bible.locator(".sb-ref").inner_text() == "От Иоанна 1:1–3"
+    assert sel(bible) == "От Иоанна 1:1–3"
     assert "v=1-3" in bible.url
-    bible.get_by_role("button", name="Копировать").click()
+    assert bible.locator(".selbar").count() == 0             # без плашки внизу
+    bible.locator(".vt .v[data-v='3'] .cp").click()             # ⧉ у последнего выделенного стиха
+    bible.wait_for_function("document.querySelector('.toast')?.textContent === 'Скопировано: Ин 1:1–3 (СП)'")
     text = bible.evaluate("navigator.clipboard.readText()")
     lines = text.split("\n")
     assert lines[0].startswith("1 В начале было Слово") and lines[2].startswith("3 Все чрез Него")
     assert lines[-1] == "От Иоанна 1:1–3 (Синодальный)"
     bible.keyboard.press("Escape")
-    assert bible.locator(".selbar").count() == 0 and bible.locator(".vt .v.on").count() == 0
+    assert bible.locator(".vt .v.on").count() == 0 and bible.locator(".cp").count() == 0
 
 
 def test_click_toggles_single_verse(bible):
     v = bible.locator(".vt .v[data-v='5']")
     v.click()
     assert bible.locator(".vt .v.on").count() == 1
-    bible.locator(".vt .v[data-v='7']").click(modifiers=["Control"])
-    assert bible.locator(".sb-ref").inner_text() == "От Иоанна 1:5, 7"
     bible.locator(".vt .v[data-v='9']").click()
-    assert bible.locator(".sb-ref").inner_text() == "От Иоанна 1:9"
+    assert sel(bible) == "От Иоанна 1:9"
     bible.locator(".vt .v[data-v='9']").click()
-    assert bible.locator(".selbar").count() == 0
+    assert sel(bible) == "" and bible.locator(".vt .v.on").count() == 0
+
+
+def test_drag_selects_one_block_and_ctrl_c(bible, browser):
+    """Протянуть мышью по стихам — отрывок одним блоком; Ctrl+C копирует (этап 20.7.4)."""
+    a, z = bible.locator(".vt .v[data-v='3']").bounding_box(), bible.locator(".vt .v[data-v='6']").bounding_box()
+    bible.mouse.move(a["x"] + 60, a["y"] + 8)
+    bible.mouse.down()
+    bible.mouse.move(z["x"] + 60, z["y"] + 8, steps=6)
+    bible.mouse.up()
+    assert sel(bible) == "От Иоанна 1:3–6" and bible.locator(".vt .v.on").count() == 4
+    assert bible.locator(".vt .v[data-v='6'] .cp").count() == 1
+    assert bible.evaluate("String(getSelection())") == ""      # буквы не выделились
+    bible.locator(".vt .v[data-v='8']").click(modifiers=["Shift"])
+    assert sel(bible) == "От Иоанна 1:3–8"
+    if ENGINE == "chromium":
+        bible.context.grant_permissions(["clipboard-read", "clipboard-write"])
+        bible.keyboard.press("Control+c")
+        bible.wait_for_selector(".toast")
+        assert bible.evaluate("navigator.clipboard.readText()").startswith("3 Все чрез Него")
 
 
 def test_chapters_and_books_in_a_row(browser, base_url):
@@ -215,7 +240,7 @@ def test_book_and_chapter_picker(bible):
     assert bible.locator(".pop .bk").all_inner_texts() == ["1 Коринфянам"]
     bible.locator(".pop .bl-find").press("Enter")
     bible.wait_for_selector(".vt .v.on")
-    assert bible.locator(".sb-ref").inner_text() == "1 Коринфянам 13:4"
+    assert sel(bible) == "1 Коринфянам 13:4"
     bible.locator(".wh-book").click()
     bible.locator(".pop .bl-find").fill("иуд")
     assert bible.locator(".pop .bk").all_inner_texts() == ["Иуды"]
@@ -244,7 +269,7 @@ def test_switch_translation_keeps_place(bible):
     bible.get_by_role("button", name="King James Version", exact=True).click()
     bible.wait_for_function("document.querySelector('.vt .v.on') && document.querySelector('.vt .v.on').textContent.includes('the Word was made flesh')")
     assert head(bible) == "John 1"
-    assert bible.locator(".sb-ref").inner_text() == "John 1:14"
+    assert sel(bible) == "John 1:14"
 
 
 def test_flow_text_is_remembered(bible):
@@ -268,6 +293,16 @@ def test_last_place_is_remembered(bible):
 
 # ----- телефон -----
 
+def long_press(pg, selector):
+    """Долгое нажатие пальцем: Playwright так не умеет — события указателя вручную."""
+    pg.locator(selector).evaluate("""el => {
+      const r = el.getBoundingClientRect(), o = { pointerType:'touch', bubbles:true, clientX:r.left + 40, clientY:r.top + 8, pointerId:7, isPrimary:true };
+      el.dispatchEvent(new PointerEvent('pointerdown', o));
+      return new Promise(res => setTimeout(() => { window.dispatchEvent(new PointerEvent('pointerup', o)); el.dispatchEvent(new MouseEvent('click', { bubbles:true })); res(); }, 600));
+    }""")
+    pg.wait_for_selector(".vmenu")
+
+
 PHONE = dict(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
 
 
@@ -281,11 +316,15 @@ def test_phone_strip_and_tap_select(browser, base_url):
     assert pg.locator(".bs-here").inner_text().lower() == "вы здесь"
     assert pg.locator(".bt-tr-abbr").inner_text() == "СП"
     pg.locator(".vt .v[data-v='16']").tap()
+    assert sel(pg) == "От Иоанна 3:16"
+    long_press(pg, ".vt .v[data-v='16']")
     pg.get_by_role("button", name="Выделить несколько").tap()
-    pg.locator(".vt .v[data-v='17']").tap()
-    assert pg.locator(".sb-ref").inner_text() == "От Иоанна 3:16–17"
-    pg.locator(".vt .v[data-v='16']").tap()
-    assert pg.locator(".sb-ref").inner_text() == "От Иоанна 3:17"
+    pg.locator(".vt .v[data-v='18']").tap()
+    assert sel(pg) == "От Иоанна 3:16–18"
+    long_press(pg, ".vt .v[data-v='17']")
+    assert pg.locator(".vmenu .mt").inner_text() == "От Иоанна 3:16–18"
+    pg.get_by_role("button", name="Копировать").tap()
+    pg.wait_for_function("document.querySelector('.toast')?.textContent === 'Скопировано: Ин 3:16–18 (СП)'")
     pg.locator(".bs-seg").nth(4).tap()
     pg.wait_for_function("document.querySelector('.bt-place').textContent.startsWith('От Иоанна 5')")
     assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")

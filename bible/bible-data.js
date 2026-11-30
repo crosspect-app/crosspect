@@ -64,12 +64,12 @@ function placeRef(t, b, c, v){
 }
 
 /* Поиск книги по началу названия на языке перевода, по-русски и по синодальному сокращению: «ин», «Иоан», «1 кор», «Jn».
-   «ин 3» и «ин 3:16» — ещё и глава со стихами. Возвращает [{ b, c, v }] — подходящие книги по порядку */
+   «ин 3», «ин 3:16» и «мф 2 5» — ещё и глава со стихами. Возвращает [{ b, c, v }] — подходящие книги по порядку */
 const normName = s => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[.\s]+/g, ' ').trim();
 function findPlaces(t, query){
   const q = normName(query);
   if (!q) return [];
-  const m = /^(.+?)\s*(\d+)(?:\s*:\s*([\d,\s–—-]+))?$/.exec(q);
+  const m = /^(.+?)\s*(\d+)(?:\s*[:\s]\s*([\d,\s–—-]+))?$/.exec(q);   // «ин 3:16» и «мф 2 5»
   let name = q, c = 0, v = [];
   if (m && /[^\d\s]/.test(m[1])){ name = m[1].trim(); c = +m[2]; v = m[3] ? parseSel(m[3]) : []; }
   const out = [];

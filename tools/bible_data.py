@@ -9,6 +9,9 @@
     <папка>/<id>/index.json — {"id", "books": {"43": [[1, 51], [2, 25], …]}}  — книга → [глава, сколько стихов]
     <папка>/<id>/<книга>.json — {"1": [[1, "текст"], [2, "текст"], …], …}       — глава → [номер, текст]
 Текст стиха чистится так же, как в форме (cleanVerse в js/bible.js); совпадение проверяет тест.
+Надписание псалма, склеенное с 1-м стихом заглавными буквами (так в файле ESV), отделяется (этап 20.7.4):
+    <книга>.json → "titles": {"3": "A PSALM OF DAVID, …"}, а в стихе 1 остаётся только сам стих.
+Надписание берётся только из файла перевода; где его там нет, его нет и в данных.
 """
 import hashlib
 import json
@@ -42,6 +45,41 @@ def verse_text(el):
             out += verse_text(ch)
         out += ch.tail or ""
     return out
+
+
+TITLE_END = re.compile(r"[.:?!][\"”’]?$")
+
+
+def split_title(t):
+    """«A PSALM OF DAVID. O LORD, how many…» → ("A PSALM OF DAVID.", "O LORD, how many…"); без надписания — (None, t).
+    Надписание — слова без строчных букв до последней точки (двоеточия, «?») перед первым словом со строчными."""
+    toks = t.split(" ")
+    end = None
+    for i, w in enumerate(toks):
+        if re.search(r"[a-zа-яёąćęłńóśźżіїєґ]", w):
+            break
+        if TITLE_END.search(w):
+            end = i
+    else:
+        return None, t
+    if end is None:
+        return None, t
+    head, rest = " ".join(toks[:end + 1]), " ".join(toks[end + 1:])
+    if len(re.findall(r"[A-ZА-ЯЁ]{2,}", head)) < 2 or not rest:
+        return None, t
+    return head, rest
+
+
+def psalm_titles(data):
+    """Если в переводе надписания склеены с 1-м стихом во многих псалмах (ESV), отделить их: {псалом: надписание}."""
+    ps = data.get(19) or {}
+    found = {c: split_title(vs.get(1, "")) for c, vs in ps.items()}
+    found = {c: x for c, x in found.items() if x[0]}
+    if len(found) < 30:   # единичные совпадения — это «O LORD, …» в самом стихе, а не надписания
+        return {}
+    for c, (head, rest) in found.items():
+        ps[c][1] = rest
+    return {c: head for c, (head, rest) in found.items()}
 
 
 def num(s):
@@ -105,6 +143,7 @@ def build(dest, only=None):
     dest.mkdir(parents=True, exist_ok=True)
     for id, path in items:
         data = parse(path)
+        titles = psalm_titles(data)
         d = dest / id
         d.mkdir(exist_ok=True)
         for old in d.glob("*.json"):
@@ -116,6 +155,8 @@ def build(dest, only=None):
             if not book:
                 continue
             index[str(b)] = [[int(c), len(v)] for c, v in book.items()]
+            if b == 19 and titles:
+                book["titles"] = {str(c): titles[c] for c in sorted(titles)}
             (d / f"{b}.json").write_text(json.dumps(book, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         (d / "index.json").write_text(json.dumps({"id": id, "books": index}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     mark.write_text(s)

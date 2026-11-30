@@ -3,11 +3,11 @@
 /* ========= Библия: вход и окно чтения (этап 20.7.1) =========
    Вход — тот же Google, что в форме, и пускают тех же: админа и участников любого пространства (пространств и ролей
    в Библии нет). Основное окно — чтение главы: перевод, выделение стихов, «Копировать»; выбор книги, главы и вида текста — bible-nav.js.
-   Боковые окна и страница стиха — bible-side.js. Устройство — docs/arch/bible.md */
+   Боковые окна и страница стиха — bible-side.js, удобства и хранение в аккаунте — bible-tools.js. Устройство — docs/arch/bible.md */
 const BV_FIREBASE = '13.1.0';   // та же версия SDK, что FIREBASE_VERSION в js/cloud.js (сверяет тест)
 const AUTH = { api:null, user:null, mode:'wait', error:'' };   // mode: wait | out | noaccess | error | in
-const BV = { t:'', b:43, c:1, v:[], anchor:0, idx:null, chap:null, status:'', sheet:null, flow:false, menu:false, vpage:false,
-  pop:null, list:{ at:0, open:0, nt:false, q:'', shown:false } };
+const BV = { t:'', b:43, c:1, v:[], anchor:0, idx:null, chap:null, title:'', status:'', sheet:null, flow:false, menu:false, vpage:false,
+  multi:false, anim:0, pop:null, list:{ at:0, open:0, nt:false, q:'', shown:false } };
 const app = document.getElementById('app');
 const inAppBrowser = () => /Telegram|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent || '');
 const tapMode = () => window.matchMedia('(hover:none)').matches;   // касание: нажатие добавляет и убирает стих
@@ -67,6 +67,7 @@ async function openReader(){
   if (!TR.list.length) await loadTranslations();
   loadView();
   loadSides();
+  pullPrefs();
   const last = (() => { try { return JSON.parse(LS.get('swp-bible') || 'null') || {}; } catch(e){ return {}; } })();
   const hp = readHash();
   const t = TR.byId[hp.t] ? hp.t : TR.byId[last.t] ? last.t : (TR.list[0] || {}).id;
@@ -74,12 +75,13 @@ async function openReader(){
   if (hp.b) await go(t, hp.b, hp.c || 1, hp.v, { replace:true });
   else await go(t, last.b || 43, last.c || 1, [], { replace:true });   // в первый раз — Евангелие от Иоанна
 }
-/* Перейти к месту. opts: replace — не добавлять шаг в историю браузера, keepScroll — не прокручивать */
+/* Перейти к месту. opts: replace — не добавлять шаг в историю браузера, keepScroll — не прокручивать, dir — соседняя глава (анимация) */
 async function go(t, b, c, v, opts){
   opts = opts || {};
   const same = BV.t === t && BV.b === b && BV.c === c && BV.chap;
-  Object.assign(BV, { t, b, c, v:v || [], anchor:(v && v[0]) || 0 });
-  if (!same){ BV.chap = null; BV.status = 'loading'; }
+  if (!same && BV.t === t && BV.chap && !reduced()) BV.anim = opts.dir || (b === BV.b ? Math.sign(c - BV.c) : Math.sign(BOOK_SEQ.indexOf(b) - BOOK_SEQ.indexOf(BV.b)));
+  Object.assign(BV, { t, b, c, v:v || [], anchor:(v && v[0]) || 0, multi:false });
+  if (!same){ BV.chap = null; BV.title = ''; BV.status = 'loading'; }
   setHash(!!opts.replace || same);
   LS.set('swp-bible', JSON.stringify({ t, b, c }));
   render();
@@ -95,12 +97,15 @@ async function go(t, b, c, v, opts){
     const book = await bookText(t, b);
     if (BV.t !== t || BV.b !== b || BV.c !== c) return;
     BV.chap = book[c] || [];
+    BV.title = (book.titles && book.titles[c]) || '';   // надписание псалма без номера (ESV)
     BV.status = '';
   } catch(e){
     if (BV.t === t && BV.b === b) BV.status = 'error';
   } finally { clearTimeout(slow); }
   render();
+  BV.anim = 0;
   if (BV.v.length) scrollToSel(); else if (!opts.keepScroll) scrollTop();
+  progress();
 }
 /* Сменить перевод основного окна, оставшись на том же тексте: номера пересчитываются (Псалом 22 СП = Psalm 23).
    Нет книги в одном из переводов или не загрузилось — номера остаются как были */
@@ -133,7 +138,7 @@ window.addEventListener('popstate', () => {
 function step(dir){
   if (!BV.idx) return;
   const n = stepChapter(BV.idx, BV.b, BV.c, dir);
-  if (n) go(BV.t, n.b, n.c, []);
+  if (n) go(BV.t, n.b, n.c, [], { dir });
 }
 
 function render(){
@@ -143,7 +148,7 @@ function render(){
   const sideKeep = Array.from(document.querySelectorAll('.win.side .wb, .vpage'), el => el.scrollTop);
   const listKeep = (document.querySelector('.bl-scroll') || {}).scrollTop;
   const panel = !narrow() && sideNav() ? h('aside', { class:'bl-panel', 'aria-label':'Книги' }, bookList()) : null;
-  app.replaceChildren(...[topBar(), bookStrip(), h('main', { class:'bw' + (SIDE.wins.length ? ' split' : '') }, panel, mainWindow(), sideWindows()), selBar(), versePage(),
+  app.replaceChildren(...[topBar(), bookStrip(), h('main', { class:'bw' + (SIDE.wins.length && !narrow() ? ' split' : '') }, panel, mainWindow(), sideWindows()), versePage(),
     BV.sheet ? sheetEl() : null, popEl(), BV.menu ? userMenu() : null].filter(Boolean));
   document.body.classList.toggle('at-verse', !!document.querySelector('.vpage'));
   document.querySelectorAll('.win.side .wb, .vpage').forEach((el, i) => { el.scrollTop = sideKeep[i] || 0; });
@@ -152,6 +157,9 @@ function render(){
   window.scrollTo(0, pageKeep);
   placePop();
   restoreList(listKeep);
+  placeCopyBtn();
+  progress();
+  alignSoon();
 }
 const winBody = () => document.querySelector('.win.main .wb');
 
@@ -168,6 +176,7 @@ function topBar(){
       h('button', { type:'button', class:'bt-place', 'aria-haspopup':'dialog', onclick:() => openBooks() },
         h('span', { class:'bt-book', text:bookName(BV.t, BV.b) }), h('span', { class:'bt-num', text:' ' + BV.c }), h('span', { class:'caret', text:'▾' })),
       h('button', { type:'button', class:'nav-btn', 'aria-label':'Следующая глава', title:'Следующая глава (→)', disabled:!next, onclick:() => step(1) }, '›')),
+    narrow() ? h('div', { class:'prog', 'aria-hidden':'true' }) : null,
     h('div', { class:'sp' }),
     h('button', { type:'button', class:'bt-tr', 'aria-haspopup':'dialog', title:'Перевод', onclick:() => openSheet('tr') },
       h('span', { class:'bt-tr-full', text:trLabel(BV.t) }), h('span', { class:'bt-tr-abbr', text:(TR.byId[BV.t] || {}).abbr || trLabel(BV.t) }), h('span', { class:'caret', text:'▾' })),
@@ -200,13 +209,15 @@ function hereAt(chs, total){
 }
 
 function mainWindow(){
-  return h('section', { class:'win main', 'aria-label':'Чтение' }, mainHead(),
-    h('div', { class:'wb' }, chapterHead(), chapterBody(), chapterNav()));
+  return h('section', { class:'win main', 'aria-label':'Чтение', style:winFlex(0) }, mainHead(),
+    h('div', { class:'wb', onscroll:() => { progress(); syncScroll(); } }, chapterHead(), chapterBody(), chapterNav()));
 }
+/* Шапка главы; при смене главы номер прокручивается (BV.anim — направление) */
 function chapterHead(){
+  const roll = BV.anim && BV.chap ? (BV.anim > 0 ? ' roll-up' : ' roll-down') : '';
   return h('header', { class:'chap-h' },
     h('div', { class:'chap-book', text:headBook(BV.t, BV.b) }),
-    h('div', { class:'chap-num', text:chapTitle(BV.t, BV.b, BV.c) }));
+    h('div', { class:'chap-num' }, chapWord(BV.t, BV.b) + ' ', h('span', { class:'chap-n' + roll }, h('span', { text:String(BV.c) }))));
 }
 function chapterBody(){
   const st = BV.status;
@@ -221,9 +232,14 @@ function chapterBody(){
   const sel = new Set(BV.v);
   const verses = (BV.chap || []).map(([n, text]) => h('span', { class:'v' + (sel.has(n) ? ' on' : '') + (text ? '' : ' empty'), 'data-v':String(n) },
     h('sup', { class:'vn', text:String(n) }), text || '—', ' '));
-  return h('div', { class:'vt' + (BV.flow ? ' flow' : ''), lang:(TR.byId[BV.t] || {}).books || 'ru', onclick:verseClick,
-    onmousedown:e => { if (e.shiftKey && e.target.closest('.v')) e.preventDefault(); } }, verses);
+  const anim = BV.anim ? (BV.anim > 0 ? ' in-r' : ' in-l') : '';
+  return h('div', { class:'vt' + (BV.flow ? ' flow' : '') + anim + (BV.multi ? ' multi' : ''), lang:(TR.byId[BV.t] || {}).books || 'ru',
+    onpointerdown:e => { lastPointer = e.pointerType; if (e.pointerType === 'mouse') mouseSelect(e); else if (e.target.closest('.v') || narrow()) touchStart(e); },
+    onclick:verseClick, oncontextmenu:e => { if (lastPointer === 'touch') e.preventDefault(); } },
+    BV.title ? h('p', { class:'ps-title main-title' }, h('span', { class:'tlab', text:'надписание · без номера' }), ' ', h('span', { class:'ttxt', text:BV.title })) : null,
+    verses);
 }
+let lastPointer = 'mouse';
 function chapterNav(){
   if (!BV.idx || BV.status) return null;
   const btn = (dir, cls) => {
@@ -235,41 +251,24 @@ function chapterNav(){
   return h('nav', { class:'chap-nav', 'aria-label':'Главы' }, btn(-1, 'prev'), btn(1, 'next'));
 }
 
-/* ----- Выделение стихов: щелчок — один стих, Shift — диапазон, Ctrl / ⌘ — добавить; на сенсорном экране нажатие добавляет и убирает ----- */
+/* ----- Выделение стихов (20.7.4): мышью — bible-tools.js (mouseSelect: щелчок, протяжка, Shift), пальцем — нажатие
+   выделяет стих, долгое нажатие — меню (touchStart, touchTap) ----- */
 function verseClick(e){
   const el = e.target.closest('.v');
-  if (!el) return;
-  if (String(window.getSelection() || '').trim()) return;   // выделяют мышью кусок текста — не мешаем
-  const n = +el.dataset.v, cur = new Set(BV.v);
-  if (narrow() && !cur.size){ openVPage(n); return; }   // телефон: нажатие открывает страницу стиха
-  if (e.shiftKey && BV.anchor){
-    const a = Math.min(BV.anchor, n), b = Math.max(BV.anchor, n);
-    BV.v = BV.chap.map(x => x[0]).filter(x => x >= a && x <= b);
-  } else if (e.ctrlKey || e.metaKey || tapMode()){
-    if (cur.has(n)) cur.delete(n); else cur.add(n);
-    BV.v = Array.from(cur).sort((x, y) => x - y); BV.anchor = n;
-  } else {
-    BV.v = cur.size === 1 && cur.has(n) ? [] : [n]; BV.anchor = n;
-  }
-  setHash(true);
-  paintSel();
+  if (!el || lastPointer === 'mouse') return;
+  if (touchUsed){ touchUsed = false; return; }
+  touchTap(+el.dataset.v);
 }
-function paintSel(){
+/* light — во время протяжки: только основное окно */
+function paintSel(light){
   const sel = new Set(BV.v);
-  document.querySelectorAll('.vt .v').forEach(el => el.classList.toggle('on', sel.has(+el.dataset.v)));
-  const old = document.querySelector('.selbar'), nu = selBar();
-  if (old) old.remove();
-  if (nu) app.append(nu);
-  repaintSides();
+  document.querySelectorAll('.win.main .vt .v').forEach(el => el.classList.toggle('on', sel.has(+el.dataset.v)));
+  document.querySelectorAll('.win.side .vt.al .v[data-v]').forEach(el => el.classList.toggle('sel2', sel.has(+el.dataset.v)));
+  const vt = document.querySelector('.win.main .vt'); if (vt) vt.classList.toggle('multi', BV.multi);
+  placeCopyBtn();
+  if (!light) repaintSides();
 }
-function selBar(){
-  if (!BV.v.length || !BV.chap) return null;
-  return h('div', { class:'selbar', role:'toolbar', 'aria-label':'Выделенные стихи' },
-    h('span', { class:'sb-ref', text:placeRef(BV.t, BV.b, BV.c, BV.v) }),
-    h('button', { type:'button', class:'btn primary', onclick:copySel }, 'Копировать'),
-    h('button', { type:'button', class:'sb-x', 'aria-label':'Снять выделение', title:'Снять выделение (Esc)', onclick:clearSel }, '✕'));
-}
-function clearSel(){ BV.v = []; BV.anchor = 0; setHash(true); paintSel(); }
+function clearSel(){ BV.v = []; BV.anchor = 0; BV.multi = false; setHash(true); paintSel(); }
 /* Текст для вставки: стихи (несколько — с номерами), ниже место и перевод */
 function selText(){
   const map = new Map(BV.chap), many = BV.v.length > 1;
@@ -284,7 +283,8 @@ async function copySel(){
     try { ok = document.execCommand('copy'); } catch(e2){}
     ta.remove();
   }
-  toast(ok ? 'Скопировано: ' + placeRef(BV.t, BV.b, BV.c, BV.v) : 'Не получилось скопировать');
+  toast(ok ? 'Скопировано: ' + shortRef(BV.t, BV.b, BV.c, BV.v) + ' (' + trAbbr(BV.t) + ')' : 'Не получилось скопировать');
+  BV.multi = false;
 }
 function scrollToSel(){
   const el = document.querySelector('.vt .v.on');
@@ -293,11 +293,12 @@ function scrollToSel(){
 function scrollTop(){ const s = winBody(); if (s) s.scrollTop = 0; window.scrollTo(0, 0); }
 
 /* ----- Окно выбора перевода (книга и глава — bible-nav.js) ----- */
-function openSheet(kind){   // tr | add (перевод в список режима «Стих»)
+function openSheet(kind){   // tr | add (перевод в список режима «Стих») | verse (меню стиха на телефоне)
   BV.sheet = { kind }; BV.menu = false; BV.pop = null; render();
 }
 function closeSheet(){ BV.sheet = null; render(); }
 function sheetEl(){
+  if (BV.sheet.kind === 'verse') return BV.v.length ? verseMenu() : null;
   const adding = BV.sheet.kind === 'add', title = adding ? 'Добавить перевод' : 'Перевод';
   return h('div', { class:'sheet-wrap', onclick:e => { if (e.target === e.currentTarget) closeSheet(); } },
     h('div', { class:'sheet tr', role:'dialog', 'aria-label':title },
@@ -329,10 +330,15 @@ function toast(msg){
 }
 document.addEventListener('keydown', e => {
   if (AUTH.mode !== 'in') return;
+  if (document.querySelector('.find-wrap')) return;   // поиск сам обрабатывает клавиши
   const typing = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
   if (e.key === 'Escape'){
-    if (BV.sheet) closeSheet(); else if (BV.pop) closePop(); else if (BV.menu){ BV.menu = false; render(); } else if (BV.vpage) closeVPage(); else if (BV.v.length) clearSel();
+    if (BV.sheet) closeSheet(); else if (BV.pop) closePop(); else if (BV.menu){ BV.menu = false; render(); } else if (BV.vpage) closeVPage(); else if (BV.v.length || BV.multi) clearSel();
     return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK' && !e.altKey){ e.preventDefault(); openFind(''); return; }
+  if (!typing && !BV.sheet && !BV.pop && !BV.vpage && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1 && /[\p{L}\d]/u.test(e.key)){
+    e.preventDefault(); openFind(e.key); return;
   }
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyC' && BV.v.length && !typing && !String(window.getSelection() || '').trim()){ e.preventDefault(); copySel(); return; }
   if (typing || BV.sheet || BV.pop || e.altKey || e.ctrlKey || e.metaKey) return;
