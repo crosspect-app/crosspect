@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Макет 20.7.4: окна Библии</title>
+<link rel="stylesheet" href="../../../css/fonts.css">
+<link rel="stylesheet" href="../../../css/bible-fonts.css">
+<link rel="stylesheet" href="../../../bible/bible.css">
+<style>
+/* Макет для Виталия (30 ноября 2026): управление вынесено из окон, окна одинаковые. ?v=a | a-verse | b */
+body{overflow:hidden}
+.tb{display:flex;align-items:center;gap:6px;height:54px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--bg)}
+.tb .wh-pick{height:36px}
+.tb .seg{margin-left:10px}
+.tb .seg-b{min-height:30px;padding:0 14px;font-size:12.5px}
+.bw{height:calc(100vh - var(--top) - 54px)}
+.v-b .bw{height:calc(100vh - var(--top))}
+.win{flex:1}
+.win .wh{height:52px}
+.wtr{display:inline-flex;align-items:center;height:32px;padding:0 10px;border-radius:9px;font-weight:500;color:var(--text);white-space:nowrap}
+.wtr .caret{margin-left:6px}
+.wtr.ghost{color:var(--muted)}
+.main-a{box-shadow:inset 0 2px 0 var(--accent)}
+.main-chip{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;background:var(--accent);color:var(--on-accent);font:700 10px/1 var(--head);text-transform:uppercase;letter-spacing:.04em}
+.main-b{border-color:#3d3a2c;box-shadow:inset 3px 0 0 var(--accent)}
+.cpy{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--accent);background:var(--warn-bg);color:var(--accent);font:600 12px/1 var(--head)}
+.cpy i{font-style:normal;font-size:14px}
+.vt .v .hcp{position:absolute;left:-26px;top:3px;width:26px;height:26px;border-radius:7px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--accent);font-size:13px;display:grid;place-items:center}
+.note{position:fixed;right:14px;bottom:12px;z-index:9;max-width:430px;padding:12px 14px;border-radius:12px;background:#232323;border:1px solid #3a3a3a;font-size:12.5px;line-height:1.5;color:var(--muted)}
+.note b{color:var(--accent);font:600 12px var(--head)}
+.cmp-row{padding-left:2px}
+.tag{font:500 11px 'Inter';color:var(--faint);margin-left:4px}
+</style></head>
+<body><div id="app"></div>
+<script>
+const V = new URLSearchParams(location.search).get('v') || 'a';
+const B = 65, C = 1, SEL = 3;
+const NAME = { ru:'Синодальный', nrt:'Новый русский перевод', enk:'King James Version', bti:'Перевод под ред. Кулакова' };
+const BOOKN = { ru:'Иуды', nrt:'Иуды', enk:'Jude', bti:'Иуды' };
+const W = { ru:'Глава', nrt:'Глава', enk:'Chapter', bti:'Глава' };
+const esc = s => String(s).replace(/[&<>]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;' })[c]);
+async function book(t){ return (await (await fetch('../../../data/bible/' + t + '/' + B + '.json')).json())[C]; }
+
+const logo = `<a class="bt-logo"><span class="bt-word">Crosspect</span></a><span class="bt-sep"></span><span class="bt-name">Библия</span>`;
+const nav = `<button class="wh-step prev"><span class="st-arrow">‹</span><span class="st-text">3 Иоанна 1</span></button><span class="wh-sep"></span>
+  <button class="wh-pick"><span class="wh-name">Иуды</span><span class="caret">▾</span></button>
+  <button class="wh-pick"><span class="wh-name">Глава 1</span><span class="caret">▾</span></button><span class="wh-sep"></span>
+  <button class="wh-step next"><span class="st-text">Римлянам 1</span><span class="st-arrow">›</span></button>`;
+const modes = on => `<div class="seg"><button class="seg-b${on === 'verse' ? ' on' : ''}">Стих</button><button class="seg-b${on === 'chap' ? ' on' : ''}">Глава</button></div>`;
+const tools = `<div class="sp"></div><button class="wh-flow" style="height:34px">Aa</button><button class="wh-flow" style="height:34px">＋ Окно</button>`;
+
+function chapter(t, rows, opts){
+  return `<header class="chap-h"><div class="chap-book">${BOOKN[t]}</div><div class="chap-num">${W[t]} ${C}</div></header>
+  <div class="vt">${rows.map(([n, x]) => `<span class="v${n === SEL ? ' on' : ''}${opts.hover === n ? ' hl' : ''}" data-v="${n}" style="${opts.h && opts.h[n] ? 'min-height:' + opts.h[n] + 'px' : ''}">${opts.hcp === n ? '<span class="hcp">⧉</span>' : ''}<sup class="vn">${n}</sup>${esc(x)} </span>`).join('')}</div>`;
+}
+function win(t, rows, o){
+  const head = o.main
+    ? (V === 'b' ? `<span class="wtr">${NAME[t]}<span class="caret">▾</span></span><span class="main-chip">основной</span><div class="sp"></div>${o.copy ? o.copy : ''}`
+                 : `<span class="wtr">${NAME[t]}<span class="caret">▾</span></span><div class="sp"></div>${o.copy ? o.copy : ''}`)
+    : `<span class="wtr ghost">${NAME[t]}<span class="caret">▾</span></span><div class="sp"></div>${o.copy || ''}<button class="wh-pin" title="Закрепить">⚲</button><button class="wh-x">✕</button>`;
+  return `<section class="win${o.main ? (V === 'b' ? ' main-b' : ' main-a') : ''}"><div class="wh">${head}</div><div class="wb">${chapter(t, rows, o)}</div></section>`;
+}
+function grip(){ return '<div class="grip"></div>'; }
+
+(async () => {
+  const [ru, nrt, enk, bti] = await Promise.all(['ru', 'nrt', 'enk', 'bti'].map(book));
+  const top = `<header class="bt">${logo}${V === 'b' ? '<span style="width:18px"></span>' + nav + modes('chap') + tools : '<div class="sp"></div>'}<button class="bt-user">S</button></header>`;
+  const bar = V === 'b' ? '' : `<div class="tb">${nav}${modes(V === 'a-verse' ? 'verse' : 'chap')}${tools}</div>`;
+  const copyBtn = `<button class="cpy"><i>⧉</i>Копировать Иуд 1:3</button>`;
+  let body;
+  if (V === 'a-verse'){
+    const v3 = t => ({ ru, nrt, enk, bti })[t].find(r => r[0] === SEL)[1];
+    const cards = ['ru', 'nrt', 'bti', 'enk'].map(t => `<article class="cmp-row"><div class="cmp-h"><button class="cmp-drag">⠿</button><span class="cmp-name">${NAME[t]}</span><button class="cmp-x">✕</button></div><p class="cmp-text">${esc(v3(t))}</p></article>`).join('');
+    body = win('ru', ru, { main:true, copy:copyBtn }) + grip() +
+      `<section class="win"><div class="wh"><span class="wh-kind">Переводы</span><span class="wh-ref" style="display:flex;flex-direction:column;gap:2px;height:40px;justify-content:center"><b style="font:600 12.5px var(--head)">Иуды 1:3</b><small style="font-size:11px;color:var(--faint)">за основным</small></span><div class="sp"></div><button class="wh-pin">⚲</button><button class="wh-x">✕</button></div>
+       <div class="wb"><div class="cmp"><div class="cmp-tools"><button class="cmp-diff">≠ Различия</button></div><div class="cmp-rows">${cards}</div><button class="cmp-add">＋ Добавить перевод</button></div></div></section>` + grip() +
+      `<section class="win"><div class="wh"><span class="wh-kind">Толкования</span><span class="tag">Иуды 1:3 · за основным</span><div class="sp"></div><button class="wh-pin">⚲</button><button class="wh-x">✕</button></div><div class="wb"><p class="cmp-msg cmp-empty">Здесь будут толкования к выделенным стихам.</p></div></section>`;
+  } else {
+    body = win('ru', ru, { main:true, copy:V === 'a' ? copyBtn : '', hover:V === 'b' ? 5 : 0 }) + grip()
+      + win('nrt', nrt, { hover:V === 'b' ? 5 : 0, hcp:V === 'b' ? 5 : 0 }) + grip()
+      + win('enk', enk, { hover:V === 'b' ? 5 : 0 });
+  }
+  document.getElementById('app').innerHTML = top + bar + `<main class="bw split${V === 'b' ? ' v-b' : ''}">${body}</main>`;
+  if (V === 'b') document.body.classList.add('v-b');
+  /* строки выровнены, как в настоящей «Главе» */
+  const H = {};
+  document.querySelectorAll('.vt .v').forEach(v => { const n = v.dataset.v; H[n] = Math.max(H[n] || 0, v.getBoundingClientRect().height); });
+  document.querySelectorAll('.vt .v').forEach(v => { v.style.minHeight = H[v.dataset.v] + 'px'; });
+  document.body.dataset.ready = '1';
+})();
+</script></body></html>
