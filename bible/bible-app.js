@@ -148,7 +148,7 @@ function render(){
   const sideKeep = Array.from(document.querySelectorAll('.win.side .wb, .vpage'), el => el.scrollTop);
   const listKeep = (document.querySelector('.bl-scroll') || {}).scrollTop;
   const panel = !narrow() && sideNav() ? h('aside', { class:'bl-panel', 'aria-label':'Книги' }, bookList()) : null;
-  app.replaceChildren(...[topBar(), bookStrip(), h('main', { class:'bw' + (SIDE.wins.length && !narrow() ? ' split' : '') }, panel, mainWindow(), sideWindows()), versePage(),
+  app.replaceChildren(...[topBar(), toolBar(), bookStrip(), h('main', { class:'bw' + (SIDE.wins.length && !narrow() ? ' split' : '') }, panel, mainWindow(), sideWindows()), versePage(),
     BV.sheet ? sheetEl() : null, popEl(), BV.menu ? userMenu() : null].filter(Boolean));
   document.body.classList.toggle('at-verse', !!document.querySelector('.vpage'));
   document.querySelectorAll('.win.side .wb, .vpage').forEach((el, i) => { el.scrollTop = sideKeep[i] || 0; });

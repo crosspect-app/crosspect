@@ -119,7 +119,7 @@ def test_switch_translation_renumbers(browser, base_url):
 
 def test_side_follows_main(side):
     assert side.locator(".win.side .cmp-empty").inner_text() == "Нажмите на стих в тексте или протяните по нескольким."
-    assert side.locator(".win.side .wh-kind").inner_text().lower() == "переводы"
+    assert side.locator(".win.side").get_attribute("aria-label") == "Переводы"
     side.locator(".vt .v[data-v='5']").click()
     assert ref(side) == "От Иоанна 1:5 · за основным"
     assert order(side) == ["ru", "nrt", "bti", "enk"]
@@ -132,11 +132,10 @@ def test_side_follows_main(side):
 
 def test_each_kind_once_and_remembered(side):
     side.get_by_role("button", name="＋ Окно").click()
-    assert side.locator(".pop .tr-row").all_inner_texts()[0].startswith("Толкования")   # «Переводы» уже открыты
+    assert side.locator(".pop .tr-row").all_inner_texts()[0].startswith("Исследование")   # «Переводы» уже открыты
     assert side.locator(".pop .tr-row").count() == 1
     side.locator(".pop .tr-row").click()
-    assert side.locator(".win.side .wh-kind").all_inner_texts() == ["ПЕРЕВОДЫ", "ТОЛКОВАНИЯ"] or \
-        [x.lower() for x in side.locator(".win.side .wh-kind").all_inner_texts()] == ["переводы", "толкования"]
+    assert side.eval_on_selector_all(".win.side", "els => els.map(e => e.getAttribute('aria-label'))") == ["Переводы", "Исследование"]
     assert side.get_by_role("button", name="＋ Окно").count() == 0
     side.reload()
     side.wait_for_selector(".vt .v")
@@ -150,7 +149,7 @@ def test_each_kind_once_and_remembered(side):
 def test_pin_and_return(side):
     side.locator(".vt .v[data-v='5']").click()
     side.get_by_role("button", name="Закрепить").click()
-    side.locator(".wh").get_by_role("button", name="Следующая глава").click()
+    side.locator(".tb").get_by_role("button", name="Следующая глава").click()
     side.wait_for_function("document.querySelector('.bt-place').textContent.startsWith('От Иоанна 2')")
     side.locator(".vt .v[data-v='3']").click()
     assert ref(side) == "От Иоанна 1:5"   # закреплено — без «за основным»

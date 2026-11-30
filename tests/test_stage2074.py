@@ -20,7 +20,7 @@ def open_at(browser, base_url, hash, **opts):
 def two(browser, base_url):
     ctx, pg = open_at(browser, base_url, "#t=ru&b=43&c=1", viewport=WIDE)
     open_win(pg, "Переводы")
-    open_win(pg, "Толкования")
+    open_win(pg, "Исследование")
     yield pg
     assert not pg.errors, pg.errors
     ctx.close()
@@ -57,15 +57,15 @@ def test_grip_resizes_and_double_click_evens(two):
 
 
 def test_swap_side_windows_by_header(two):
-    assert kinds(two) == ["Переводы", "Толкования"]
-    a = two.locator(".win.side").nth(0).locator(".wh-kind").bounding_box()
+    assert kinds(two) == ["Переводы", "Исследование"]
+    a = two.locator(".win.side").nth(0).locator(".wh .sp").bounding_box()   # пустое место шапки
     b = two.locator(".win.side").nth(1).bounding_box()
     two.mouse.move(a["x"] + 5, a["y"] + 5)
     two.mouse.down()
     two.mouse.move(b["x"] + b["width"] * 0.8, a["y"] + 5, steps=10)
     two.mouse.up()
-    two.wait_for_function("document.querySelector('.win.side').getAttribute('aria-label') === 'Толкования'")
-    assert kinds(two) == ["Толкования", "Переводы"]
+    two.wait_for_function("document.querySelector('.win.side').getAttribute('aria-label') === 'Исследование'")
+    assert kinds(two) == ["Исследование", "Переводы"]
     assert two.locator(".bw > .win").first.get_attribute("aria-label") == "Чтение"   # основное на месте
 
 
@@ -87,7 +87,7 @@ def test_windows_order_and_width_kept_in_account(two):
     two.reload()
     two.wait_for_selector(".win.side")
     two.wait_for_function("document.querySelectorAll('.win.side').length === 2")
-    assert kinds(two) == ["Переводы", "Толкования"]
+    assert kinds(two) == ["Переводы", "Исследование"]
     assert all(abs(a - b) <= 3 for a, b in zip(widths(two), w_before))
     two.locator(".vt .v[data-v='2']").click()   # стих 1 уже выделен по адресу
     two.wait_for_selector(".cmp-row")

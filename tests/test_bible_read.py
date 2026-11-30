@@ -129,11 +129,11 @@ def test_books_on_the_left(bible):
 
 
 def test_narrow_main_window_header_fits(bible):
-    for kind in ("Переводы", "Толкования"):
+    for kind in ("Переводы", "Исследование"):
         bible.locator(".wh-add").click()
         bible.locator(".pop .tr-row", has_text=kind).click()
-    assert bible.locator(".wh-add").count() == 0
-    fits = bible.locator(".win.main .wh").evaluate(
+    assert bible.locator(".wh-add").count() == 0   # открыты все окна — «＋ Окно» нет
+    fits = bible.locator(".tb").evaluate(
         "e => { const r = e.getBoundingClientRect(); return [...e.querySelectorAll('button')].every(b => b.getBoundingClientRect().right <= r.right + 1); }")
     assert fits
 

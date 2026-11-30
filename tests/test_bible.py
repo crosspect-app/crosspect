@@ -175,14 +175,15 @@ def test_select_and_copy(bible, browser):
     assert sel(bible) == "От Иоанна 1:1–3"
     assert "v=1-3" in bible.url
     assert bible.locator(".selbar").count() == 0             # без плашки внизу
-    bible.locator(".vt .v[data-v='3'] .cp").click()             # ⧉ у последнего выделенного стиха
+    assert bible.locator(".win.main .cpy").inner_text().endswith("Копировать Ин 1:1–3")   # кнопка в шапке основного окна
+    bible.locator(".win.main .cpy").click()
     bible.wait_for_function("document.querySelector('.toast')?.textContent === 'Скопировано: Ин 1:1–3 (СП)'")
     text = bible.evaluate("navigator.clipboard.readText()")
     lines = text.split("\n")
     assert lines[0].startswith("1 В начале было Слово") and lines[2].startswith("3 Все чрез Него")
     assert lines[-1] == "От Иоанна 1:1–3 (Синодальный)"
     bible.keyboard.press("Escape")
-    assert bible.locator(".vt .v.on").count() == 0 and bible.locator(".cp").count() == 0
+    assert bible.locator(".vt .v.on").count() == 0 and bible.locator(".cpy").count() == 0
 
 
 def test_click_toggles_single_verse(bible):
@@ -203,7 +204,7 @@ def test_drag_selects_one_block_and_ctrl_c(bible, browser):
     bible.mouse.move(z["x"] + 60, z["y"] + 8, steps=6)
     bible.mouse.up()
     assert sel(bible) == "От Иоанна 1:3–6" and bible.locator(".vt .v.on").count() == 4
-    assert bible.locator(".vt .v[data-v='6'] .cp").count() == 1
+    assert bible.locator(".win.main .wh .cpy").inner_text().endswith("Копировать Ин 1:3–6")
     assert bible.evaluate("String(getSelection())") == ""      # буквы не выделились
     bible.locator(".vt .v[data-v='8']").click(modifiers=["Shift"])
     assert sel(bible) == "От Иоанна 1:3–8"
@@ -225,7 +226,7 @@ def test_chapters_and_books_in_a_row(browser, base_url):
     pg.wait_for_function("document.querySelector('.bt-place').textContent.startsWith('Деяния 1')")
     pg.goto(base_url + "/bible/#t=ru&b=1&c=1")
     pg.wait_for_selector(".vt .v")
-    assert pg.locator(".wh .wh-step.prev").count() == 0 and pg.locator(".wh .wh-step.next").count() == 1   # раньше Бытия ничего нет
+    assert pg.locator(".tb .wh-step.prev").count() == 0 and pg.locator(".tb .wh-step.next").count() == 1   # раньше Бытия ничего нет
     ctx.close()
 
 
@@ -284,7 +285,7 @@ def test_flow_text_is_remembered(bible):
 
 
 def test_last_place_is_remembered(bible):
-    bible.locator(".wh").get_by_role("button", name="Следующая глава").click()
+    bible.locator(".tb").get_by_role("button", name="Следующая глава").click()
     bible.wait_for_function("document.querySelector('.bt-place').textContent.startsWith('От Иоанна 2')")
     bible.goto(bible.url.split("#")[0])
     bible.wait_for_selector(".vt .v")

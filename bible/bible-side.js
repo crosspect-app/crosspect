@@ -3,12 +3,12 @@
 /* ========= Библия: боковые окна (этапы 20.7.2, 20.7.4) =========
    Боковых окон два вида, каждое открывается не больше одного раза: «Переводы» (режимы «Стих» — выделенное в основном
    во всех переводах списком, и «Глава» — та же глава в своём переводе, строки выровнены по стихам основного)
-   и «Толкования» (наполняются на этапе 20.7.6). Ширина — ручками между окнами, боковые меняются местами перетаскиванием
+   и «Исследование» (позже — режимы «Толкования», «Подстрочник», «Конспекты»). Ширина — ручками между окнами, боковые меняются местами перетаскиванием
    за шапку. Окна, ширина, порядок переводов и переключатели — SIDE, хранятся в аккаунте (bible-tools.js: savePrefs).
    Нумерацию переводов сводит bible-versif.js. */
 const MAX_SIDES = 2;
 const CMP_DEFAULT = ['ru', 'nrt', 'bti', 'enk'];
-const KINDS = { tr:'Переводы', comm:'Толкования' };
+const KINDS = { tr:'Переводы', comm:'Исследование' };   // «Исследование»: толкования, подстрочник, конспекты (позже)
 const MIN_W = 280;   // уже окно не сжимается ручкой
 const narrow = () => window.matchMedia('(max-width:760px)').matches;
 const SIDE = { wins:[], cmp:[], diff:false, sync:false, w:null, recent:[] };
@@ -214,7 +214,7 @@ function chapterSide(w){
   }
   const hc = first == null ? BV.c : first;
   return [h('header', { class:'chap-h' },
-    h('div', { class:'chap-book', text:trLabel(id) }),
+    h('div', { class:'chap-book', text:headBook(id, BV.b) }),   // как в основном: книга на языке перевода
     h('div', { class:'chap-num', text:chapTitle(id, BV.b, hc) }),
     hc !== BV.c ? h('div', { class:'xband' }, h('span', { text:trAbbr(BV.t) + ' · ' + chapTitle(BV.t, BV.b, BV.c) }), h('i', { text:'⇄' }),
       h('span', { class:'d', text:trAbbr(id) + ' · ' + chapTitle(id, BV.b, hc) }), h('small', { text:'Другая нумерация глав — строки выровнены по смыслу' })) : null),
@@ -327,16 +327,16 @@ function sideWindow(w, i){
     h('button', { type:'button', class:'seg-b' + (w.mode === m ? ' on' : ''), 'aria-pressed':String(w.mode === m), onclick:() => setMode(i, m) }, name)))] : [];
   if (chap){
     const pk = BV.pop && BV.pop.kind === 'ctr';
-    tools.push(h('button', { type:'button', class:'wh-tr wh-ctr' + (pk ? ' open' : ''), 'aria-haspopup':'dialog', title:'Перевод в этом окне', onclick:() => openPop('ctr', i) },
+    tools.push(h('button', { type:'button', class:'wh-ctr' + (pk ? ' open' : ''), 'aria-haspopup':'dialog', title:'Перевод в этом окне', onclick:() => openPop('ctr', i) },
       h('span', { class:'wh-tr-full', text:trLabel(chapTr(w)) }), h('span', { class:'wh-tr-abbr', text:trAbbr(chapTr(w)) }), h('span', { class:'caret', text:'▾' })));
   }
   const head = h('div', { class:'wh', title:SIDE.wins.length > 1 ? 'Перетащите за шапку, чтобы поменять окна местами' : null, onpointerdown:e => startSwap(e, i) },
-    h('span', { class:'wh-kind', text:KINDS[w.kind] }), tools, ref, h('div', { class:'sp' }),
+    w.kind === 'tr' ? null : h('span', { class:'wh-kind', text:KINDS[w.kind] }), tools, ref, h('div', { class:'sp' }),
     chap ? null : sideBtn('wh-pin' + (w.pin ? ' on' : ''), w.pin ? 'Открепить' : 'Закрепить', '⚲', () => togglePin(i),
       { disabled:!place, 'aria-pressed':String(!!w.pin), title:w.pin ? 'Открепить: показывать выделенное в основном окне' : 'Закрепить это место' }),
     sideBtn('wh-x', 'Закрыть окно', '✕', () => closeSide(i)));
   let body;
-  if (w.kind === 'comm') body = h('p', { class:'cmp-msg cmp-empty', text:'Здесь будут толкования к выделенным стихам. Их добавим в одном из следующих обновлений.' });
+  if (w.kind === 'comm') body = h('p', { class:'cmp-msg cmp-empty', text:'Здесь будут толкования, подстрочник и конспекты к выделенным стихам. Их добавим в следующих обновлениях.' });
   else if (chap) body = chapterSide(Object.assign({}, w, { tr:chapTr(w) }));
   else body = place ? verseList(place) : h('p', { class:'cmp-msg cmp-empty', text:'Нажмите на стих в тексте или протяните по нескольким.' });
   return h('section', { class:'win side' + (chap ? ' chap' : ''), 'aria-label':KINDS[w.kind], 'data-i':String(i), style:winFlex(i + 1) },

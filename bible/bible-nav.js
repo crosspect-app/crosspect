@@ -224,7 +224,7 @@ function popContent(p){
   if (p.kind === 'books') return booksPop();
   if (p.kind === 'chapters') return chaptersPop();
   if (p.kind === 'win') return h('div', { class:'win-pick' }, freeKinds().map(k => h('button', { type:'button', class:'tr-row', onclick:() => addSide(k) },
-    h('span', { class:'tr-name', text:KINDS[k] }), h('span', { class:'tr-note', text:k === 'tr' ? 'стих или глава в других переводах' : 'к выделенным стихам' }))));
+    h('span', { class:'tr-name', text:KINDS[k] }), h('span', { class:'tr-note', text:k === 'tr' ? 'стих или глава в других переводах' : 'толкования, подстрочник, конспекты — в следующих обновлениях' }))));
   if (p.kind === 'addtr') return trPop(id => SIDE.cmp.includes(id), id => { BV.pop = null; addTr(id); render(); }, true);
   const w = SIDE.wins[p.i];
   return w ? trPop(id => id === chapTr(w), id => setChapTr(p.i, id), false) : null;
@@ -277,21 +277,26 @@ function chapterButton(dir){
   return h('button', { type:'button', class:'wh-step ' + (dir < 0 ? 'prev' : 'next'), 'aria-label':label, title:label + ': ' + text + (dir < 0 ? ' (←)' : ' (→)'), onclick:() => step(dir) },
     dir < 0 ? h('span', { class:'st-arrow', text:'‹' }) : null, h('span', { class:'st-text', text }), dir > 0 ? h('span', { class:'st-arrow', text:'›' }) : null);
 }
-function mainHead(){
+/* Строка управления над окнами (20.7.4, вариант А): переходы, книга, глава, «Aa», «＋ Окно» (нет, если открыты все окна) */
+function toolBar(){
+  if (narrow()) return null;
   const side = sideNav(), pk = BV.pop && BV.pop.kind;
-  const tr = h('button', { type:'button', class:'wh-tr', 'aria-haspopup':'dialog', title:'Перевод', onclick:() => openSheet('tr') },
-    h('span', { class:'wh-tr-full', text:trLabel(BV.t) }), h('span', { class:'wh-tr-abbr', text:(TR.byId[BV.t] || {}).abbr || trLabel(BV.t) }), h('span', { class:'caret', text:'▾' }));
   const aa = h('button', { type:'button', class:'wh-flow wh-aa' + (pk === 'aa' ? ' open' : ''), 'aria-haspopup':'dialog', title:'Размер и вид текста', onclick:() => openPop('aa') }, 'Aa');
   const add = freeKinds().length ? h('button', { type:'button', class:'wh-flow wh-add' + (pk === 'win' ? ' open' : ''), 'aria-haspopup':'dialog', onclick:() => openPop('win') }, '＋ Окно') : null;
-  const place = bookName(BV.t, BV.b) + ' ' + BV.c;
   const arrow = dir => h('button', { type:'button', class:'nav-btn', 'aria-label':dir < 0 ? 'Предыдущая глава' : 'Следующая глава',
     title:dir < 0 ? 'Предыдущая глава (←)' : 'Следующая глава (→)', disabled:!(BV.idx && stepChapter(BV.idx, BV.b, BV.c, dir)), onclick:() => step(dir) }, dir < 0 ? '‹' : '›');
-  const nav = side ? [arrow(-1), h('span', { class:'wh-place', text:place }), arrow(1), tr] : [
+  const nav = side ? [arrow(-1), h('span', { class:'wh-place', text:bookName(BV.t, BV.b) + ' ' + BV.c }), arrow(1)] : [
     chapterButton(-1), h('span', { class:'wh-sep', 'aria-hidden':'true' }),
     h('button', { type:'button', class:'wh-pick wh-book' + (pk === 'books' ? ' open' : ''), 'aria-haspopup':'dialog', onclick:() => openPop('books') },
       h('span', { class:'wh-name', text:bookName(BV.t, BV.b) }), h('span', { class:'caret', text:'▾' })),
     h('button', { type:'button', class:'wh-pick wh-ch' + (pk === 'chapters' ? ' open' : ''), 'aria-haspopup':'dialog', onclick:() => openPop('chapters') },
       h('span', { class:'wh-name' }, h('span', { class:'wh-word', text:chapWord(BV.t, BV.b) + ' ' }), String(BV.c)), h('span', { class:'caret', text:'▾' })),
-    tr, h('span', { class:'wh-sep', 'aria-hidden':'true' }), chapterButton(1)];
-  return h('div', { class:'wh' }, nav, h('div', { class:'sp' }), aa, add, h('div', { class:'prog', 'aria-hidden':'true' }));
+    h('span', { class:'wh-sep', 'aria-hidden':'true' }), chapterButton(1)];
+  return h('div', { class:'tb', role:'toolbar', 'aria-label':'Книга и глава' }, nav, h('div', { class:'sp' }), aa, add);
+}
+/* Шапка основного окна: перевод и «Копировать», когда есть выделение; жёлтая линия сверху — основное окно */
+function mainHead(){
+  const tr = h('button', { type:'button', class:'wh-tr', 'aria-haspopup':'dialog', title:'Перевод', onclick:() => openSheet('tr') },
+    h('span', { class:'wh-tr-full', text:trLabel(BV.t) }), h('span', { class:'wh-tr-abbr', text:(TR.byId[BV.t] || {}).abbr || trLabel(BV.t) }), h('span', { class:'caret', text:'▾' }));
+  return h('div', { class:'wh' }, tr, h('div', { class:'sp' }), copyBtn(), h('div', { class:'prog', 'aria-hidden':'true' }));
 }

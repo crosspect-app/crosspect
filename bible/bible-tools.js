@@ -81,13 +81,13 @@ function mouseSelect(e){
   };
   window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
 }
-/* ⧉ у последнего выделенного стиха (на компьютере) */
+/* «⧉ Копировать Иуд 1:3» в шапке основного окна — только когда что-то выделено (вариант А, Виталий 30 ноября) */
+const copyBtn = () => BV.v.length && BV.chap ? h('button', { type:'button', class:'cpy', title:'Копировать (Ctrl+C)', onclick:() => copySel() },
+  h('i', { 'aria-hidden':'true', text:'⧉' }), 'Копировать ' + shortRef(BV.t, BV.b, BV.c, BV.v)) : null;
 function placeCopyBtn(){
-  document.querySelectorAll('.cp').forEach(x => x.remove());
-  if (narrow() || !BV.v.length) return;
-  const last = document.querySelector('.win.main .vt .v[data-v="' + BV.v[BV.v.length - 1] + '"]');
-  if (last) last.append(h('button', { type:'button', class:'cp', title:'Копировать (Ctrl+C)', 'aria-label':'Копировать выделенные стихи',
-    onpointerdown:e => e.stopPropagation(), onclick:e => { e.stopPropagation(); copySel(); } }, '⧉'));
+  const old = document.querySelector('.win.main .wh .cpy'), nu = copyBtn(), prog = document.querySelector('.win.main .wh .prog');
+  if (old) old.remove();
+  if (nu && prog) prog.before(nu);
 }
 
 /* ----- телефон: нажатие выделяет стих, долгое нажатие — меню, свайп — соседняя глава ----- */

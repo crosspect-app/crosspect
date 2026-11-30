@@ -9,7 +9,7 @@
   --sel:rgba(255,222,89,.13);
   --book:'Literata',Georgia,'Times New Roman',serif;
   --head:'Unbounded',system-ui,sans-serif;
-  --top:56px;
+  --top:56px; --tb:54px;   /* --tb — строка управления над окнами (20.7.4) */
   /* зерно: шум SVG, как у фона формы */
   --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
@@ -71,7 +71,7 @@ body.at-gate::before{content:"";position:fixed;inset:0;background-image:var(--gr
 .umenu-item:hover{background:var(--surface-3)}
 
 /* ----- окна ----- */
-.bw{height:calc(100vh - var(--top));height:calc(100dvh - var(--top));padding:14px;display:flex;gap:14px}
+.bw{height:calc(100vh - var(--top) - var(--tb));height:calc(100dvh - var(--top) - var(--tb));padding:14px;display:flex;gap:14px}
 .win{flex:1;min-width:0;display:flex;flex-direction:column;border-radius:18px;border:1px solid var(--line);background:var(--surface);overflow:hidden}
 .wh{flex:none;display:flex;align-items:center;gap:10px;height:48px;padding:0 12px;border-bottom:1px solid var(--line)}
 .mode-pill{display:inline-flex;align-items:center;height:26px;padding:0 12px;border-radius:999px;background:var(--accent);color:var(--on-accent);font:600 11px/1 var(--head);text-transform:uppercase;letter-spacing:.02em}
@@ -177,8 +177,6 @@ body.at-gate::before{content:"";position:fixed;inset:0;background-image:var(--gr
 .wh-tr-abbr{display:none}
 .win.main .wh-flow{flex:none}
 @container read (max-width:760px){
-  .wh>.wh-tr{order:1}
-  .wh>.sp,.wh>.wh-aa,.wh>.wh-add{order:2}
   .wh-step .st-text{display:none}
   .wh-step{padding:0 8px;font-size:18px}
   .wh-sep{display:none}
@@ -304,13 +302,8 @@ body.swapping,body.swapping *{cursor:grabbing!important;user-select:none}
 .pop-addtr,.pop-ctr{width:320px}
 .pop-addtr .tr-group+.tr-group,.pop-ctr .tr-group+.tr-group{margin-top:10px}
 .pop-addtr .tr-row,.pop-ctr .tr-row{padding:7px 10px;font-size:13.5px}
-@container side (max-width:420px){ .wh-kind{display:none} }
 @container side (max-width:340px){ .wh-ref small{display:none} .win.side .wh-tr-full{display:none} .win.side .wh-tr-abbr{display:inline} }
 /* выделение: копировать у последнего стиха */
-.cp{position:absolute;right:-40px;bottom:2px;width:30px;height:30px;padding:0;border-radius:9px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--accent);font-size:15px;line-height:1;animation:pop-in .15s ease-out}
-.cp:hover{border-color:var(--accent)}
-.vt.flow .cp{position:relative;right:auto;bottom:auto;display:inline-block;width:26px;height:24px;margin-left:4px;vertical-align:-2px;font-size:13px}
-@container read (max-width:860px){ .cp{right:2px;bottom:-16px;z-index:2} }
 @keyframes pop-in{from{opacity:0;transform:scale(.9)}}
 .vt .v.hl{background:rgba(255,255,255,.045)}
 .vt .v.on.hl{background:var(--sel)}
@@ -374,16 +367,29 @@ body.swapping,body.swapping *{cursor:grabbing!important;user-select:none}
 @media (hover:none){ .vt{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none} }
 .win.main .vt{touch-action:pan-y}
 @media (prefers-reduced-motion:reduce){
-  .vt.in-r,.vt.in-l,.chap-n>span,.cp,.find-wrap{animation:none}
+  .vt.in-r,.vt.in-l,.chap-n>span,.cpy,.find-wrap{animation:none}
   .win.side,.cmp-row,.prog{transition:none}
 }
+
+/* строка управления над окнами и основное окно (20.7.4, вариант А) */
+.tb{container:read / inline-size;display:flex;align-items:center;gap:6px;height:var(--tb);padding:0 14px;border-bottom:1px solid var(--line);background:var(--bg)}
+.tb .wh-flow{flex:none;height:34px}
+.win.main{box-shadow:inset 0 2px 0 var(--accent)}
+.win.main .wh{height:52px;gap:8px}
+.cpy{flex:none;display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--accent);background:var(--warn-bg);color:var(--accent);font:600 12px/1 var(--head);white-space:nowrap;animation:pop-in .15s ease-out}
+.cpy:hover{background:rgba(255,222,89,.2)}
+.cpy i{font-style:normal;font-size:14px}
+.win.side .wh{height:52px}
+.wh-ctr{display:inline-flex;align-items:center;min-width:0;height:30px;padding:0 10px;border:0;border-radius:9px;background:none;font-weight:500;color:var(--text);white-space:nowrap}
+.wh-ctr:hover{background:var(--surface-2)}
+@container side (max-width:340px){ .wh-ctr .wh-tr-full{display:none} .wh-ctr .wh-tr-abbr{display:inline} }
 
 /* полоса книги — только на телефоне */
 .bstrip{display:none}
 
 /* ===== Телефон и узкое окно ===== */
 @media (max-width:760px){
-  :root{--top:52px}
+  :root{--top:52px;--tb:0px}
   html{scroll-padding-top:calc(var(--top) + 40px);scroll-padding-bottom:90px}
   .bt{gap:4px;padding:0 8px 0 10px;padding-top:env(safe-area-inset-top);height:calc(var(--top) + env(safe-area-inset-top))}
   .bt-word,.bt-sep,.bt-name{display:none}
