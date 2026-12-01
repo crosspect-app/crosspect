@@ -169,17 +169,42 @@ def test_tray_drag(acts):
     pg.wait_for_function("SIDE.tray[0].v[0] === 1")
 
 
-def test_tray_text_in_its_translation(acts):
-    """У места — свой перевод: положили из «Переводы → Глава» — карточка в переводе окна."""
+def test_tray_hand_only_in_main(acts):
+    """20.7.6.1: класть в «Под рукой» можно только из основного окна — в боковых кнопки с ладонью нет."""
     pg = acts
     open_win(pg, "Переводы")
-    pg.get_by_role("button", name="Глава", exact=True).click()
-    pg.locator(".wh-ctr").click()
-    pg.get_by_role("button", name="King James Version", exact=True).click()
-    pg.locator(".win.side .a-hand").click()
-    pg.wait_for_selector(".tc")
-    assert pg.locator(".tc .tc-tr").inner_text() == "KJV"
-    assert pg.locator(".tc .tc-ref").inner_text().startswith("Acts 23:5")
+    open_win(pg, "Анализ")
+    assert pg.locator(".win.side").count() == 2 and pg.locator(".win.side .a-hand").count() == 0
+    labels = pg.locator(".win.side").first.locator(".wh .act").evaluate_all("els => els.map(e => e.getAttribute('aria-label'))")
+    assert labels == ["Копировать", "Размер"]
+    assert pg.locator(".win.main .a-hand").count() == 1
+
+
+def test_tray_flight_lands_on_card(browser, base_url, built):
+    """20.7.6.1: копия карточки садится ровно на место новой карточки, остальные расступаются,
+    подпись «Уже под рукой» не раскрывается, пока курсор не уйдёт с кнопки."""
+    ctx, pg = bible_page(browser, base_url, user=AUTHOR, hash="#t=ru&b=44&c=23&v=5", viewport=WIDE, reduced_motion="no-preference")
+    pg.wait_for_selector(".vt .v")
+    pg.locator(".vt .v[data-v='1']").click()
+    pg.locator(".win.main .a-hand").click()
+    pg.wait_for_selector(".tc[data-i='0']:not(.arriving)")
+    pg.locator(".vt .v[data-v='6']").click()
+    hand = pg.locator(".win.main .a-hand")
+    hand.click()
+    pg.wait_for_selector(".fly-card")
+    assert pg.locator(".tc[data-i='0']").get_attribute("class").split().count("arriving") == 1
+    assert hand.get_attribute("aria-label") == "Уже под рукой"
+    assert "quiet" in hand.get_attribute("class").split()
+    assert hand.locator(".al").evaluate("e => e.getBoundingClientRect().width") == 0   # курсор на кнопке, подпись свёрнута
+    pg.wait_for_function("!document.querySelector('.fly-card')", timeout=3000)
+    box = pg.locator(".tc[data-i='0']").bounding_box()
+    assert "landed" in pg.locator(".tc[data-i='0']").get_attribute("class").split()
+    assert pg.locator(".tc[data-i='0'] .tc-ref").inner_text() == "Деян 23:6"
+    assert pg.locator(".tc[data-i='1']").bounding_box()["y"] > box["y"] + box["height"] - 1
+    pg.mouse.move(5, 500)   # курсор ушёл — кнопка снова обычная
+    assert "quiet" not in hand.get_attribute("class").split()
+    assert not pg.errors, pg.errors
+    ctx.close()
 
 
 # ----- размер текста: у каждого окна свой -----
@@ -270,9 +295,13 @@ def test_phone_one_verse_and_analysis_screen(browser, base_url, built):
     ctx, pg = bible_page(browser, base_url, user=AUTHOR, hash="#t=ru&b=44&c=23", **PHONE)
     pg.wait_for_selector(".vt .v")
     assert pg.locator(".tray").count() == 0 and pg.locator(".plq").count() == 0
+    # В полном прогоне тест падал один раз: ждём, пока каждое нажатие отработает, и не даём панели внизу закрыть стих
     pg.locator(".vt .v[data-v='5']").tap()
+    pg.wait_for_function("BV.v.join() === '5' && !!document.querySelector('.vbar')")
+    pg.locator(".vt .v[data-v='6']").evaluate("e => e.scrollIntoView({ block:'center' })")
     pg.locator(".vt .v[data-v='6']").tap()   # выделяется только один стих
-    assert pg.evaluate("BV.v") == [6]
+    pg.wait_for_function("BV.v.join() === '6'")
+    pg.wait_for_function("(document.querySelector('.vbar .vb-ref') || {}).textContent === 'Деяния 23:6'")
     bar = pg.locator(".vbar")
     assert bar.locator(".vb-ref").inner_text() == "Деяния 23:6"
     assert [b.strip() for b in bar.locator(".vb-b").all_inner_texts()] == ["αβ\nАнализ", "¶\nТолкования", "Копировать"]

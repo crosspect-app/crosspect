@@ -498,13 +498,17 @@ body.swapping,body.swapping *{cursor:grabbing!important;user-select:none}
 .tc-open:hover{background:rgba(255,222,89,.55)}
 .tc:hover .tc-x{right:42px}
 .tc.arriving{opacity:0}
-.tc.landed{animation:tc-pop .35s cubic-bezier(.2,.8,.2,1)}
+.tc.landed{animation:tc-pop .7s ease}
 .tc.blink,.rail-b.blink{animation:tc-blink .9s ease}
-@keyframes tc-pop{from{transform:scale(.92);border-color:var(--accent)}}
+@keyframes tc-pop{from{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,222,89,.22)}}
 @keyframes tc-blink{0%,50%{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,222,89,.25)}25%,75%{border-color:var(--line-2);box-shadow:none}}
 .fly{position:fixed;left:0;top:0;z-index:60;padding:7px 12px;border-radius:10px;border:1px solid var(--accent);background:var(--surface-2);color:var(--accent);
   font:600 11.5px/1.2 var(--head);white-space:nowrap;pointer-events:none;box-shadow:0 14px 40px rgba(0,0,0,.6)}
-.fly.go{transition:transform .45s cubic-bezier(.3,.7,.2,1)}
+.fly.go{transition:transform .45s cubic-bezier(.3,.7,.2,1),opacity .45s ease}
+/* копия новой карточки «Под рукой» в полёте: та же карточка, садится ровно на своё место (20.7.6.1) */
+.tc.fly-card{position:fixed;left:0;top:0;z-index:60;margin:0;transform-origin:50% 50%;pointer-events:none;border-color:var(--accent);box-shadow:0 14px 40px rgba(0,0,0,.55)}
+.tc.fly-card .tc-x,.tc.fly-card .tc-open{display:none}
+.tc.fly-card.go{transition:transform .5s cubic-bezier(.3,.7,.2,1),opacity .25s ease,box-shadow .5s ease}
 /* действия в шапке окна — «пилюли»: круг с тонкой рамкой, при наведении — жёлтый и выезжает подпись */
 .acts{flex:none;display:flex;align-items:center;gap:6px}
 .act{display:inline-flex;align-items:center;height:30px;min-width:30px;padding:0 7px;border-radius:999px;border:1px solid var(--line-2);background:none;color:var(--muted);
@@ -513,6 +517,9 @@ body.swapping,body.swapping *{cursor:grabbing!important;user-select:none}
 .act .al{max-width:0;overflow:hidden;white-space:nowrap;font-size:12px;font-weight:500;transition:max-width .2s ease,margin .2s ease}
 .act:hover:not(:disabled),.act:focus-visible{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .act:hover:not(:disabled) .al,.act:focus-visible .al{max-width:140px;margin:0 3px 0 6px}
+/* только что отложили место: подпись не раскрывается, пока курсор не уйдёт с кнопки */
+.act.a-hand.quiet:hover:not(:focus-visible){background:none;border-color:rgba(255,222,89,.6);color:var(--accent)}
+.act.a-hand.quiet:not(:focus-visible) .al{max-width:0;margin:0}
 .act:disabled{opacity:.35}
 .act.a-hand.on:not(:hover):not(:focus-visible){border-color:rgba(255,222,89,.6);color:var(--accent)}
 .act.a-size.ch{position:relative}

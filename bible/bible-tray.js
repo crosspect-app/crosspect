@@ -46,11 +46,13 @@ function actBtn(cls, label, icon, onclick, extra){
   return h('button', Object.assign({ type:'button', class:'act ' + cls, 'aria-label':label, onclick },
     extra || {}), typeof icon === 'string' ? h('span', { class:'ai', html:icon }) : icon, h('span', { class:'al', text:label }));
 }
-/* «Под рукой» → «Копировать» → размер; без места первые две бледные */
+/* «Под рукой» (только основное окно, 20.7.6.1) → «Копировать» → размер; без места первые две бледные */
+let handQuiet = false;   // место только что отложено: кнопка не раскрывает подпись, пока курсор её не покинет
 function winActs(kind, place, copy){
   const has = !!place && trayHas(place);
-  return h('div', { class:'acts' },
-    actBtn('a-hand' + (has ? ' on' : ''), has ? 'Уже под рукой' : 'Под рукой', ICON.hand, e => trayAdd(place, e.currentTarget), { disabled:!place }),
+  const hand = kind === 'main' ? actBtn('a-hand' + (has ? ' on' : '') + (handQuiet ? ' quiet' : ''), has ? 'Уже под рукой' : 'Под рукой', ICON.hand,
+    e => trayAdd(place, e.currentTarget), { disabled:!place, onpointerleave:() => { if (handQuiet){ handQuiet = false; document.querySelectorAll('.act.a-hand.quiet').forEach(b => b.classList.remove('quiet')); } } }) : null;
+  return h('div', { class:'acts' }, hand,
     actBtn('a-copy', 'Копировать', ICON.copy, () => copy(), { disabled:!place }),
     sizeCtl(kind));
 }
@@ -72,12 +74,58 @@ function trayAdd(place, btn){
   if (at >= 0){ trayBlink(at); return; }
   if (SIDE.tray.length >= TRAY_MAX){ toast('Под рукой помещается ' + TRAY_MAX + ' мест. Уберите лишние.'); return; }
   const from = btn && btn.getBoundingClientRect();
+  /* где карточки стояли до вставки — после перерисовки они плавно съедут вниз (FLIP) */
+  const before = new Map(Array.from(document.querySelectorAll('.tc')).map(c => [+c.dataset.i + 1, c.getBoundingClientRect().top]));
   SIDE.tray.unshift(p); savePrefs();
+  handQuiet = !!btn;
   render();
-  const card = document.querySelector('.tc[data-i="0"]'), target = card || document.querySelector('.tray');
-  if (!from || !target || reduced()) return;
-  if (card) card.classList.add('arriving');
-  fly(from, target.getBoundingClientRect(), shortRef(p.t, p.b, p.c, p.v), () => { if (card){ card.classList.remove('arriving'); card.classList.add('landed'); } });
+  const list = document.querySelector('.tray-list');
+  if (list) list.scrollTop = 0;
+  const card = document.querySelector('.tc[data-i="0"]');
+  if (!from || reduced()) return;
+  if (!card){   // колонка свёрнута: карточка улетает в значок и тает, значок мигает
+    const rail = document.querySelector('.tray.rail .rail-b');
+    if (rail) fly(from, rail.getBoundingClientRect(), shortRef(p.t, p.b, p.c, p.v), () => trayBlink(0), true);
+    return;
+  }
+  trayShift(before);
+  card.classList.add('arriving');
+  flyCard(from, card, () => { card.classList.remove('arriving'); card.classList.add('landed'); });
+}
+/* Остальные карточки расступаются: из старого положения в новое */
+function trayShift(before){
+  document.querySelectorAll('.tc').forEach(c => {
+    const y0 = before.get(+c.dataset.i);
+    if (y0 == null) return;
+    const d = y0 - c.getBoundingClientRect().top;
+    if (!d) return;
+    c.style.transition = 'none'; c.style.transform = 'translateY(' + d + 'px)';
+    void c.offsetWidth;
+    c.style.transition = 'transform .4s cubic-bezier(.3,.7,.2,1)'; c.style.transform = '';
+    const clean = () => { c.style.transition = ''; c.removeEventListener('transitionend', clean); };
+    c.addEventListener('transitionend', clean);
+  });
+}
+/* Копия новой карточки вылетает от кнопки и садится ровно на её место в списке (не на шапку колонки) */
+function flyCard(from, card, done){
+  const to = card.getBoundingClientRect();
+  const el = card.cloneNode(true);
+  el.classList.remove('arriving'); el.classList.add('fly-card');
+  el.removeAttribute('data-i'); el.removeAttribute('tabindex'); el.setAttribute('aria-hidden', 'true');
+  el.style.width = to.width + 'px'; el.style.height = to.height + 'px';
+  document.body.append(el);
+  const sx = Math.min(1, Math.max(.35, from.width * 3 / to.width)), sy = Math.min(1, Math.max(.35, from.height * 1.4 / to.height));
+  const x0 = from.left + from.width / 2 - to.width / 2, y0 = from.top + from.height / 2 - to.height / 2;
+  el.style.transform = 'translate(' + x0 + 'px,' + y0 + 'px) scale(' + sx + ',' + sy + ')';
+  el.style.opacity = '.4';
+  void el.offsetWidth;
+  el.classList.add('go');
+  el.style.transform = 'translate(' + to.left + 'px,' + to.top + 'px) scale(1)';
+  el.style.opacity = '1';
+  let fin = false;
+  const end = () => { if (fin) return; fin = true; el.remove(); if (done) done(); };
+  el.addEventListener('transitionend', e => { if (e.propertyName === 'transform') end(); });
+  setTimeout(end, 800);
 }
 function trayBlink(i){
   const card = document.querySelector('.tc[data-i="' + i + '"]') || document.querySelector('.tray.rail .rail-b');
@@ -100,16 +148,17 @@ function trayGo(i, card){
   go_();
 }
 /* Полёт карточки: копия-пилюля от кнопки к месту назначения */
-function fly(from, to, text, done){
+function fly(from, to, text, done, fade){
   const el = h('div', { class:'fly', 'aria-hidden':'true', text });
   document.body.append(el);
   const w = el.offsetWidth, hh = el.offsetHeight;
   const x0 = from.left + from.width / 2 - w / 2, y0 = from.top + from.height / 2 - hh / 2;
-  const x1 = to.left + Math.min(to.width, 240) / 2 - w / 2, y1 = to.top + Math.min(to.height, 60) / 2 - hh / 2;
+  const x1 = to.left + to.width / 2 - w / 2, y1 = to.top + Math.min(to.height, 60) / 2 - hh / 2;
   el.style.transform = 'translate(' + x0 + 'px,' + y0 + 'px) scale(.9)';
   void el.offsetWidth;
   el.classList.add('go');
-  el.style.transform = 'translate(' + x1 + 'px,' + y1 + 'px) scale(1)';
+  el.style.transform = 'translate(' + x1 + 'px,' + y1 + 'px) scale(' + (fade ? .5 : 1) + ')';
+  if (fade) el.style.opacity = '0';
   let fin = false;
   const end = () => { if (fin) return; fin = true; el.remove(); if (done) done(); };
   el.addEventListener('transitionend', end);
@@ -148,7 +197,7 @@ function trayPanel(){
         title:SIDE.trayFull ? 'Одной строкой' : 'Стихи целиком', 'aria-label':'Стихи целиком', onclick:() => { SIDE.trayFull = !SIDE.trayFull; savePrefs(); render(); } }),
       h('button', { type:'button', class:'tray-b', title:'Свернуть', 'aria-label':'Свернуть «Под рукой»', onclick:toggleTray }, '‹')),
     h('div', { class:'tray-list' + (SIDE.trayFull ? ' full' : '') }, n ? SIDE.tray.map(trayCard)
-      : h('p', { class:'tray-empty', text:'Выделите стихи и нажмите в шапке окна кнопку с ладонью — место останется здесь.' })));
+      : h('p', { class:'tray-empty', text:'Выделите стихи и нажмите в шапке основного окна кнопку с ладонью — место останется здесь.' })));
 }
 /* Свернуть или развернуть: ширину отдаёт или забирает «Анализ» (если его нет — последнее боковое), основное не меняется */
 function toggleTray(){

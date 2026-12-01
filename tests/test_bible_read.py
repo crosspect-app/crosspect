@@ -12,7 +12,8 @@ def at(pg, place):
 
 
 def size_of(pg, sel=".vt"):
-    return pg.locator(sel).first.evaluate("e => parseFloat(getComputedStyle(e).fontSize)")
+    # Firefox округляет размер шрифта до 1/60 px (20.7333 вместо 20.74) — сравниваем с шагом 0,02 px
+    return round(pg.locator(sel).first.evaluate("e => parseFloat(getComputedStyle(e).fontSize)") * 50) / 50
 
 
 def line_of(pg):
