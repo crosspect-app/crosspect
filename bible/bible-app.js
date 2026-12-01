@@ -344,8 +344,8 @@ document.addEventListener('keydown', e => {
   }
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyC' && BV.v.length && !typing && !String(window.getSelection() || '').trim()){ e.preventDefault(); copySel(); return; }
   if (typing || BV.sheet || BV.pop || e.altKey || e.ctrlKey || e.metaKey) return;
-  if (e.key === 'ArrowLeft'){ e.preventDefault(); BV.vpage ? stepVerse(-1) : step(-1); }
-  else if (e.key === 'ArrowRight'){ e.preventDefault(); BV.vpage ? stepVerse(1) : step(1); }
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); BV.vpage ? stepVerse(-1) : (plqFlashNow(-1), step(-1)); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); BV.vpage ? stepVerse(1) : (plqFlashNow(1), step(1)); }
 });
 
 render();

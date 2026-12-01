@@ -76,11 +76,39 @@ def test_header_mark_and_plaque_over_main(acts):
     assert "«Слева»" not in pg.content()
 
 
+def test_place_bar_b3(browser, base_url, built):
+    """20.7.6.1, вариант Б3: без жёлтой плашки, ‹ книга глава · перевод ›; при наведении на стрелку —
+    бледно сбоку, куда листаем (другая книга — теплее); при листании стрелка мигает."""
+    ctx, pg = bible_page(browser, base_url, user=AUTHOR, hash="#t=ru&b=44&c=28", viewport=WIDE, reduced_motion="no-preference")
+    pg.wait_for_selector(".vt .v")
+    order = pg.locator(".plq-in > *").evaluate_all("els => els.map(e => e.className.split(' ').filter(c => c !== 'nav-btn' && c !== 'flash').join(' '))")
+    assert order == ["plq-hint prev", "plq-step prev", "plq-pick plq-book", "plq-pick plq-ch", "plq-sep", "plq-pick plq-tr", "plq-step next", "plq-hint next cross"]
+    assert pg.locator(".plq").evaluate("e => getComputedStyle(e).borderTopWidth") == "0px"
+    hint = pg.locator(".plq-hint.next")
+    assert hint.inner_text() == "Иакова 1"   # в Синодальном за Деяниями — Соборные послания
+    assert hint.evaluate("e => getComputedStyle(e).opacity") == "0"
+    pg.locator(".plq-step.next").hover()
+    pg.wait_for_function("getComputedStyle(document.querySelector('.plq-hint.next')).opacity === '1'")
+    nb, hb = pg.locator(".plq-step.next").bounding_box(), hint.bounding_box()
+    assert hb["x"] >= nb["x"] + nb["width"] and abs((hb["y"] + hb["height"] / 2) - (nb["y"] + nb["height"] / 2)) < 3   # сбоку, не снизу
+    assert pg.locator(".plq-hint.prev").inner_text() == "Деяния 27"
+    pg.locator(".plq-step.next").click()
+    pg.wait_for_function("BV.b !== 44 && BV.c === 1")
+    assert "flash" in pg.locator(".plq-step.next").get_attribute("class").split()
+    assert pg.locator(".plq-hint.next").inner_text() == "Иакова 2"
+    pg.mouse.move(700, 600)
+    pg.keyboard.press("ArrowLeft")
+    pg.wait_for_function("BV.b === 44 && BV.c === 28")
+    assert "flash" in pg.locator(".plq-step.prev").get_attribute("class").split()
+    assert not pg.errors, pg.errors
+    ctx.close()
+
+
 def test_plaque_is_min_width_of_main(acts):
     pg = acts
     open_win(pg, "Анализ")
     need = pg.evaluate("parseFloat(document.querySelector('.bw').style.getPropertyValue('--mainmin'))")
-    assert need >= pg.locator(".plq-in").evaluate("e => e.scrollWidth")
+    assert need >= pg.locator(".plq-in").evaluate("e => [...e.children].filter(x => !x.classList.contains('plq-hint')).reduce((s, x) => s + x.getBoundingClientRect().width, 0)")
     g = pg.locator(".grip").first.bounding_box()
     pg.mouse.move(g["x"] + 6, g["y"] + g["height"] / 2)
     pg.mouse.down()

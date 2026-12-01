@@ -258,25 +258,44 @@ function repaintTray(){
   const l = nu.querySelector('.tray-list'); if (l) l.scrollTop = top;
 }
 
-/* ----- плашка места над основным окном: ‹ книга ▾ глава ▾ › | перевод ▾ ----- */
+/* ----- место над основным окном (20.7.6.1, вариант Б3): без плашки, по центру основного окна —
+   ‹ книга ▾ глава ▾ · перевод ▾ ›. При наведении на стрелку рядом с ней бледно — куда листаем; при листании стрелка мигает ----- */
+let plqHover = 0, plqFlash = { dir:0, at:0 };
+function plqHint(dir){
+  const n = BV.idx && stepChapter(BV.idx, BV.b, BV.c, dir);
+  return n ? { text:bookName(BV.t, n.b) + ' ' + n.c, cross:n.b !== BV.b } : null;
+}
+function plqFlashNow(dir){
+  plqFlash = { dir, at:Date.now() };
+  const btn = document.querySelector('.plq-step.' + (dir < 0 ? 'prev' : 'next')), ch = document.querySelector('.plq-ch');
+  [btn, ch].forEach(el => { if (el){ el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } });
+}
 function plaque(){
   if (narrow()) return null;
-  const pk = BV.pop && BV.pop.kind;
+  const pk = BV.pop && BV.pop.kind, fresh = Date.now() - plqFlash.at < 450;
   const arrow = dir => {
     const n = BV.idx && stepChapter(BV.idx, BV.b, BV.c, dir), label = dir < 0 ? 'Предыдущая глава' : 'Следующая глава';
-    return h('button', { type:'button', class:'nav-btn plq-step ' + (dir < 0 ? 'prev' : 'next'), 'aria-label':label, disabled:!n,
-      title:n ? label + ': ' + (n.b === BV.b ? chapTitle(BV.t, n.b, n.c) : bookName(BV.t, n.b) + ' ' + n.c) + (dir < 0 ? ' (←)' : ' (→)') : label, onclick:() => step(dir) }, dir < 0 ? '‹' : '›');
+    return h('button', { type:'button', class:'nav-btn plq-step ' + (dir < 0 ? 'prev' : 'next') + (fresh && plqFlash.dir === dir ? ' flash' : ''), 'aria-label':label, disabled:!n,
+      title:n ? label + ': ' + (n.b === BV.b ? chapTitle(BV.t, n.b, n.c) : bookName(BV.t, n.b) + ' ' + n.c) + (dir < 0 ? ' (←)' : ' (→)') : label,
+      onclick:() => { plqFlashNow(dir); step(dir); },
+      onmouseenter:() => { plqHover = dir; const p = document.querySelector('.plq'); if (p) p.dataset.hv = String(dir); },
+      onmouseleave:() => { plqHover = 0; const p = document.querySelector('.plq'); if (p) delete p.dataset.hv; } }, dir < 0 ? '‹' : '›');
   };
-  return h('div', { class:'plq', role:'toolbar', 'aria-label':'Место в основном окне' }, h('div', { class:'plq-in' },
+  const hint = dir => { const x = plqHint(dir); return h('span', { class:'plq-hint ' + (dir < 0 ? 'prev' : 'next') + (x && x.cross ? ' cross' : ''), 'aria-hidden':'true', text:x ? x.text : '' }); };
+  const box = h('div', { class:'plq', role:'toolbar', 'aria-label':'Место в основном окне' }, h('div', { class:'plq-in' },
+    hint(-1),
     arrow(-1),
     h('button', { type:'button', class:'plq-pick plq-book' + (pk === 'books' ? ' open' : ''), 'aria-haspopup':'dialog', 'aria-label':'Книга: ' + bookName(BV.t, BV.b), onclick:() => openPop('books') },
       h('span', { class:'plq-name', text:bookName(BV.t, BV.b) }), h('span', { class:'caret', text:'▾' })),
-    h('button', { type:'button', class:'plq-pick plq-ch' + (pk === 'chapters' ? ' open' : ''), 'aria-haspopup':'dialog', 'aria-label':chapTitle(BV.t, BV.b, BV.c), onclick:() => openPop('chapters') },
+    h('button', { type:'button', class:'plq-pick plq-ch' + (pk === 'chapters' ? ' open' : '') + (fresh ? ' flash' : ''), 'aria-haspopup':'dialog', 'aria-label':chapTitle(BV.t, BV.b, BV.c), onclick:() => openPop('chapters') },
       String(BV.c), h('span', { class:'caret', text:'▾' })),
-    arrow(1),
     h('span', { class:'plq-sep', 'aria-hidden':'true' }),
     h('button', { type:'button', class:'plq-pick plq-tr', 'aria-haspopup':'dialog', title:'Перевод', 'aria-label':'Перевод: ' + trLabel(BV.t), onclick:() => openSheet('tr') },
-      h('span', { class:'plq-name', text:trLabel(BV.t) }), h('span', { class:'caret', text:'▾' }))));
+      h('span', { class:'plq-name', text:trLabel(BV.t) }), h('span', { class:'caret', text:'▾' })),
+    arrow(1),
+    hint(1)));
+  if (plqHover) box.dataset.hv = String(plqHover);
+  return box;
 }
 /* Плашка — от левого до правого края основного окна; наименьшая ширина основного — ширина содержимого плашки */
 function placePlaque(){
@@ -287,7 +306,11 @@ function placePlaque(){
   const first = bar.querySelector('.bt-view') || bar.querySelector('.bt-user'), stop = first ? first.getBoundingClientRect().left - 10 : r.right;
   p.style.left = (r.left - rb.left) + 'px'; p.style.width = Math.max(0, Math.min(r.right, stop) - r.left) + 'px';
   const inner = p.querySelector('.plq-in');
-  if (inner && bw) bw.style.setProperty('--mainmin', Math.ceil(inner.scrollWidth + 16) + 'px');
+  if (inner && bw){   /* ширина без подсказок «куда листаем»: они сбоку и в наименьшую ширину не входят */
+    const kids = Array.from(inner.children).filter(x => !x.classList.contains('plq-hint'));
+    const w = kids.length ? kids.reduce((s, x) => s + x.scrollWidth, 0) + 2 * (kids.length - 1) + 12 : 0;
+    bw.style.setProperty('--mainmin', Math.ceil(w + 16) + 'px');
+  }
 }
 const mainMin = () => { const bw = document.querySelector('.bw'); return Math.max(MIN_W, bw ? parseFloat(bw.style.getPropertyValue('--mainmin')) || 0 : 0); };
 const plaqueRO = new ResizeObserver(() => placePlaque());
