@@ -122,7 +122,7 @@ def test_side_follows_main(side):
     assert side.locator(".win.side").get_attribute("aria-label") == "Переводы"
     side.locator(".vt .v[data-v='5']").click()
     assert ref(side) == "От Иоанна 1:5 · за основным"
-    assert order(side) == ["ru", "nrt", "bti", "enk"]
+    assert order(side) == ["nrt", "bti", "enk"]   # Синодальный — в основном окне, в списке его нет (20.7.5)
     side.wait_for_function("document.querySelector(\".cmp-row[data-t='enk'] .cmp-text\")?.textContent.includes('light shineth')")
     side.locator(".vt .v[data-v='6']").click()
     assert ref(side).startswith("От Иоанна 1:6")
@@ -132,10 +132,10 @@ def test_side_follows_main(side):
 
 def test_each_kind_once_and_remembered(side):
     side.get_by_role("button", name="＋ Окно").click()
-    assert side.locator(".pop .tr-row").all_inner_texts()[0].startswith("Исследование")   # «Переводы» уже открыты
+    assert side.locator(".pop .tr-row").all_inner_texts()[0].startswith("Исследования")   # «Переводы» уже открыты
     assert side.locator(".pop .tr-row").count() == 1
     side.locator(".pop .tr-row").click()
-    assert side.eval_on_selector_all(".win.side", "els => els.map(e => e.getAttribute('aria-label'))") == ["Переводы", "Исследование"]
+    assert side.eval_on_selector_all(".win.side", "els => els.map(e => e.getAttribute('aria-label'))") == ["Переводы", "Исследования"]
     assert side.get_by_role("button", name="＋ Окно").count() == 0
     side.reload()
     side.wait_for_selector(".vt .v")
@@ -175,35 +175,37 @@ def test_psalm_numbers_in_list(browser, base_url):
 def test_add_remove_reorder(side):
     side.locator(".vt .v[data-v='1']").click()
     row(side, "bti").get_by_role("button", name=re.compile("Убрать")).click()
-    assert order(side) == ["ru", "nrt", "enk"]
+    assert order(side) == ["nrt", "enk"]
     side.get_by_role("button", name="＋ Добавить перевод").click()
+    assert side.locator(".pop-addtr .tr-row", has_text="Синодальный").count() == 0   # перевод основного окна не предлагается
     assert side.locator(".pop-addtr h3").all_inner_texts()[:2] == ["Русский", "Українська"] or side.locator(".pop-addtr h3").count() >= 2   # по языкам
     assert side.locator(".pop-addtr .tr-row", has_text="Новый русский перевод").is_disabled()
     side.locator(".pop-addtr .tr-row", has_text="Современный русский перевод").click()
-    assert order(side) == ["ru", "nrt", "enk", "srp"]
+    assert order(side) == ["nrt", "enk", "srp"]
     side.wait_for_selector(".cmp-row[data-t='srp'] .cmp-text")   # догрузка перерисовывает список и снимает фокус
     row(side, "srp").locator(".cmp-drag").focus()
     side.keyboard.press("ArrowUp")
-    assert order(side) == ["ru", "nrt", "srp", "enk"]
-    a, z = row(side, "enk").locator(".cmp-drag").bounding_box(), row(side, "ru").bounding_box()
+    assert order(side) == ["nrt", "srp", "enk"]
+    a, z = row(side, "enk").locator(".cmp-drag").bounding_box(), row(side, "nrt").bounding_box()
     side.mouse.move(a["x"] + 5, a["y"] + 5)
     side.mouse.down()
     side.mouse.move(a["x"] + 5, z["y"] + 4, steps=8)
     side.mouse.up()
-    assert order(side) == ["enk", "ru", "nrt", "srp"]
+    assert order(side) == ["enk", "nrt", "srp"]
+    assert side.evaluate("SIDE.cmp") == ["ru", "enk", "nrt", "srp"]   # скрытый основной остался на своём месте
     side.reload()
     side.wait_for_selector(".win.side .cmp-row")
-    assert order(side) == ["enk", "ru", "nrt", "srp"]
+    assert order(side) == ["enk", "nrt", "srp"]
 
 
 def test_differences(side):
     side.locator(".vt .v[data-v='5']").click()
     side.wait_for_selector(".cmp-row[data-t='nrt'] .cmp-text")
     side.get_by_role("button", name="≠ Различия").click()
-    side.wait_for_selector(".cmp-row[data-t='nrt'] .df")
-    assert row(side, "ru").locator(".df").count() == 0     # первый по списку — с ним сравнивают
+    side.wait_for_selector(".cmp-row[data-t='bti'] .df")
+    assert row(side, "nrt").locator(".df").count() == 0    # первый по списку — с ним сравнивают
     assert row(side, "enk").locator(".df").count() == 0    # единственный на английском
-    assert "свет" not in [w.strip(".,;").lower() for w in row(side, "nrt").locator(".df").all_inner_texts()]
+    assert "свет" not in [w.strip(".,;").lower() for w in row(side, "bti").locator(".df").all_inner_texts()]
 
 
 # ----- телефон -----

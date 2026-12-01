@@ -150,7 +150,8 @@ function verseMenu(){
     h('div', { class:'sheet low vmenu', role:'menu', 'aria-label':ref },
       h('div', { class:'sh-grab', 'aria-hidden':'true' }), h('div', { class:'mt', text:ref }),
       item('Копировать', () => { BV.sheet = null; copySel(); render(); }),
-      item('Все переводы', openVPage),
+      item('Все переводы', () => { BV.vtab = 'tr'; openVPage(); }),
+      item('Язык оригинала', () => { BV.vtab = 'orig'; openVPage(); }),
       item('Выделить несколько', multiSelect)));
 }
 

@@ -211,7 +211,7 @@ const POP_RIGHT = { aa:true, win:true };
 /* Переводы по языкам: для «＋ Добавить перевод» и перевода «Главы» */
 function trPop(isOn, pick, inList){
   return h('div', { class:'pop-body' }, TR.groups.map(([g, name]) => {
-    const items = TR.list.filter(t => t.group === g);
+    const items = TR.list.filter(t => t.group === g && t.id !== BV.t);   // перевод основного окна здесь не предлагается
     return items.length ? h('section', { class:'tr-group' }, h('h3', { text:name }), items.map(t => {
       const on = isOn(t.id);
       return h('button', { type:'button', class:'tr-row' + (on ? ' on' : ''), 'aria-pressed':String(on), disabled:inList && on, onclick:() => pick(t.id) },
@@ -224,7 +224,7 @@ function popContent(p){
   if (p.kind === 'books') return booksPop();
   if (p.kind === 'chapters') return chaptersPop();
   if (p.kind === 'win') return h('div', { class:'win-pick' }, freeKinds().map(k => h('button', { type:'button', class:'tr-row', onclick:() => addSide(k) },
-    h('span', { class:'tr-name', text:KINDS[k] }), h('span', { class:'tr-note', text:k === 'tr' ? 'стих или глава в других переводах' : 'толкования, подстрочник, конспекты — в следующих обновлениях' }))));
+    h('span', { class:'tr-name', text:KINDS[k] }), h('span', { class:'tr-note', text:k === 'tr' ? 'стих или глава в других переводах' : 'язык оригинала: подстрочник, разбор слова, все места' }))));
   if (p.kind === 'addtr') return trPop(id => SIDE.cmp.includes(id), id => { BV.pop = null; addTr(id); render(); }, true);
   const w = SIDE.wins[p.i];
   return w ? trPop(id => id === chapTr(w), id => setChapTr(p.i, id), false) : null;

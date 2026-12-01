@@ -390,6 +390,61 @@ body.swapping,body.swapping *{cursor:grabbing!important;user-select:none}
 /* полоса книги — только на телефоне */
 .bstrip{display:none}
 
+/* ----- «Исследования → Язык оригинала» (20.7.5, bible-orig.js) ----- */
+.orig{--grk:'Literata','Inter',Georgia,serif;--heb:'Noto Sans Hebrew','Inter',sans-serif;padding-top:6px}
+.orig [lang=grc]{font-family:var(--grk)}
+.orig [lang=he]{font-family:var(--heb)}
+.il{padding:6px 0 12px;border-bottom:1px solid var(--line)}
+.il-ref{font:600 11px/1.4 var(--head);color:var(--accent);opacity:.8;margin:2px 0 6px}
+.il-row{display:flex;flex-wrap:wrap;gap:4px 2px}
+.il-w{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:44px;padding:5px 6px 6px;border:1px solid transparent;border-radius:9px;background:none;text-align:center}
+.il-w:hover{background:var(--surface-2)}
+.il-w.on{background:var(--sel);border-color:rgba(255,222,89,.45)}
+.il-w .o{font-size:19px;line-height:1.3;color:#f3eadf}
+.orig[data-lang=h] .il-w .o{font-size:21px}
+.il-w .x{font-size:11.5px;color:var(--muted);font-style:italic}
+.il-w .r{font:500 13px/1.3 var(--book);color:var(--text)}
+.il-w.nr .r{color:var(--faint)}
+.il-w .m{font-size:10px;line-height:1.25;color:var(--faint);max-width:120px}
+.o-hint{margin-top:10px}
+.wc{margin:14px 0 0;padding:14px 14px 16px;border-radius:12px;background:var(--surface);border:1px solid var(--line-2)}
+.wc-parts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.wc-parts small{color:var(--muted)}
+.wc-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin-bottom:8px}
+.wc-lemma{font-size:28px;line-height:1.2;color:#fff4e6}
+.wc-tr{font-style:italic;color:var(--muted)}
+.wc-strong{font:600 11px/1 var(--head);padding:4px 7px;border-radius:6px;background:var(--surface-3);color:var(--muted)}
+.wc-row{display:grid;grid-template-columns:118px 1fr;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:13.5px;line-height:1.5}
+.wc-k{color:var(--faint);font-size:12px;padding-top:1px}
+.wc-v .o{font-size:16px}
+.wc-v small{color:var(--faint)}
+.wc-note{margin:6px 0 0;color:var(--muted);font-size:12.5px;line-height:1.5}
+.muted{color:var(--faint)}
+.chip{display:inline-flex;align-items:baseline;gap:2px;min-height:28px;padding:3px 10px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface-2);font-size:12.5px;color:var(--text)}
+.chip small{color:var(--faint);font-size:11px}
+.chip:hover{border-color:#444}
+.chip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.chip.on small{color:rgba(20,20,20,.7)}
+.pl-h{margin:16px 0 8px;font:600 12px/1.4 var(--head);color:var(--text)}
+.pl-sub{font-size:12px;color:var(--faint);margin:0 0 6px}
+.pl-how .chips{gap:6px}
+.pl-note{margin:6px 0 0;font-size:12px;color:var(--faint)}
+.pl-filt{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:12px 0 6px}
+.pl-books{gap:4px}
+.pl-books .chip{min-height:24px;padding:2px 8px;font-size:11.5px}
+.pl-count{font-size:12px;color:var(--faint);margin:6px 0 2px}
+.pl-list{list-style:none;margin:0;padding:0}
+.pl{padding:8px 0 10px;border-bottom:1px solid var(--line)}
+.pl-go{display:flex;align-items:baseline;gap:8px;padding:0;border:0;background:none;text-align:left}
+.pl-ref{font:600 12px/1.4 var(--head);color:var(--accent)}
+.pl-go:hover .pl-ref{text-decoration:underline}
+.pl-m{font-size:11px;color:var(--faint)}
+.pl-text{margin:3px 0 0;font:400 15px/1.55 var(--book);color:#e6dccf}
+.pl-text mark{background:var(--sel);color:#fff4e6;border-radius:3px;box-shadow:0 0 0 2px var(--sel)}
+.pl-more{margin-top:12px}
+.vp-tools{align-items:center;margin-bottom:6px}
+.o-src{margin:22px 0 0;font-size:11px;line-height:1.5;color:var(--faint)}
+
 /* ===== Телефон и узкое окно ===== */
 @media (max-width:760px){
   :root{--top:52px;--tb:0px}

@@ -1,0 +1,338 @@
+{
+ "books": {
+  "MAT": {
+   "verses": 1068,
+   "moved": 0,
+   "content_linked": 0.963
+  },
+  "MRK": {
+   "verses": 674,
+   "moved": 1,
+   "content_linked": 0.948
+  },
+  "LUK": {
+   "verses": 1149,
+   "moved": 0,
+   "content_linked": 0.951
+  },
+  "JHN": {
+   "verses": 879,
+   "moved": 0,
+   "content_linked": 0.956
+  },
+  "ACT": {
+   "verses": 1002,
+   "moved": 0,
+   "content_linked": 0.947
+  },
+  "ROM": {
+   "verses": 432,
+   "moved": 3,
+   "content_linked": 0.973
+  },
+  "1CO": {
+   "verses": 437,
+   "moved": 0,
+   "content_linked": 0.954
+  },
+  "2CO": {
+   "verses": 256,
+   "moved": 1,
+   "content_linked": 0.947
+  },
+  "GAL": {
+   "verses": 149,
+   "moved": 0,
+   "content_linked": 0.957
+  },
+  "EPH": {
+   "verses": 155,
+   "moved": 0,
+   "content_linked": 0.96
+  },
+  "PHP": {
+   "verses": 104,
+   "moved": 2,
+   "content_linked": 0.968
+  },
+  "COL": {
+   "verses": 95,
+   "moved": 0,
+   "content_linked": 0.955
+  },
+  "1TH": {
+   "verses": 89,
+   "moved": 0,
+   "content_linked": 0.973
+  },
+  "2TH": {
+   "verses": 47,
+   "moved": 0,
+   "content_linked": 0.971
+  },
+  "1TI": {
+   "verses": 113,
+   "moved": 0,
+   "content_linked": 0.972
+  },
+  "2TI": {
+   "verses": 83,
+   "moved": 0,
+   "content_linked": 0.967
+  },
+  "TIT": {
+   "verses": 46,
+   "moved": 0,
+   "content_linked": 0.987
+  },
+  "PHM": {
+   "verses": 25,
+   "moved": 0,
+   "content_linked": 0.955
+  },
+  "HEB": {
+   "verses": 303,
+   "moved": 0,
+   "content_linked": 0.965
+  },
+  "JAS": {
+   "verses": 108,
+   "moved": 0,
+   "content_linked": 0.955
+  },
+  "1PE": {
+   "verses": 105,
+   "moved": 0,
+   "content_linked": 0.964
+  },
+  "2PE": {
+   "verses": 61,
+   "moved": 0,
+   "content_linked": 0.955
+  },
+  "1JN": {
+   "verses": 105,
+   "moved": 0,
+   "content_linked": 0.96
+  },
+  "2JN": {
+   "verses": 13,
+   "moved": 0,
+   "content_linked": 0.962
+  },
+  "3JN": {
+   "verses": 15,
+   "moved": 0,
+   "content_linked": 0.932
+  },
+  "JUD": {
+   "verses": 25,
+   "moved": 0,
+   "content_linked": 0.928
+  },
+  "REV": {
+   "verses": 405,
+   "moved": 3,
+   "content_linked": 0.962
+  },
+  "GEN": {
+   "verses": 1533,
+   "moved": 0,
+   "content_linked": 0.896
+  },
+  "EXO": {
+   "verses": 1213,
+   "moved": 0,
+   "content_linked": 0.913
+  },
+  "LEV": {
+   "verses": 859,
+   "moved": 1,
+   "content_linked": 0.905
+  },
+  "NUM": {
+   "verses": 1289,
+   "moved": 29,
+   "content_linked": 0.909
+  },
+  "DEU": {
+   "verses": 959,
+   "moved": 0,
+   "content_linked": 0.879
+  },
+  "JOS": {
+   "verses": 658,
+   "moved": 0,
+   "content_linked": 0.874
+  },
+  "JDG": {
+   "verses": 618,
+   "moved": 0,
+   "content_linked": 0.898
+  },
+  "RUT": {
+   "verses": 85,
+   "moved": 0,
+   "content_linked": 0.89
+  },
+  "1SA": {
+   "verses": 811,
+   "moved": 16,
+   "content_linked": 0.882
+  },
+  "2SA": {
+   "verses": 695,
+   "moved": 0,
+   "content_linked": 0.866
+  },
+  "1KI": {
+   "verses": 817,
+   "moved": 33,
+   "content_linked": 0.884
+  },
+  "2KI": {
+   "verses": 719,
+   "moved": 0,
+   "content_linked": 0.901
+  },
+  "1CH": {
+   "verses": 943,
+   "moved": 1,
+   "content_linked": 0.917
+  },
+  "2CH": {
+   "verses": 822,
+   "moved": 0,
+   "content_linked": 0.914
+  },
+  "EZR": {
+   "verses": 280,
+   "moved": 0,
+   "content_linked": 0.936
+  },
+  "NEH": {
+   "verses": 405,
+   "moved": 45,
+   "content_linked": 0.91
+  },
+  "EST": {
+   "verses": 167,
+   "moved": 0,
+   "content_linked": 0.889
+  },
+  "JOB": {
+   "verses": 1070,
+   "moved": 0,
+   "content_linked": 0.922
+  },
+  "PSA": {
+   "verses": 2527,
+   "moved": 2389,
+   "content_linked": 0.929
+  },
+  "PRO": {
+   "verses": 915,
+   "moved": 29,
+   "content_linked": 0.949
+  },
+  "ECC": {
+   "verses": 222,
+   "moved": 0,
+   "content_linked": 0.854
+  },
+  "SNG": {
+   "verses": 117,
+   "moved": 17,
+   "content_linked": 0.918
+  },
+  "ISA": {
+   "verses": 1291,
+   "moved": 20,
+   "content_linked": 0.898
+  },
+  "JER": {
+   "verses": 1364,
+   "moved": 26,
+   "content_linked": 0.877
+  },
+  "LAM": {
+   "verses": 154,
+   "moved": 0,
+   "content_linked": 0.926
+  },
+  "EZK": {
+   "verses": 1273,
+   "moved": 0,
+   "content_linked": 0.879
+  },
+  "DAN": {
+   "verses": 357,
+   "moved": 29,
+   "content_linked": 0.947
+  },
+  "HOS": {
+   "verses": 197,
+   "moved": 40,
+   "content_linked": 0.885
+  },
+  "JOL": {
+   "verses": 73,
+   "moved": 26,
+   "content_linked": 0.927
+  },
+  "AMO": {
+   "verses": 146,
+   "moved": 0,
+   "content_linked": 0.911
+  },
+  "OBA": {
+   "verses": 21,
+   "moved": 0,
+   "content_linked": 0.914
+  },
+  "JON": {
+   "verses": 48,
+   "moved": 0,
+   "content_linked": 0.924
+  },
+  "MIC": {
+   "verses": 105,
+   "moved": 15,
+   "content_linked": 0.906
+  },
+  "NAM": {
+   "verses": 47,
+   "moved": 14,
+   "content_linked": 0.932
+  },
+  "HAB": {
+   "verses": 56,
+   "moved": 0,
+   "content_linked": 0.934
+  },
+  "ZEP": {
+   "verses": 53,
+   "moved": 0,
+   "content_linked": 0.894
+  },
+  "HAG": {
+   "verses": 38,
+   "moved": 0,
+   "content_linked": 0.869
+  },
+  "ZEC": {
+   "verses": 211,
+   "moved": 17,
+   "content_linked": 0.869
+  },
+  "MAL": {
+   "verses": 55,
+   "moved": 6,
+   "content_linked": 0.896
+  }
+ },
+ "gloss_missing": {
+  "g": 0,
+  "h": 0
+ }
+}

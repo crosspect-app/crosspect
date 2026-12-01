@@ -129,7 +129,7 @@ def test_books_on_the_left(bible):
 
 
 def test_narrow_main_window_header_fits(bible):
-    for kind in ("Переводы", "Исследование"):
+    for kind in ("Переводы", "Исследования"):
         bible.locator(".wh-add").click()
         bible.locator(".pop .tr-row", has_text=kind).click()
     assert bible.locator(".wh-add").count() == 0   # открыты все окна — «＋ Окно» нет

@@ -308,7 +308,7 @@ function sheetEl(){
 }
 function trList(adding){
   return TR.groups.map(([g, name]) => {
-    const items = TR.list.filter(t => t.group === g);
+    const items = TR.list.filter(t => t.group === g && !(adding && t.id === BV.t));
     if (!items.length) return null;
     return h('section', { class:'tr-group' }, h('h3', { text:name }),
       items.map(t => {
