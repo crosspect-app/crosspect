@@ -230,6 +230,7 @@ body.at-gate::before{content:"";position:fixed;inset:0;background-image:var(--gr
 .wh-add{white-space:nowrap}
 .wh-ref{min-width:0;height:30px;padding:0 8px;border:0;border-radius:9px;background:none;font:600 12px/1 var(--head);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wh-ref:hover{background:var(--surface-2)}
+.wh-ref.static,.wh-ref.static:hover{background:none;cursor:default}
 .wh-from{font:400 12px/1 'Inter',sans-serif;color:var(--faint)}
 .wh-pin,.wh-x{width:30px;height:30px;flex:none;border-radius:50%;border:0;background:none;color:var(--muted)}
 .wh-pin{font-size:17px}
@@ -308,14 +309,14 @@ body.swapping,body.swapping *{cursor:grabbing!important;user-select:none}
 .vt .v.hl{background:rgba(255,255,255,.045)}
 .vt .v.on.hl{background:var(--sel)}
 /* смена главы: текст уезжает, номер прокручивается */
-.vt.in-r{animation:in-r .32s cubic-bezier(.2,.8,.2,1)}
-.vt.in-l{animation:in-l .32s cubic-bezier(.2,.8,.2,1)}
-@keyframes in-r{from{opacity:0;transform:translateX(46px)}}
-@keyframes in-l{from{opacity:0;transform:translateX(-46px)}}
+.vt.in-r{animation:in-r .24s ease-out}
+.vt.in-l{animation:in-l .24s ease-out}
+@keyframes in-r{from{opacity:0;transform:translateX(14px)}}
+@keyframes in-l{from{opacity:0;transform:translateX(-14px)}}
 .chap-n{display:inline-block;overflow:hidden;vertical-align:bottom;height:1.1em}
 .chap-n>span{display:inline-block}
-.chap-n.roll-up>span{animation:roll-up .42s cubic-bezier(.2,.8,.2,1)}
-.chap-n.roll-down>span{animation:roll-down .42s cubic-bezier(.2,.8,.2,1)}
+.chap-n.roll-up>span{animation:roll-up .3s ease-out}
+.chap-n.roll-down>span{animation:roll-down .3s ease-out}
 @keyframes roll-up{from{transform:translateY(100%)}}
 @keyframes roll-down{from{transform:translateY(-100%)}}
 /* надписание псалма без номера */
@@ -372,12 +373,7 @@ body.swapping,body.swapping *{cursor:grabbing!important;user-select:none}
 /* основное окно: жёлтая линия сверху (20.7.4) */
 .win.main{box-shadow:inset 0 2px 0 var(--accent)}
 .win.main .wh{height:46px;gap:8px}
-/* ⧉ при наведении на стих — слева от номера */
-.hcp{position:absolute;left:-26px;top:calc(3px + var(--vsize,17px) * (var(--vlh,1.62) - 1) / 2 - 5px);width:24px;height:24px;padding:0;border:0;border-radius:7px;background:none;color:var(--muted);font-size:13px;line-height:1}
-.hcp:hover{opacity:1;color:var(--accent);background:var(--surface-2)}
-.vt.flow .hcp{display:none}
-@media (min-width:761px){ .vt{padding-left:26px} }   /* место для ⧉ слева от номера */
-@media (hover:none){ .hcp{display:none} }
+@media (min-width:761px){ .vt{padding-left:26px} }
 .win.side .wh{height:52px}
 .wh-ctr{display:inline-flex;align-items:center;min-width:0;height:30px;padding:0 10px;border:0;border-radius:9px;background:none;font-weight:500;color:var(--text);white-space:nowrap}
 .wh-ctr:hover{background:var(--surface-2)}
@@ -473,7 +469,6 @@ body.swapping,body.swapping *{cursor:grabbing!important;user-select:none}
 .win.main{min-width:var(--mainmin,280px)}
 /* «Под рукой» */
 .tray{flex:none;width:260px;display:flex;flex-direction:column;min-height:0;overflow:hidden;border-radius:18px;border:1px solid var(--line);background:var(--surface)}
-.tray.anim{transition:width .28s cubic-bezier(.2,.8,.2,1)}
 .tray.rail{width:var(--mark);border-radius:12px;background:none;border-color:var(--line)}
 .rail-b{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 0;border:0;background:none;color:var(--muted)}
 .rail-b:hover{color:var(--accent);background:rgba(255,222,89,.06)}

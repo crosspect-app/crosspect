@@ -37,7 +37,7 @@ function bqClean(raw){
       if (m){ const n = { em:'i', strong:'b' }[m[2].toLowerCase()] || m[2].toLowerCase(); out.push(n === 'br' ? '<br>' : '<' + m[1] + n + '>'); }
     } else out.push(bqEsc(bqUnescape(part)));
   });
-  return out.join('').replace(/ /g, ' ').replace(/[ \t\r\n]+/g, ' ').trim().replace(/<(i|b|u)>\s*<\/\1>/g, '');
+  return out.join('').replace(/\u00a0/g, ' ').replace(/[ \t\r\n]+/g, ' ').trim().replace(/<(i|b|u)>\s*<\/\1>/g, '');
 }
 const BQ_MARK = /^(\d{1,3})(?:\s*[–—-]\s*(\d{1,3}))?(?=\.?[\s<])/;
 const BQ_OUTLINE = /\s(\d{1,3})(?:\s*[–—-]\s*\d{1,3})?\.\s+[А-ЯЁ]/g;   // план главы одним абзацем — текст «к главе»
@@ -272,7 +272,7 @@ function commBody(place){
         extras);
     }
   }
-  return h('div', { class:'comm' }, chips, body, commManage(srcs), h('p', { class:'o-src', text:'Лопухин: «Толковая Библия, или Комментарий на все книги Священного Писания» под ред. А. П. Лопухина и его преемников, 1904–1913. Нумерация стихов — по Синодальному переводу.' }));
+  return h('div', { class:'comm' }, chips, body, commManage(srcs));
 }
 
 /* ----- свои модули: загрузка и удаление ----- */

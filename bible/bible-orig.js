@@ -190,8 +190,7 @@ function origBody(place){
     op.missing.length ? h('p', { class:'cmp-warn', text:'В ' + src + ' ' + (op.missing.length > 1 ? 'нет стихов ' : 'нет стиха ') + op.missing.join(', ') + '.' }) : null,
     keys.map(k => interlinear(place.b, op.book, k, lang, morph, sel)),
     op.keys.length > keys.length ? h('p', { class:'cmp-msg', text:'Показаны первые ' + ORIG_MAX_VERSES + ' стихов. Выделите отрывок короче.' }) : null,
-    sel ? wordCard(op.book, sel, lang, lex, morph) : keys.length ? h('p', { class:'cmp-msg o-hint', text:'Нажмите на слово — ниже откроются его значение, форма и все места.' }) : null,
-    h('p', { class:'o-src', text:'Оригинал и разбор: MACULA (Clear Bible, Biblica), CC BY 4.0. Слова Синодального — по разметке Стронга В. Столярского. Значения — STEPBible, CC BY 4.0, перевод на русский.' }));
+    sel ? wordCard(op.book, sel, lang, lex, morph) : null);
 }
 function interlinear(b, book, k, lang, morph, sel){
   const words = book.v[k] || [];
@@ -224,7 +223,7 @@ function openPlace(e, p, target){
     const lex = w && ORIG.sel.part != null ? w[3][ORIG.sel.part][0] : null;
     ORIG.sel = { b, k:c + ':' + v, i:wi, part:null, lex };
     ORIG.open = b + ':' + c + ':' + v + ':' + wi;
-    goPlace(target);
+    goPlace(target, true);
   }, 4000);
 }
 

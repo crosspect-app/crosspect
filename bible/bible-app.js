@@ -81,12 +81,21 @@ async function go(t, b, c, v, opts){
   opts = opts || {};
   const same = BV.t === t && BV.b === b && BV.c === c && BV.chap;
   if (!same && BV.t === t && BV.chap && !reduced()) BV.anim = opts.dir || (b === BV.b ? Math.sign(c - BV.c) : Math.sign(BOOK_SEQ.indexOf(b) - BOOK_SEQ.indexOf(BV.b)));
+  const sameT = BV.t === t;
   Object.assign(BV, { t, b, c, v:v || [], anchor:(v && v[0]) || 0, multi:false });
-  if (!same){ BV.chap = null; BV.title = ''; BV.status = 'loading'; }
+  const quick = !same && BV.idx && sameT && BDONE[t + '/' + b] && chaptersOf(BV.idx, b).includes(c) ? BDONE[t + '/' + b] : null;
+  if (quick){ BV.chap = quick[c] || []; BV.title = (quick.titles && quick.titles[c]) || ''; BV.status = ''; }
+  else if (!same){ BV.chap = null; BV.title = ''; BV.status = 'loading'; }
   setHash(!!opts.replace || same);
   LS.set('swp-bible', JSON.stringify({ t, b, c }));
   render();
-  if (same){ render(); scrollToSel(); return; }
+  if (quick){
+    BV.anim = 0;
+    if (BV.v.length) scrollToSel(opts.top); else if (!opts.keepScroll) scrollTop();
+    progress();
+    return;
+  }
+  if (same){ render(); scrollToSel(opts.top); return; }
   const slow = setTimeout(() => { if (BV.status === 'loading'){ BV.status = 'slow'; render(); } }, 300);
   try {
     const idx = await trIndex(t);
@@ -105,7 +114,7 @@ async function go(t, b, c, v, opts){
   } finally { clearTimeout(slow); }
   render();
   BV.anim = 0;
-  if (BV.v.length) scrollToSel(); else if (!opts.keepScroll) scrollTop();
+  if (BV.v.length) scrollToSel(opts.top); else if (!opts.keepScroll) scrollTop();
   progress();
 }
 /* Сменить перевод основного окна, оставшись на том же тексте: номера пересчитываются (Псалом 22 СП = Psalm 23).
@@ -159,8 +168,9 @@ function render(){
   window.scrollTo(0, pageKeep);
   placePop();
   restoreList(listKeep);
-  placeCopyBtn();
   progress();
+  align();   // сразу, а не через таймер: иначе текст сначала рисуется, а потом дёргается
+  if (s2) s2.scrollTop = keep;
   alignSoon();
 }
 const winBody = () => document.querySelector('.win.main .wb');
@@ -268,7 +278,6 @@ function paintSel(light){
   document.querySelectorAll('.win.main .vt .v').forEach(el => el.classList.toggle('on', sel.has(+el.dataset.v)));
   document.querySelectorAll('.win.side .vt.al .v[data-v]').forEach(el => el.classList.toggle('sel2', sel.has(+el.dataset.v)));
   const vt = document.querySelector('.win.main .vt'); if (vt) vt.classList.toggle('multi', BV.multi);
-  placeCopyBtn();
   if (!light){ repaintActs(); repaintSides(); }
 }
 function clearSel(){ BV.v = []; BV.anchor = 0; BV.multi = false; setHash(true); paintSel(); }
@@ -289,9 +298,15 @@ async function copyText(text, label){
   toast(ok ? 'Скопировано: ' + label : 'Не получилось скопировать');
   BV.multi = false;
 }
-function scrollToSel(){
-  const el = document.querySelector('.vt .v.on');
-  if (el) el.scrollIntoView({ block:'center' });
+function scrollToSel(top){
+  const el = document.querySelector('.win.main .vt .v.on') || document.querySelector('.vt .v.on');
+  if (!el) return;
+  const wb = winBody();
+  if (top && wb && wb.contains(el)){   // «Открыть в тексте»: стих — у верхнего края основного окна
+    wb.scrollTop += el.getBoundingClientRect().top - wb.getBoundingClientRect().top - 10;
+    return;
+  }
+  el.scrollIntoView({ block:top ? 'start' : 'center' });
 }
 function scrollTop(){ const s = winBody(); if (s) s.scrollTop = 0; window.scrollTo(0, 0); }
 

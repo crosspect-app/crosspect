@@ -332,7 +332,7 @@ function setMode(i, mode){
 }
 function setChapTr(i, id){ BV.pop = null; SIDE.wins[i].tr = id; saveSides(); render(); }
 /* Нажали на место в боковом окне — основное переходит туда (номера — в нумерации основного перевода) */
-async function goPlace(place){
+async function goPlace(place, top){
   let { c, v } = place;
   if (place.t !== BV.t){
     try {
@@ -341,14 +341,16 @@ async function goPlace(place){
       if (refs.length){ c = refs[0][0]; v = refs.filter(r => r[0] === c).map(r => r[1]); }
     } catch(e){}
   }
-  go(BV.t, place.b, c, v.slice());
+  go(BV.t, place.b, c, v.slice(), top ? { top:true } : null);
 }
 const sideBtn = (cls, label, text, onclick, extra) => h('button', Object.assign({ type:'button', class:cls, 'aria-label':label, title:label, onclick }, extra || {}), text);
 function sideWindow(w, i){
   const chap = w.kind === 'tr' && w.mode === 'chap', place = chap ? null : placeOf(w);
   const ref = chap ? null : place
-    ? h('button', { type:'button', class:'wh-ref', title:'Показать в тексте', onclick:() => goPlace(place) },
-      h('b', { text:placeRef(place.t, place.b, place.c, place.v) }))
+    ? (w.kind === 'comm'
+      ? h('span', { class:'wh-ref static' }, h('b', { text:placeRef(place.t, place.b, place.c, place.v) }))   // в «Анализе» не кнопка: переход — «Открыть в тексте»
+      : h('button', { type:'button', class:'wh-ref', title:'Показать в тексте', onclick:() => goPlace(place) },
+        h('b', { text:placeRef(place.t, place.b, place.c, place.v) })))
     : h('span', { class:'wh-ref none', text:'Стих не выбран' });
   const actPlace = chap ? chapPlace(chapTr(w)) : place;
   const copy = w.kind === 'comm' ? (w.mode === 'comm' ? () => copyComm(place) : () => copyOrig(place)) : chap ? () => copyPlace(actPlace) : () => copyTrList(place);
@@ -452,6 +454,7 @@ function repaintSides(){
   const bar = document.querySelector('.vbar'), nb = verseBar();
   if (bar){ if (nb) bar.replaceWith(nb); else bar.remove(); } else if (nb) app.append(nb);
   applyAnchor();
+  align();
   alignSoon();
   if (findRedraw) findRedraw();
 }

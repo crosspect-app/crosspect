@@ -9,6 +9,8 @@
 const SIZE_LV = [0.85, 0.92, 1, 1.1, 1.22], SIZE_MID = 2, BASE_PX = 17;
 const TRAY_MAX = 30, TRAY_W = 260;
 const ICON = {
+  point:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(-90 12 12)"><path d="M22 14a8 8 0 0 1-8 8"/><path d="M18 11v-1a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/><path d="M14 10V9a2 2 0 0 0-2-2 2 2 0 0 0-2 2v1"/><path d="M10 9.5V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v10"/><path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.5 0-4-1-5.7-2.7L3.4 16.4a2 2 0 0 1 3-2.6L8 15"/></g></svg>',
+  fist:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12V9.5a2 2 0 0 1 4 0V9a2 2 0 0 1 4 0V9a2 2 0 0 1 4 0v.5a2 2 0 0 1 2 2V14a7 7 0 0 1-7 7h-1.5a6 6 0 0 1-4.7-2.3L3.6 15.4a2 2 0 0 1 3-2.6L6 12Z"/><path d="M10 11.5v2M14 11.5v2"/></svg>',
   hand:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>',
   copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
   lines:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
@@ -50,7 +52,7 @@ function actBtn(cls, label, icon, onclick, extra){
 let handQuiet = false;   // место только что отложено: кнопка не раскрывает подпись, пока курсор её не покинет
 function winActs(kind, place, copy){
   const has = !!place && trayHas(place);
-  const hand = kind === 'main' ? actBtn('a-hand' + (has ? ' on' : '') + (handQuiet ? ' quiet' : ''), has ? 'Уже под рукой' : 'Под рукой', ICON.hand,
+  const hand = kind === 'main' ? actBtn('a-hand' + (has ? ' on' : '') + (handQuiet ? ' quiet' : ''), has ? 'Под рукой' : 'Под руку', has ? ICON.fist : ICON.point,
     e => trayAdd(place, e.currentTarget), { disabled:!place, onpointerleave:() => { if (handQuiet){ handQuiet = false; document.querySelectorAll('.act.a-hand.quiet').forEach(b => b.classList.remove('quiet')); } } }) : null;
   return h('div', { class:'acts' }, hand,
     actBtn('a-copy', 'Копировать', ICON.copy, () => copy(), { disabled:!place }),
@@ -197,7 +199,7 @@ function trayPanel(){
         title:SIDE.trayFull ? 'Одной строкой' : 'Стихи целиком', 'aria-label':'Стихи целиком', onclick:() => { SIDE.trayFull = !SIDE.trayFull; savePrefs(); render(); } }),
       h('button', { type:'button', class:'tray-b', title:'Свернуть', 'aria-label':'Свернуть «Под рукой»', onclick:toggleTray }, '‹')),
     h('div', { class:'tray-list' + (SIDE.trayFull ? ' full' : '') }, n ? SIDE.tray.map(trayCard)
-      : h('p', { class:'tray-empty', text:'Выделите стихи и нажмите в шапке основного окна кнопку с ладонью — место останется здесь.' })));
+      : h('p', { class:'tray-empty', text:'Выделите стихи и нажмите в шапке основного окна кнопку «Под руку» — место останется здесь.' })));
 }
 /* Свернуть или развернуть: ширину отдаёт или забирает «Анализ» (если его нет — последнее боковое), основное не меняется */
 function toggleTray(){
@@ -213,14 +215,8 @@ function toggleTray(){
     const sum = ws.reduce((s, x) => s + x, 0);
     SIDE.w = ws.map(x => Math.round(x / sum * ws.length * 1000) / 1000);
   }
-  savePrefs(); render();
-  const nu = document.querySelector('.tray');
-  if (!nu || reduced()) return;
-  const w1 = nu.getBoundingClientRect().width;
-  nu.style.width = w0 + 'px'; void nu.offsetWidth;
-  nu.classList.add('anim'); nu.style.width = w1 + 'px';
-  const done = () => { nu.classList.remove('anim'); nu.style.width = ''; placePlaque(); };
-  nu.addEventListener('transitionend', done, { once:true }); setTimeout(done, 400);
+  savePrefs(); render();   // сразу, без анимации ширины: буквы в окнах не пересобираются на каждом кадре
+  placePlaque();
 }
 /* Перетаскивание карточки, как мини-слайды в ленте: приподнята и чуть больше, соседи расступаются */
 let trayDragging = false;

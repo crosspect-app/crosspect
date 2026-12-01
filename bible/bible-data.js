@@ -32,10 +32,12 @@ function trIndex(t){
   return BIDX[t];
 }
 /* Текст книги: { "1":[[1, "текст"], …], … } */
+const BDONE = {};   // уже загруженные книги: глава меняется сразу, без пустого кадра
 function bookText(t, b){
   const k = t + '/' + b;
   if (!BBOOK[k]) BBOOK[k] = fetch(BV_DATA + 'bible/' + k + '.json?v=' + BV_BUILD)
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(j => { BDONE[k] = j; return j; })
     .catch(e => { delete BBOOK[k]; throw e; });
   return BBOOK[k];
 }

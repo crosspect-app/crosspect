@@ -19,7 +19,7 @@
 | `bible/bible-orig.js` | «Анализ → Язык оригинала» (20.7.5, 20.7.6): подстрочник, карточка слова, «Места по: переводу / форме / книгам» — раздел «Язык оригинала» |
 | `bible/bible-comm.js` | «Анализ → Толкования» (20.7.7): источники, карточки, `parseBQBook` (разбор модуля BibleQuote), свои файлы, IndexedDB (раздел «Толкования») |
 | `bible/bible-tray.js` | 20.7.6: размер текста окон (`SIZE_LV`, `sizeOf`, `winVars` → `--k`, `--vsize`, `sizeCtl`), кнопки шапки окна `winActs` / `actBtn`, «Под рукой» (`trayPanel`, `trayAdd`, `trayGo`, `trayDrag`, `toggleTray`, полёт `fly`), плашка места `plaque` / `placePlaque` (`ResizeObserver` на основном окне, `--mainmin`), копирование из боковых окон (`copyTrList`, `copyPlace`, `copyOrig`) |
-| `bible/bible-tools.js` | удобства (20.7.4): хранение `savePrefs` / `pullPrefs`, выделение мышью `mouseSelect`, ⧉ при наведении `hoverCopy` / `copyHovered` (данные строки «Главы» — `data-ctext`, `data-cref`), телефон `touchStart` / `touchTap` (один стих), полоса прочитанного `progress`, выравнивание `align` и ⇅ `syncScroll`, подсветка при наведении, поиск `openFind` |
+| `bible/bible-tools.js` | удобства (20.7.4): хранение `savePrefs` / `pullPrefs`, выделение мышью `mouseSelect`, телефон `touchStart` / `touchTap` (один стих), полоса прочитанного `progress`, выравнивание `align` и ⇅ `syncScroll`, подсветка при наведении, поиск `openFind` |
 | `bible/bible.css` | своя страница, токены — копия `:root` формы; телефон — блок `@media (max-width:760px)` в конце |
 | `css/bible-fonts.css`, `fonts/literata-*` | Literata 400 и 500 (кириллица, латиница); отдельно от `css/fonts.css`, который встраивается в JPEG слайдов |
 | `tools/bible_data.py` | XML из `data/bibles/` → `data/bible/<перевод>/index.json` и `<книга>.json` |

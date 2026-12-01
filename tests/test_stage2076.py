@@ -122,11 +122,11 @@ def test_plaque_is_min_width_of_main(acts):
 def test_tray_add_repeat_open_remove(acts):
     pg = acts
     hand = pg.locator(".win.main .a-hand")
-    assert hand.get_attribute("aria-label") == "Под рукой"
+    assert hand.get_attribute("aria-label") == "Под руку"
     hand.click()
     pg.wait_for_selector(".tc[data-i='0']")
     assert pg.locator(".tc .tc-ref").inner_text() == "Деян 23:5" and pg.locator(".tc .tc-tr").inner_text() == "СП"
-    assert hand.get_attribute("aria-label") == "Уже под рукой"
+    assert hand.get_attribute("aria-label") == "Под рукой"
     hand.click()   # точный повтор не кладётся
     assert pg.locator(".tc").count() == 1
     # тот же стих в другом переводе и пересекающийся отрывок — можно
@@ -210,7 +210,7 @@ def test_tray_hand_only_in_main(acts):
 
 def test_tray_flight_lands_on_card(browser, base_url, built):
     """20.7.6.1: копия карточки садится ровно на место новой карточки, остальные расступаются,
-    подпись «Уже под рукой» не раскрывается, пока курсор не уйдёт с кнопки."""
+    подпись «Под рукой» не раскрывается, пока курсор не уйдёт с кнопки."""
     ctx, pg = bible_page(browser, base_url, user=AUTHOR, hash="#t=ru&b=44&c=23&v=5", viewport=WIDE, reduced_motion="no-preference")
     pg.wait_for_selector(".vt .v")
     pg.locator(".vt .v[data-v='1']").click()
@@ -221,7 +221,7 @@ def test_tray_flight_lands_on_card(browser, base_url, built):
     hand.click()
     pg.wait_for_selector(".fly-card")
     assert pg.locator(".tc[data-i='0']").get_attribute("class").split().count("arriving") == 1
-    assert hand.get_attribute("aria-label") == "Уже под рукой"
+    assert hand.get_attribute("aria-label") == "Под рукой"
     assert "quiet" in hand.get_attribute("class").split()
     assert hand.locator(".al").evaluate("e => e.getBoundingClientRect().width") == 0   # курсор на кнопке, подпись свёрнута
     pg.wait_for_function("!document.querySelector('.fly-card')", timeout=3000)
@@ -261,7 +261,7 @@ def test_actions_pale_without_selection(acts):
     assert pg.locator(".win.main .a-hand").is_disabled() and pg.locator(".win.main .a-copy").is_disabled()
     assert pg.locator(".win.main .a-size").is_enabled()
     labels = pg.locator(".win.main .wh .act").evaluate_all("els => els.map(e => e.getAttribute('aria-label'))")
-    assert labels == ["Под рукой", "Копировать", "Размер"]
+    assert labels == ["Под руку", "Копировать", "Размер"]
 
 
 # ----- «Анализ» -----

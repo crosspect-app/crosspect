@@ -176,8 +176,9 @@ def test_select_and_copy(bible, browser):
     assert sel(bible) == "От Иоанна 1:1–3"
     assert "v=1-3" in bible.url
     assert bible.locator(".selbar").count() == 0             # без плашки внизу
-    bible.locator(".vt .v[data-v='2']").hover()                 # ⧉ при наведении; стих в выделении — копируется весь отрывок
-    bible.locator(".vt .v[data-v='2'] .hcp").click()
+    bible.locator(".vt .v[data-v='2']").hover()
+    assert bible.locator(".hcp").count() == 0                   # значка ⧉ у стиха больше нет — копирование в шапке
+    bible.locator(".win.main .act.a-copy").click()
     bible.wait_for_function("document.querySelector('.toast')?.textContent === 'Скопировано: Ин 1:1–3 (СП)'")
     text = bible.evaluate("navigator.clipboard.readText()")
     lines = text.split("\n")
