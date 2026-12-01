@@ -9,7 +9,7 @@
 const MAX_SIDES = 2;
 const CMP_DEFAULT = ['ru', 'nrt', 'bti', 'enk'];
 const KINDS = { tr:'Переводы', comm:'Исследования' };
-const COMM_MODES = [['orig', 'Язык оригинала']];   // позже: «Толкования» (20.7.6), «Параллельные места», «Проповеди»
+const COMM_MODES = [['orig', 'Язык оригинала']];   // позже: «Толкования» (20.7.7), «Параллельные места», «Проповеди»
 const MIN_W = 280;   // уже окно не сжимается ручкой
 const narrow = () => window.matchMedia('(max-width:760px)').matches;
 const SIDE = { wins:[], cmp:[], diff:false, sync:false, w:null, recent:[] };
