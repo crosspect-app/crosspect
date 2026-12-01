@@ -3,14 +3,14 @@
 /* ========= Библия: боковые окна (этапы 20.7.2, 20.7.4) =========
    Боковых окон два вида, каждое открывается не больше одного раза: «Переводы» (режимы «Стих» — выделенное в основном
    во всех переводах списком, и «Глава» — та же глава в своём переводе, строки выровнены по стихам основного)
-   и «Анализ» (режим «Язык оригинала» — bible-orig.js, 20.7.5; позже «Толкования», «Параллельные места», «Проповеди»). Ширина — ручками между окнами, боковые меняются местами перетаскиванием
+   и «Анализ» (режимы «Язык оригинала» — bible-orig.js, 20.7.5, и «Толкования» — bible-comm.js, 20.7.7; позже «Параллельные места», «Проповеди»). Ширина — ручками между окнами, боковые меняются местами перетаскиванием
    за шапку. В шапке окна — действия (bible-tray.js: «Под рукой», «Копировать», размер). Окна, ширина, порядок переводов,
    «Под рукой», размер текста и переключатели — SIDE, хранятся в аккаунте (bible-tools.js: savePrefs).
    Нумерацию переводов сводит bible-versif.js. */
 const MAX_SIDES = 2;
 const CMP_DEFAULT = ['ru', 'nrt', 'bti', 'enk'];
 const KINDS = { tr:'Переводы', comm:'Анализ' };
-const COMM_MODES = [['orig', 'Язык оригинала']];   // позже: «Толкования» (20.7.7), «Параллельные места», «Проповеди»
+const COMM_MODES = [['orig', 'Язык оригинала'], ['comm', 'Толкования']];   // позже: «Параллельные места», «Проповеди»
 const MIN_W = 280;   // уже окно не сжимается ручкой
 const narrow = () => window.matchMedia('(max-width:760px)').matches;
 const SIDE = { wins:[], cmp:[], diff:false, sync:false, w:null, recent:[], tray:[], trayFull:false, trayOpen:true, size:{} };
@@ -351,7 +351,7 @@ function sideWindow(w, i){
       h('b', { text:placeRef(place.t, place.b, place.c, place.v) }))
     : h('span', { class:'wh-ref none', text:'Стих не выбран' });
   const actPlace = chap ? chapPlace(chapTr(w)) : place;
-  const copy = w.kind === 'comm' ? () => copyOrig(place) : chap ? () => copyPlace(actPlace) : () => copyTrList(place);
+  const copy = w.kind === 'comm' ? (w.mode === 'comm' ? () => copyComm(place) : () => copyOrig(place)) : chap ? () => copyPlace(actPlace) : () => copyTrList(place);
   const tools = [h('div', { class:'seg wh-modes', role:'group', 'aria-label':'Режим' }, (w.kind === 'tr' ? [['verse', 'Стих'], ['chap', 'Глава']] : COMM_MODES).map(([m, name]) =>
     h('button', { type:'button', class:'seg-b' + (w.mode === m ? ' on' : ''), 'aria-pressed':String(w.mode === m), onclick:() => setMode(i, m) }, name)))];
   if (chap){
@@ -365,7 +365,7 @@ function sideWindow(w, i){
       { disabled:!place, 'aria-pressed':String(!!w.pin), title:w.pin ? 'Открепить: показывать выделенное в основном окне' : 'Закрепить это место' }),
     sideBtn('wh-x', 'Закрыть окно', '✕', () => closeSide(i)));
   let body;
-  if (w.kind === 'comm') body = origBody(place);
+  if (w.kind === 'comm') body = w.mode === 'comm' ? commBody(place) : origBody(place);
   else if (chap) body = chapterSide(Object.assign({}, w, { tr:chapTr(w) }));
   else body = place ? verseList(place) : h('p', { class:'cmp-msg cmp-empty', text:'Нажмите на стих в тексте или протяните по нескольким.' });
   return h('section', { class:'win side' + (chap ? ' chap' : ''), 'aria-label':KINDS[w.kind], 'data-i':String(i), 'data-kind':w.kind, style:winStyle(i + 1, w.kind) },
@@ -491,18 +491,18 @@ const VP_TABS = [['orig', 'Язык оригинала'], ['tr', 'Перевод
 /* Панель выбранного стиха внизу экрана (телефон, не перекрывает текст) */
 function verseBar(){
   if (!narrow() || BV.vpage || !BV.v.length || !BV.chap) return null;
-  const big = (cls, icon, text, onclick, off) => h('button', { type:'button', class:'vb-b ' + cls, disabled:!!off, title:off ? 'Толкования появятся позже' : null, onclick },
+  const big = (cls, icon, text, onclick, off) => h('button', { type:'button', class:'vb-b ' + cls, disabled:!!off, onclick },
     h('span', { class:'vb-i', 'aria-hidden':'true' }, icon), text);
   return h('div', { class:'vbar', role:'toolbar', 'aria-label':placeRef(BV.t, BV.b, BV.c, BV.v) },
     h('div', { class:'vb-ref', text:placeRef(BV.t, BV.b, BV.c, BV.v) }),
     h('div', { class:'vb-row' },
       big('vb-an', 'αβ', 'Анализ', () => openVPage('orig')),
-      big('vb-comm', '¶', 'Толкования', null, true),
+      big('vb-comm', '¶', 'Толкования', () => openVPage('comm')),
       big('vb-copy', h('span', { html:ICON.copy }), 'Копировать', () => copySel())));
 }
 function versePage(){
   if (!BV.vpage || !narrow()) return null;
-  const place = mainPlace(), map = new Map(BV.chap || []), tab = BV.vtab === 'tr' ? 'tr' : 'orig';
+  const place = mainPlace(), map = new Map(BV.chap || []), tab = BV.vtab === 'tr' || BV.vtab === 'comm' ? BV.vtab : 'orig';
   return h('div', { class:'vpage', role:'dialog', 'aria-label':'Стих' },
     h('div', { class:'vp-top' },
       h('div', { class:'vp-bar' },
@@ -512,12 +512,11 @@ function versePage(){
         h('button', { type:'button', class:'nav-btn', 'aria-label':'Предыдущий стих', onclick:() => stepVerse(-1) }, '‹'),
         h('button', { type:'button', class:'nav-btn', 'aria-label':'Следующий стих', onclick:() => stepVerse(1) }, '›')),
       h('div', { class:'seg vp-tabs', role:'group', 'aria-label':'Что показать' }, VP_TABS.map(([m, name]) =>
-        h('button', { type:'button', class:'seg-b' + (tab === m ? ' on' : ''), 'aria-pressed':String(tab === m), disabled:m === 'comm',
-          title:m === 'comm' ? 'Толкования появятся позже' : null, onclick:() => { BV.vtab = m; repaintSides(); } }, name))),
+        h('button', { type:'button', class:'seg-b' + (tab === m ? ' on' : ''), 'aria-pressed':String(tab === m), onclick:() => { BV.vtab = m; repaintSides(); } }, name))),
       h('div', { class:'vp-verse' },
         h('p', { class:'vp-text', lang:TR.byId[BV.t].books, text:place && BV.chap ? BV.v.map(n => map.get(n) || '—').join(' ') : 'Загружаю…' }),
         h('div', { class:'vp-name', text:trLabel(BV.t) }))),
-    place ? h('div', { class:'vp-body' }, tab === 'orig' ? origBody(place) : verseList(place)) : null);
+    place ? h('div', { class:'vp-body' }, tab === 'orig' ? origBody(place) : tab === 'comm' ? commBody(place) : verseList(place)) : null);
 }
 window.matchMedia('(max-width:760px)').addEventListener('change', () => {
   if (AUTH.mode !== 'in') return;

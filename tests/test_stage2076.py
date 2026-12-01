@@ -333,7 +333,7 @@ def test_phone_one_verse_and_analysis_screen(browser, base_url, built):
     bar = pg.locator(".vbar")
     assert bar.locator(".vb-ref").inner_text() == "Деяния 23:6"
     assert [b.strip() for b in bar.locator(".vb-b").all_inner_texts()] == ["αβ\nАнализ", "¶\nТолкования", "Копировать"]
-    assert bar.get_by_role("button", name="Толкования").is_disabled()
+    assert bar.get_by_role("button", name="Толкования").is_enabled()      # с 20.7.7 включена (test_stage2077)
     bar.get_by_role("button", name="Анализ").tap()
     pg.wait_for_selector(".vpage .il-w")
     assert pg.locator(".vp-ref").inner_text() == "Деяния 23:6"

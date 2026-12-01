@@ -43,18 +43,21 @@ function synInverse(book){
   Object.keys(book.v).forEach(k => ((book.s && book.s[k]) || [k]).forEach(sk => { (inv[sk] = inv[sk] || []).push(k); }));
   return (book._inv = inv);
 }
+/* Место в любом переводе → стихи Синодального «глава:стих» ({ state:'ok', syn } | 'wait' | 'error'); толкования (bible-comm.js) нумеруют по нему же */
+function synOf(place){
+  if (place.t === SYN || !TR.byId[SYN]) return { state:'ok', syn:place.v.map(v => place.c + ':' + v) };
+  const from = idxNow(place.t), to = idxNow(SYN);
+  if (FAILED[place.t] || FAILED[SYN]) return { state:'error' };
+  if (!from || !to) return { state:'wait' };
+  return { state:'ok', syn:mapVerses(from, to, place.b, place.c, place.v).refs.map(r => r[0] + ':' + r[1]) };
+}
 /* Место в основном переводе → { state, keys:[стихи оригинала], missing:[стихи Синодального без оригинала] } */
 function origPlace(place){
   const book = origNow('b' + place.b);
   if (origFailed('b' + place.b)) return { state:'error' };
-  let syn;
-  if (place.t === SYN || !TR.byId[SYN]) syn = place.v.map(v => place.c + ':' + v);
-  else {
-    const from = idxNow(place.t), to = idxNow(SYN);
-    if (FAILED[place.t] || FAILED[SYN]) return { state:'error' };
-    if (!from || !to) return { state:'wait' };
-    syn = mapVerses(from, to, place.b, place.c, place.v).refs.map(r => r[0] + ':' + r[1]);
-  }
+  const so = synOf(place);
+  if (so.state !== 'ok') return { state:so.state };
+  const syn = so.syn;
   if (!book) return { state:'wait' };
   const inv = synInverse(book), keys = [], missing = [];
   syn.forEach(sk => { const o = inv[sk]; if (!o) missing.push(sk); else o.forEach(k => { if (!keys.includes(k)) keys.push(k); }); });

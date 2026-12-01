@@ -1,0 +1,11 @@
+{
+  "format": "crosspect-comm",
+  "version": 1,
+  "name": "Calvary Chapel — Евангелие от Иоанна",
+  "short": "Calvary",
+  "video": "https://www.youtube.com/watch?v=XXXXXXXXXXX",
+  "items": [
+    { "b": 43, "c": 1, "v": [1, 2], "title": "Слово", "text": "Первая мысль своими словами.\nВторой абзац той же мысли.", "t": 754 },
+    { "b": 43, "c": 3, "v": 16, "text": "Мысль к одному стиху, без времени в видео." }
+  ]
+}
