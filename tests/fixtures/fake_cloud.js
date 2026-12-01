@@ -389,6 +389,14 @@
       const db = load(); db.bible = db.bible || {}; db.bible[who.email] = JSON.parse(JSON.stringify(data || {}));
       store(db);
     },
+    /* Библия, «О книге» (этап 20.7.8): заметки и свои темы к книге — db.bookNotes[почта][книга] */
+    async getBookNote(who, b){ offline(); const db = load(); const p = ((db.bookNotes || {})[who.email] || {})[b]; return p ? JSON.parse(JSON.stringify(p)) : null; },
+    async setBookNote(who, b, data){
+      calls.bookNote = (calls.bookNote || 0) + 1; offline();
+      const db = load(); db.bookNotes = db.bookNotes || {}; db.bookNotes[who.email] = db.bookNotes[who.email] || {};
+      db.bookNotes[who.email][b] = { note:String(data.note || ''), themes:JSON.parse(JSON.stringify(data.themes || [])) };
+      store(db);
+    },
     /* Ссылка для оператора (этап 9): снимок — в корне базы, db.shares[ключ] = { spaceId, sermonId, sermon, createdBy, updatedAt };
        читает кто угодно (в том числе без входа). Создать и отключить — запись проповеди, как смена статуса (замок свободен или мой). */
     watchShare(key, onShare){

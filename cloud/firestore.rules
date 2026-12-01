@@ -30,6 +30,7 @@ rules_version = '2';
 //   spaces/{s}/config/operators      операторы этапа 10.1; с этапа 10.1.2 — люди с ролью operator. Форма переносит
 //                                    их в members и удаляет документ; писать сюда больше нельзя
 //   people/{email}/prefs/screen      раскладка экрана у человека: видит и правит только он сам
+//   people/{email}/books/{book}      Библия: свои заметки и темы к книге (этап 20.7.8), только сам человек
 //   shares/{key}                     снимок для оператора: читается по ключу без входа
 //   authors/{id}                     фотобанк этапа 10.5: правки описаний и вид по умолчанию. С этапа 10.5.2 форма их
 //                                    не читает: скрипт cloud/scripts/photobank.mjs переносит их в bankPeople / bankPhotos
@@ -478,7 +479,7 @@ service cloud.firestore {
         && (!('tray' in d.bible) || (d.bible.tray is list && d.bible.tray.size() <= 30))
         && (!('trayFull' in d.bible) || d.bible.trayFull is bool)
         && (!('trayOpen' in d.bible) || d.bible.trayOpen is bool)
-        && (!('size' in d.bible) || (d.bible.size is map && d.bible.size.keys().hasOnly(['main', 'tr', 'comm'])))
+        && (!('size' in d.bible) || (d.bible.size is map && d.bible.size.keys().hasOnly(['main', 'tr', 'comm', 'book'])))   // book — окно «О книге» (20.7.8)
         && d.updatedAt == request.time;
     }
     match /people/{email}/prefs/{doc} {
@@ -486,6 +487,23 @@ service cloud.firestore {
       allow create, update: if signedIn() && email == me()
         && ((doc == 'screen' && validScreen(request.resource.data))
           || (doc == 'bible' && validBible(request.resource.data)));
+    }
+
+    // ---------- Библия, «О книге» (этап 20.7.8) ----------
+    // people/{email}/books/{book} — свои заметки (note, до 20 000 знаков) и свои темы (themes, до 20) к книге 1–66.
+    // Читает и пишет только сам человек; списка и удаления нет (очистить — записать пустое).
+    function validBookNote(d) {
+      return d.keys().hasAll(['note', 'themes', 'updatedAt'])
+        && d.keys().hasOnly(['note', 'themes', 'updatedAt'])
+        && d.note is string && d.note.size() <= 20000
+        && d.themes is list && d.themes.size() <= 20
+        && d.updatedAt == request.time;
+    }
+    match /people/{email}/books/{book} {
+      allow get: if signedIn() && email == me();
+      allow create, update: if signedIn() && email == me()
+        && book.matches('^([1-9]|[1-5][0-9]|6[0-6])$')
+        && validBookNote(request.resource.data);
     }
 
     // ---------- фотобанк (этап 10.5) ----------

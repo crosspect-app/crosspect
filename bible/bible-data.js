@@ -88,7 +88,7 @@ function findPlaces(t, query){
 function readHash(){
   const p = new URLSearchParams(location.hash.slice(1));
   const b = +p.get('b'), c = +p.get('c');
-  return { t:p.get('t') || '', b:b >= 1 && b <= 66 ? b : 0, c:c > 0 ? c : 0, v:parseSel(p.get('v') || ''), s:p.get('s') === '1' };
+  return { t:p.get('t') || '', b:b >= 1 && b <= 66 ? b : 0, c:c > 0 ? c : 0, v:parseSel(p.get('v') || ''), s:p.get('s') === '1', k:p.get('k') === '1' };
 }
 function hashOf(t, b, c, v){
   return '#t=' + encodeURIComponent(t) + '&b=' + b + '&c=' + c + (v && v.length ? '&v=' + formatSel(v).replace(/–/g, '-').replace(/\s/g, '') : '');

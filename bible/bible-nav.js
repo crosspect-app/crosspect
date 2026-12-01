@@ -198,12 +198,13 @@ function trPop(isOn, pick, inList){
     })) : null;
   }));
 }
+const WIN_NOTE = { tr:'стих или глава в других переводах', comm:'язык оригинала и толкования', book:'структура книги, введение, заметки' };
 function popContent(p){
   if (p.kind === 'aa') return aaPanel();
   if (p.kind === 'books') return booksPop();
   if (p.kind === 'chapters') return chaptersPop();
   if (p.kind === 'win') return h('div', { class:'win-pick' }, freeKinds().map(k => h('button', { type:'button', class:'tr-row', onclick:() => addSide(k) },
-    h('span', { class:'tr-name', text:KINDS[k] }), h('span', { class:'tr-note', text:k === 'tr' ? 'стих или глава в других переводах' : 'язык оригинала: подстрочник, разбор слова, все места' }))));
+    h('span', { class:'tr-name', text:KINDS[k] }), h('span', { class:'tr-note', text:WIN_NOTE[k] }))));
   if (p.kind === 'addtr') return trPop(id => SIDE.cmp.includes(id), id => { BV.pop = null; addTr(id); render(); }, true);
   const w = SIDE.wins[p.i];
   return w ? trPop(id => id === chapTr(w), id => setChapTr(p.i, id), false) : null;

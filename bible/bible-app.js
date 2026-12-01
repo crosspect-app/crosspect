@@ -7,7 +7,7 @@
    удобства и хранение в аккаунте — bible-tools.js. Устройство — docs/arch/bible.md */
 const BV_FIREBASE = '13.1.0';   // та же версия SDK, что FIREBASE_VERSION в js/cloud.js (сверяет тест)
 const AUTH = { api:null, user:null, mode:'wait', error:'' };   // mode: wait | out | noaccess | error | in
-const BV = { t:'', b:43, c:1, v:[], anchor:0, idx:null, chap:null, title:'', status:'', sheet:null, flow:false, menu:false, vpage:false,
+const BV = { t:'', b:43, c:1, v:[], anchor:0, idx:null, chap:null, title:'', status:'', sheet:null, flow:false, menu:false, vpage:false, kpage:false,
   multi:false, anim:0, pop:null, list:{ at:0, open:0, nt:false, q:'', shown:false } };
 const app = document.getElementById('app');
 const inAppBrowser = () => /Telegram|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent || '');
@@ -73,6 +73,7 @@ async function openReader(){
   const hp = readHash();
   const t = TR.byId[hp.t] ? hp.t : TR.byId[last.t] ? last.t : (TR.list[0] || {}).id;
   BV.vpage = narrow() && hp.s && hp.v.length > 0;
+  BV.kpage = narrow() && hp.k && !BV.vpage;
   if (hp.b) await go(t, hp.b, hp.c || 1, hp.v, { replace:true });
   else await go(t, last.b || 43, last.c || 1, [], { replace:true });   // в первый раз — Евангелие от Иоанна
 }
@@ -133,7 +134,7 @@ async function switchTr(t){
   go(t, b, nc, nv, { keepScroll:true });
 }
 function setHash(replace){
-  const hs = hashOf(BV.t, BV.b, BV.c, BV.v) + (BV.vpage ? '&s=1' : '');
+  const hs = hashOf(BV.t, BV.b, BV.c, BV.v) + (BV.vpage ? '&s=1' : BV.kpage ? '&k=1' : '');
   if (location.hash === hs) return;
   history[replace ? 'replaceState' : 'pushState'](null, '', hs);
 }
@@ -141,8 +142,10 @@ window.addEventListener('popstate', () => {
   if (AUTH.mode !== 'in') return;
   const hp = readHash();
   BV.vpage = narrow() && hp.s && hp.v.length > 0;
+  BV.kpage = narrow() && hp.k && !BV.vpage;
   BV.pop = null;
   vpagePushed = BV.vpage;
+  kpagePushed = BV.kpage;
   if (hp.b) go(TR.byId[hp.t] ? hp.t : BV.t, hp.b, hp.c || 1, hp.v, { replace:true });
 });
 function step(dir){
@@ -157,10 +160,10 @@ function render(){
   const scroller = winBody(), keep = scroller ? scroller.scrollTop : 0, pageKeep = window.scrollY;
   const sideKeep = Array.from(document.querySelectorAll('.win.side .wb, .vpage'), el => el.scrollTop);
   const listKeep = (document.querySelector('.bl-scroll') || {}).scrollTop;
-  app.replaceChildren(...[topBar(), bookStrip(), h('main', { class:'bw' + (SIDE.wins.length && !narrow() ? ' split' : '') }, trayPanel(), mainWindow(), sideWindows()), versePage(),
+  app.replaceChildren(...[topBar(), bookStrip(), h('main', { class:'bw' + (SIDE.wins.length && !narrow() ? ' split' : '') }, trayPanel(), mainWindow(), sideWindows()), versePage(), bookPage(),
     verseBar(), BV.sheet ? sheetEl() : null, popEl(), BV.menu ? userMenu() : null].filter(Boolean));
   watchMain();
-  document.body.classList.toggle('at-verse', !!document.querySelector('.vpage'));
+  document.body.classList.toggle('at-verse', !!document.querySelector('.vpage'));   // и страница «О книге» (.vpage.kpage)
   document.querySelectorAll('.win.side .wb, .vpage').forEach((el, i) => { el.scrollTop = sideKeep[i] || 0; });
   applyAnchor();
   const s2 = winBody();
@@ -208,12 +211,14 @@ function userMenu(){
 /* Полоса книги (телефон): главы по объёму, жёлтым — где вы сейчас; нажатие переходит к главе */
 function bookStrip(){
   const chs = BV.idx && BV.idx[BV.b];
-  if (!chs || chs.length < 2) return null;
+  if (!chs || !chs.length) return null;
   const total = chs.reduce((s, x) => s + x[1], 0);
   return h('nav', { class:'bstrip', 'aria-label':'Главы книги' },
-    chs.map(([c, n]) => h('button', { type:'button', class:'bs-seg' + (c === BV.c ? ' on' : ''), style:'flex-grow:' + n, 'aria-label':'Глава ' + c,
-      'aria-current':c === BV.c ? 'true' : null, onclick:() => go(BV.t, BV.b, c, []) })),
-    h('span', { class:'bs-here', style:'left:' + hereAt(chs, total) + '%', text:'вы здесь' }));
+    h('div', { class:'bs-track' },
+      chs.map(([c, n]) => h('button', { type:'button', class:'bs-seg' + (c === BV.c ? ' on' : ''), style:'flex-grow:' + n, 'aria-label':'Глава ' + c,
+        'aria-current':c === BV.c ? 'true' : null, onclick:() => go(BV.t, BV.b, c, []) })),
+      h('span', { class:'bs-here', style:'left:' + hereAt(chs, total) + '%', text:'вы здесь' })),
+    h('button', { type:'button', class:'bs-about', onclick:openKPage }, 'О книге'));   // этап 20.7.8
 }
 function hereAt(chs, total){
   let before = 0;
@@ -350,11 +355,11 @@ document.addEventListener('keydown', e => {
   if (document.querySelector('.find-wrap')) return;   // поиск сам обрабатывает клавиши
   const typing = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
   if (e.key === 'Escape'){
-    if (sizeOpen){ sizeOpen = ''; render(); } else if (BV.sheet) closeSheet(); else if (BV.pop) closePop(); else if (BV.menu){ BV.menu = false; render(); } else if (BV.vpage) closeVPage(); else if (BV.v.length || BV.multi) clearSel();
+    if (sizeOpen){ sizeOpen = ''; render(); } else if (BV.sheet) closeSheet(); else if (BV.pop) closePop(); else if (BV.menu){ BV.menu = false; render(); } else if (BV.vpage) closeVPage(); else if (BV.kpage) closeKPage(); else if (BV.v.length || BV.multi) clearSel();
     return;
   }
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK' && !e.altKey){ e.preventDefault(); openFind(''); return; }
-  if (!typing && !BV.sheet && !BV.pop && !BV.vpage && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1 && /[\p{L}\d]/u.test(e.key)){
+  if (!typing && !BV.sheet && !BV.pop && !BV.vpage && !BV.kpage && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1 && /[\p{L}\d]/u.test(e.key)){
     e.preventDefault(); openFind(e.key); return;
   }
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyC' && BV.v.length && !typing && !String(window.getSelection() || '').trim()){ e.preventDefault(); copySel(); return; }

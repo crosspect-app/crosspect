@@ -3,13 +3,14 @@
 /* ========= Библия: боковые окна (этапы 20.7.2, 20.7.4) =========
    Боковых окон два вида, каждое открывается не больше одного раза: «Переводы» (режимы «Стих» — выделенное в основном
    во всех переводах списком, и «Глава» — та же глава в своём переводе, строки выровнены по стихам основного)
-   и «Анализ» (режимы «Язык оригинала» — bible-orig.js, 20.7.5, и «Толкования» — bible-comm.js, 20.7.7; позже «Параллельные места», «Проповеди»). Ширина — ручками между окнами, боковые меняются местами перетаскиванием
+   «Анализ» (режимы «Язык оригинала» — bible-orig.js, 20.7.5, и «Толкования» — bible-comm.js, 20.7.7; позже «Параллельные места», «Проповеди»)
+   и «О книге» (bible-book.js, 20.7.8; на компьютере открыто не больше двух боковых окон). Ширина — ручками между окнами, боковые меняются местами перетаскиванием
    за шапку. В шапке окна — действия (bible-tray.js: «Под рукой», «Копировать», размер). Окна, ширина, порядок переводов,
    «Под рукой», размер текста и переключатели — SIDE, хранятся в аккаунте (bible-tools.js: savePrefs).
    Нумерацию переводов сводит bible-versif.js. */
 const MAX_SIDES = 2;
 const CMP_DEFAULT = ['ru', 'nrt', 'bti', 'enk'];
-const KINDS = { tr:'Переводы', comm:'Анализ' };
+const KINDS = { tr:'Переводы', comm:'Анализ', book:'О книге' };
 const COMM_MODES = [['orig', 'Язык оригинала'], ['comm', 'Толкования']];   // позже: «Параллельные места», «Проповеди»
 const MIN_W = 280;   // уже окно не сжимается ручкой
 const narrow = () => window.matchMedia('(max-width:760px)').matches;
@@ -28,6 +29,7 @@ function normSide(x){
     seen.add(kind);
     const one = { kind, pin:okPlace(w.pin) };
     if (kind === 'tr'){ one.mode = w.mode === 'chap' ? 'chap' : 'verse'; one.tr = TR.byId[w.tr] ? w.tr : ''; }
+    else if (kind === 'book') one.mode = BOOK_MODES.some(m => m[0] === w.mode) ? w.mode : BOOK_MODES[0][0];
     else one.mode = COMM_MODES.some(m => m[0] === w.mode) ? w.mode : COMM_MODES[0][0];
     wins.push(one);
   });
@@ -38,7 +40,7 @@ function normSide(x){
   const tray = [];
   (Array.isArray(x.tray) ? x.tray : []).forEach(p => { const q = okTrayItem(p); if (q && !tray.some(y => samePlace(y, q)) && tray.length < TRAY_MAX) tray.push(q); });
   const size = {};
-  if (x.size && typeof x.size === 'object') ['main', 'tr', 'comm'].forEach(k => { const n = x.size[k]; if (Number.isInteger(n) && n >= 0 && n < SIZE_LV.length) size[k] = n; });
+  if (x.size && typeof x.size === 'object') ['main', 'tr', 'comm', 'book'].forEach(k => { const n = x.size[k]; if (Number.isInteger(n) && n >= 0 && n < SIZE_LV.length) size[k] = n; });
   return { wins, cmp, diff:x.diff === true, sync:x.sync === true, w, recent, tray, trayFull:x.trayFull === true, trayOpen:x.trayOpen !== false, size };
 }
 const sideData = () => JSON.parse(JSON.stringify({ wins:SIDE.wins, cmp:SIDE.cmp, diff:SIDE.diff, sync:SIDE.sync, w:SIDE.w, recent:SIDE.recent,
@@ -314,7 +316,7 @@ const freeKinds = () => Object.keys(KINDS).filter(k => !SIDE.wins.some(w => w.ki
 function addSide(kind){
   BV.pop = null;
   if (SIDE.wins.length >= MAX_SIDES || !freeKinds().includes(kind)){ render(); return; }
-  SIDE.wins.push(kind === 'tr' ? { kind, mode:'verse', tr:'', pin:null } : { kind, mode:COMM_MODES[0][0], pin:null });
+  SIDE.wins.push(kind === 'tr' ? { kind, mode:'verse', tr:'', pin:null } : { kind, mode:(kind === 'book' ? BOOK_MODES : COMM_MODES)[0][0], pin:null });
   SIDE.w = null; saveSides(); render();
 }
 function closeSide(i){ SIDE.wins.splice(i, 1); SIDE.w = null; saveSides(); render(); }
@@ -345,6 +347,7 @@ async function goPlace(place, top){
 }
 const sideBtn = (cls, label, text, onclick, extra) => h('button', Object.assign({ type:'button', class:cls, 'aria-label':label, title:label, onclick }, extra || {}), text);
 function sideWindow(w, i){
+  if (w.kind === 'book') return bookWindow(w, i);
   const chap = w.kind === 'tr' && w.mode === 'chap', place = chap ? null : placeOf(w);
   const ref = chap ? null : place
     ? (w.kind === 'comm'
@@ -441,15 +444,18 @@ function startSwap(e, i){
 /* Перерисовать только боковые окна и страницу стиха, не трогая текст и прокрутку */
 function repaintSides(){
   if (AUTH.mode !== 'in' || dragging) return;
+  const typing = document.activeElement && document.activeElement.matches('input, textarea') ? document.activeElement : null;
   document.querySelectorAll('.win.side').forEach(el => {
     const i = +el.dataset.i, top = el.querySelector('.wb').scrollTop;
-    if (!SIDE.wins[i]) return;
+    if (!SIDE.wins[i] || (typing && el.contains(typing))) return;   // в окне печатают (заметки, своя тема) — не трогаем
     const nu = sideWindow(SIDE.wins[i], i);
     el.replaceWith(nu);
     nu.querySelector('.wb').scrollTop = top;
   });
-  const page = document.querySelector('.vpage');
+  const page = document.querySelector('.vpage:not(.kpage)');
   if (page){ const top = page.scrollTop, nu = versePage(); if (nu){ page.replaceWith(nu); nu.scrollTop = top; } }
+  const kp = document.querySelector('.kpage');
+  if (kp && !(typing && kp.contains(typing))){ const top = kp.scrollTop, nu = bookPage(); if (nu){ kp.replaceWith(nu); nu.scrollTop = top; } }
   repaintTray();
   const bar = document.querySelector('.vbar'), nb = verseBar();
   if (bar){ if (nb) bar.replaceWith(nb); else bar.remove(); } else if (nb) app.append(nb);
@@ -493,7 +499,7 @@ async function stepVerse(dir){
 const VP_TABS = [['orig', 'Язык оригинала'], ['tr', 'Переводы'], ['comm', 'Толкования']];
 /* Панель выбранного стиха внизу экрана (телефон, не перекрывает текст) */
 function verseBar(){
-  if (!narrow() || BV.vpage || !BV.v.length || !BV.chap) return null;
+  if (!narrow() || BV.vpage || BV.kpage || !BV.v.length || !BV.chap) return null;
   const big = (cls, icon, text, onclick, off) => h('button', { type:'button', class:'vb-b ' + cls, disabled:!!off, onclick },
     h('span', { class:'vb-i', 'aria-hidden':'true' }, icon), text);
   return h('div', { class:'vbar', role:'toolbar', 'aria-label':placeRef(BV.t, BV.b, BV.c, BV.v) },
@@ -524,5 +530,6 @@ function versePage(){
 window.matchMedia('(max-width:760px)').addEventListener('change', () => {
   if (AUTH.mode !== 'in') return;
   if (!narrow() && BV.vpage){ BV.vpage = false; vpagePushed = false; setHash(true); }
+  if (!narrow() && BV.kpage){ closeKPage(true); setHash(true); }
   render();
 });

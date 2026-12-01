@@ -1051,6 +1051,44 @@ describe('Библия: окна и списки человека (этап 20.7
     await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ bible: { size: 2 } })));
     await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ bible: { size: { main: 2, other: 1 } } })));
   });
+  test('окно «О книге» и его размер (20.7.8)', async () => {
+    const db = as('ivan');
+    const wins = [{ kind: 'book', mode: 'struct', pin: null }, { kind: 'comm', mode: 'orig', pin: null }];
+    await assertSucceeds(setDoc(ref(db, PEOPLE.ivan), body({ bible: { ...bible, wins, size: { main: 2, book: 3 } } })));
+  });
+});
+
+describe('Библия: заметки и свои темы к книге (этап 20.7.8)', () => {
+  const ref = (db, email, b = '43') => doc(db, 'people', email, 'books', b);
+  const body = (extra = {}) => ({ note: 'План: семь знамений', themes: [{ n: 'Вера', p: '3:16; 20:31' }], updatedAt: serverTimestamp(), ...extra });
+  test('свои пишутся и читаются, в том числе без пространства', async () => {
+    await assertSucceeds(setDoc(ref(as('ivan'), PEOPLE.ivan), body()));
+    await assertSucceeds(getDoc(ref(as('ivan'), PEOPLE.ivan)));
+    await assertSucceeds(setDoc(ref(as('ivan'), PEOPLE.ivan), body({ note: '', themes: [] })));
+    await assertSucceeds(setDoc(ref(as('stranger'), PEOPLE.stranger, '1'), body()));
+    await assertSucceeds(setDoc(ref(as('stranger'), PEOPLE.stranger, '66'), body()));
+  });
+  test('чужие, без входа, список и удаление — нельзя', async () => {
+    await assertSucceeds(setDoc(ref(as('ivan'), PEOPLE.ivan), body()));
+    await assertFails(getDoc(ref(as('admin'), PEOPLE.ivan)));
+    await assertFails(setDoc(ref(as('ed'), PEOPLE.ivan), body()));
+    await assertFails(getDoc(ref(anon(), PEOPLE.ivan)));
+    await assertFails(setDoc(ref(anon(), PEOPLE.ivan), body()));
+    await assertFails(getDocs(collection(as('ivan'), 'people', PEOPLE.ivan, 'books')));
+    await assertFails(deleteDoc(ref(as('ivan'), PEOPLE.ivan)));
+  });
+  test('только книги 1–66, известные поля нужного вида и размера, время сервера', async () => {
+    const db = as('ivan');
+    for (const b of ['0', '67', '100', 'x', '043']) await assertFails(setDoc(ref(db, PEOPLE.ivan, b), body()));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ extra: 1 })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ note: 5 })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ note: 'а'.repeat(20001) })));
+    await assertSucceeds(setDoc(ref(db, PEOPLE.ivan), body({ note: 'а'.repeat(20000) })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ themes: 'Вера' })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ themes: Array(21).fill({ n: 'Т', p: '1:1' }) })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ updatedAt: minutesAgo(1) })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), { note: '', themes: [] }));
+  });
 });
 
 describe('ссылка для оператора', () => {

@@ -486,6 +486,18 @@ export function createCloudAPI(fb){
       await F.setDoc(F.doc(db, 'people', lower(me.email), 'prefs', 'bible'),
         { bible: JSON.parse(JSON.stringify(bible || {})), updatedAt: F.serverTimestamp() });
     },
+    /* Библия, «О книге» (этап 20.7.8): people/{почта}/books/{книга 1–66} = { note, themes: [{ n, p }], updatedAt } — свои заметки
+       и свои темы к книге. Видит и пишет только сам человек. Нет документа — null */
+    async getBookNote(me, b){
+      const snap = await F.getDoc(F.doc(db, 'people', lower(me.email), 'books', String(b)));
+      if (!snap.exists()) return null;
+      const d = snap.data();
+      return { note: d.note || '', themes: d.themes || [] };
+    },
+    async setBookNote(me, b, d){
+      await F.setDoc(F.doc(db, 'people', lower(me.email), 'books', String(b)),
+        { note: String((d && d.note) || ''), themes: JSON.parse(JSON.stringify((d && d.themes) || [])), updatedAt: F.serverTimestamp() });
+    },
 
     /* Отметки редактора («доработать»): документ editor/state, пишет только редактор (и админ), замок не нужен;
        с этапа 9.7 читают все, кто видит проповедь (автор тоже видит отметки).
