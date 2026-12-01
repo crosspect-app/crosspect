@@ -227,23 +227,23 @@ def test_chapters_and_books_in_a_row(browser, base_url):
     pg.wait_for_function("document.querySelector('.bt-place').textContent.startsWith('Деяния 1')")
     pg.goto(base_url + "/bible/#t=ru&b=1&c=1")
     pg.wait_for_selector(".vt .v")
-    assert pg.locator(".tb .wh-step.prev").count() == 0 and pg.locator(".tb .wh-step.next").count() == 1   # раньше Бытия ничего нет
+    assert pg.locator(".plq .plq-step.prev").is_disabled() and pg.locator(".plq .plq-step.next").is_enabled()   # раньше Бытия ничего нет
     ctx.close()
 
 
 def test_book_and_chapter_picker(bible):
-    bible.locator(".wh-book").click()
+    bible.locator(".plq-book").click()
     bible.locator(".pop .bk", has_text="Римлянам").click()
     bible.locator(".pop .ch", has_text=re.compile(r"^8$")).click()
     bible.wait_for_function("document.querySelector('.bt-place').textContent.startsWith('Римлянам 8')")
     assert bible.locator(".pop").count() == 0
-    bible.locator(".wh-book").click()
+    bible.locator(".plq-book").click()
     bible.locator(".pop .bl-find").fill("1 кор 13:4")
     assert bible.locator(".pop .bk").all_inner_texts() == ["1 Коринфянам"]
     bible.locator(".pop .bl-find").press("Enter")
     bible.wait_for_selector(".vt .v.on")
     assert sel(bible) == "1 Коринфянам 13:4"
-    bible.locator(".wh-book").click()
+    bible.locator(".plq-book").click()
     bible.locator(".pop .bl-find").fill("иуд")
     assert bible.locator(".pop .bk").all_inner_texts() == ["Иуды"]
     bible.locator(".pop .bl-find").press("Enter")   # одна глава — сразу текст
@@ -253,7 +253,7 @@ def test_book_and_chapter_picker(bible):
 def test_translation_without_book(bible):
     bible.goto(bible.url.split("#")[0] + "#t=ru&b=1&c=1")
     bible.wait_for_function("document.querySelector('.bt-place').textContent.startsWith('Бытие 1')")
-    bible.locator(".wh-tr").click()
+    bible.locator(".plq-tr").click()
     bible.locator(".tr-row", has_text="Современный русский перевод").click()
     bible.wait_for_selector(".vt-msg")
     assert "нет книги «Бытие»" in bible.locator(".vt-msg").inner_text()
@@ -267,7 +267,7 @@ def test_translation_without_book(bible):
 
 def test_switch_translation_keeps_place(bible):
     bible.locator(".vt .v[data-v='14']").click()
-    bible.locator(".wh-tr").click()
+    bible.locator(".plq-tr").click()
     bible.get_by_role("button", name="King James Version", exact=True).click()
     bible.wait_for_function("document.querySelector('.vt .v.on') && document.querySelector('.vt .v.on').textContent.includes('the Word was made flesh')")
     assert head(bible) == "John 1"
@@ -275,18 +275,18 @@ def test_switch_translation_keeps_place(bible):
 
 
 def test_flow_text_is_remembered(bible):
-    bible.locator(".wh-aa").click()
+    bible.locator(".bt-view").click()
     bible.get_by_role("button", name="Сплошным текстом").click()
     assert bible.locator(".vt.flow").count() == 1
     bible.reload()
     bible.wait_for_selector(".vt.flow .v")
-    bible.locator(".wh-aa").click()
+    bible.locator(".bt-view").click()
     bible.get_by_role("button", name="С новой строки").click()
     assert bible.locator(".vt.flow").count() == 0
 
 
 def test_last_place_is_remembered(bible):
-    bible.locator(".tb").get_by_role("button", name="Следующая глава").click()
+    bible.locator(".plq").get_by_role("button", name="Следующая глава").click()
     bible.wait_for_function("document.querySelector('.bt-place').textContent.startsWith('От Иоанна 2')")
     bible.goto(bible.url.split("#")[0])
     bible.wait_for_selector(".vt .v")
@@ -302,7 +302,7 @@ def long_press(pg, selector):
       el.dispatchEvent(new PointerEvent('pointerdown', o));
       return new Promise(res => setTimeout(() => { window.dispatchEvent(new PointerEvent('pointerup', o)); el.dispatchEvent(new MouseEvent('click', { bubbles:true })); res(); }, 600));
     }""")
-    pg.wait_for_selector(".vmenu")
+    pg.wait_for_selector(".vbar")
 
 
 PHONE = dict(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
@@ -319,14 +319,11 @@ def test_phone_strip_and_tap_select(browser, base_url):
     assert pg.locator(".bt-tr-abbr").inner_text() == "СП"
     pg.locator(".vt .v[data-v='16']").tap()
     assert sel(pg) == "От Иоанна 3:16"
-    long_press(pg, ".vt .v[data-v='16']")
-    pg.get_by_role("button", name="Выделить несколько").tap()
-    pg.locator(".vt .v[data-v='18']").tap()
-    assert sel(pg) == "От Иоанна 3:16–18"
-    long_press(pg, ".vt .v[data-v='17']")
-    assert pg.locator(".vmenu .mt").inner_text() == "От Иоанна 3:16–18"
-    pg.get_by_role("button", name="Копировать").tap()
-    pg.wait_for_function("document.querySelector('.toast')?.textContent === 'Скопировано: Ин 3:16–18 (СП)'")
+    pg.locator(".vt .v[data-v='18']").tap()   # с 20.7.6 на телефоне выделяется один стих
+    assert sel(pg) == "От Иоанна 3:18"
+    assert pg.locator(".vbar .vb-ref").inner_text() == "От Иоанна 3:18"
+    pg.locator(".vbar").get_by_role("button", name="Копировать").tap()
+    pg.wait_for_function("document.querySelector('.toast')?.textContent === 'Скопировано: Ин 3:18 (СП)'")
     pg.locator(".bs-seg").nth(4).tap()
     pg.wait_for_function("document.querySelector('.bt-place').textContent.startsWith('От Иоанна 5')")
     assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")

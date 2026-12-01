@@ -1,4 +1,4 @@
-"""Этап 20.7.5: «Исследования → Язык оригинала» — подстрочник, карточка слова, как переведено, все места;
+"""Этап 20.7.5: «Анализ → Язык оригинала» (до 20.7.6 — «Исследования») — подстрочник, карточка слова, как переведено, все места;
 данные data/orig/ (tools/orig_data.py); перевод основного окна не повторяется в «Переводах»."""
 import json
 import pathlib
@@ -96,7 +96,7 @@ def test_synodal_numbering_matches_reader():
 def open_orig(browser, base_url, hash, **opts):
     ctx, pg = bible_page(browser, base_url, user=AUTHOR, hash=hash, viewport=WIDE, **opts)
     pg.wait_for_selector(".vt .v")
-    open_win(pg, "Исследования")
+    open_win(pg, "Анализ")
     pg.wait_for_selector(".il-w")
     return ctx, pg
 
@@ -104,11 +104,11 @@ def open_orig(browser, base_url, hash, **opts):
 def test_interlinear_card_and_places(browser, base_url):
     ctx, pg = open_orig(browser, base_url, "#t=ru&b=43&c=19&v=30")
     win = pg.locator(".win.side")
-    assert win.get_attribute("aria-label") == "Исследования"
+    assert win.get_attribute("aria-label") == "Анализ"
     assert win.locator(".wh-modes .seg-b.on").inner_text() == "Язык оригинала"
     assert win.locator(".il-w").count() == 16
     word = win.locator(".il-w", has_text="Τετέλεσται")
-    assert "совершилось" in word.inner_text() and "перф. страд. изъяв. 3 ед." in word.inner_text()
+    assert "совершилось" in word.inner_text() and "перф." not in word.inner_text()   # форма — только в карточке (20.7.6)
     word.click()
     card = win.locator(".wc")
     assert card.locator(".wc-lemma").inner_text() == "τελέω" and card.locator(".wc-strong").inner_text() == "G5055"
@@ -166,7 +166,7 @@ def test_main_translation_not_in_translations(browser, base_url):
     open_win(pg, "Переводы")
     pg.wait_for_selector(".win.side .cmp-row")
     assert order(pg) == ["nrt", "bti", "enk"]
-    pg.locator(".wh-tr").click()
+    pg.locator(".plq-tr").click()
     pg.locator(".tr-row", has_text="Новый русский перевод").first.click()
     pg.wait_for_function("BV.t === 'nrt'")
     pg.wait_for_selector(".win.side .cmp-row[data-t='ru']")
@@ -186,7 +186,7 @@ def test_phone_menu_opens_original(browser, base_url):
     ctx, pg = bible_page(browser, base_url, user=AUTHOR, hash="#t=ru&b=43&c=1", **PHONE)
     pg.wait_for_selector(".vt .v")
     long_press(pg, ".vt .v[data-v='1']")
-    pg.get_by_role("button", name="Язык оригинала").tap()
+    pg.locator(".vbar").get_by_role("button", name="Анализ").tap()
     pg.wait_for_selector(".vpage .il-w")
     assert pg.locator(".vpage .vp-tabs .seg-b.on").inner_text() == "Язык оригинала"
     pg.locator(".vpage .il-w", has_text="λόγος").first.tap()
@@ -199,7 +199,7 @@ def test_phone_menu_opens_original(browser, base_url):
 
 
 def test_screen_does_not_jump(browser, base_url):
-    """Деян 23:5, φημί: «отвечать» сужает список до одного места — чип остаётся на том же месте экрана;
+    """Деян 23:5, φημί: «отвечать» сужает список до одного места — строка остаётся на том же месте экрана;
     нажатие на место переводит основное окно, а разбор слова, фильтр и строка места остаются на месте (Виталий, 1 декабря)."""
     ctx, pg = open_orig(browser, base_url, "#t=ru&b=44&c=23&v=5")
     win = pg.locator(".win.side")
@@ -213,7 +213,7 @@ def test_screen_does_not_jump(browser, base_url):
     chip.click()
     assert win.locator(".pl-list .pl").count() == 1
     pg.wait_for_function(loaded)
-    y1 = pg.evaluate("[...document.querySelectorAll('.win.side .pl-how .chip')].find(b => b.textContent.startsWith('отвечать')).getBoundingClientRect().top")
+    y1 = pg.evaluate("[...document.querySelectorAll('.win.side .pr')].find(b => b.textContent.startsWith('отвечать')).getBoundingClientRect().top")
     assert abs(y1 - y0) < 2
     win.get_by_role("button", name="отвечать 1", exact=True).click()       # снова все места
     win.get_by_role("button", name="сказать 44", exact=True).click()

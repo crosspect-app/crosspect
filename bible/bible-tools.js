@@ -3,7 +3,7 @@
 /* ========= Библия: удобства (этап 20.7.4) =========
    Хранение окон и списков в аккаунте, выделение протяжкой и ⧉, поиск Ctrl+K и набором с клавиатуры, полоса прочитанного,
    выравнивание и синхронная прокрутка «Переводы → Глава», подсветка стиха в обоих окнах, телефон: свайп глав,
-   долгое нажатие → меню, вибрация. */
+   нажатие выделяет один стих (20.7.6), вибрация. */
 
 /* ----- хранение: сразу в браузере, через секунду — в аккаунте (people/{почта}/prefs/bible) ----- */
 const PREFS = { loaded:false, dirty:false, timer:0 };
@@ -31,6 +31,7 @@ async function pullPrefs(){
   if (got && !PREFS.dirty && !LS.get(PENDING_KEY)){
     Object.assign(SIDE, normSide(got));
     LS.set('swp-bible-side', JSON.stringify(sideData()));
+    applyView();
     if (AUTH.mode === 'in') render();
   } else pushPrefs();
 }
@@ -99,27 +100,19 @@ function placeCopyBtn(){
   if (hoverCopy.isConnected && !hoverCopy.parentNode.isConnected) hoverCopy.remove();
 }
 
-/* ----- телефон: нажатие выделяет стих, долгое нажатие — меню, свайп — соседняя глава ----- */
-let touchUsed = false;   // нажатие уже обработано (долгое или свайп) — click после него не нужен
+/* ----- телефон: нажатие выделяет один стих (под ним — панель действий), свайп — соседняя глава ----- */
+let touchUsed = false;   // нажатие уже обработано (свайп или прокрутка) — click после него не нужен
 function touchStart(e){
-  const vt = e.currentTarget, el = e.target.closest('.v'), x0 = e.clientX, y0 = e.clientY;
+  const vt = e.currentTarget, x0 = e.clientX, y0 = e.clientY;
   let mode = null;
   touchUsed = false;
-  const lp = el ? setTimeout(() => {
-    if (mode) return;
-    mode = 'long'; touchUsed = true; buzz(25);
-    const n = +el.dataset.v;
-    if (!BV.v.includes(n)){ BV.v = [n]; BV.anchor = n; setHash(true); paintSel(); }
-    openSheet('verse');
-  }, 480) : 0;
   const swipeOk = narrow();
   const move = ev => {
     const dx = ev.clientX - x0, dy = ev.clientY - y0;
-    if (!mode && (Math.abs(dx) > 10 || Math.abs(dy) > 10)){ clearTimeout(lp); mode = swipeOk && Math.abs(dx) > Math.abs(dy) * 1.3 ? 'swipe' : 'scroll'; }
+    if (!mode && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) mode = swipeOk && Math.abs(dx) > Math.abs(dy) * 1.3 ? 'swipe' : 'scroll';
     if (mode === 'swipe'){ vt.style.transition = 'none'; vt.style.transform = 'translateX(' + dx + 'px)'; vt.style.opacity = String(1 - Math.min(.5, Math.abs(dx) / 600)); }
   };
   const up = ev => {
-    clearTimeout(lp);
     window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
     if (mode === 'scroll') touchUsed = true;
     if (mode !== 'swipe') return;
@@ -131,28 +124,10 @@ function touchStart(e){
   };
   window.addEventListener('pointermove', move, { passive:true }); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
 }
-/* Нажатие пальцем: выделить стих; в режиме «Выделить несколько» — растянуть отрывок до этого стиха */
+/* Нажатие пальцем: выделить один стих, нажатие на него же — снять */
 function touchTap(n){
-  if (BV.multi){
-    if (BV.v.length === 1 && BV.v[0] === n){ BV.v = []; BV.multi = false; }
-    else setSel(BV.anchor || n, n);
-  } else {
-    BV.v = BV.v.length === 1 && BV.v[0] === n ? [] : [n]; BV.anchor = n;
-    if (BV.v.length && !LS.get('swp-bible-lp')){ LS.set('swp-bible-lp', '1'); toast('Долгое нажатие на стих — копировать и другие действия'); }
-  }
+  BV.v = BV.v.length === 1 && BV.v[0] === n ? [] : [n]; BV.anchor = n;
   setHash(true); paintSel();
-}
-function multiSelect(){ BV.sheet = null; BV.multi = true; BV.anchor = BV.v[0] || 0; render(); toast('Нажмите на последний стих отрывка'); }
-function verseMenu(){
-  const ref = placeRef(BV.t, BV.b, BV.c, BV.v);
-  const item = (text, fn) => h('button', { type:'button', class:'mi', onclick:fn }, text);
-  return h('div', { class:'sheet-wrap bottom', onclick:e => { if (e.target === e.currentTarget) closeSheet(); } },
-    h('div', { class:'sheet low vmenu', role:'menu', 'aria-label':ref },
-      h('div', { class:'sh-grab', 'aria-hidden':'true' }), h('div', { class:'mt', text:ref }),
-      item('Копировать', () => { BV.sheet = null; copySel(); render(); }),
-      item('Все переводы', () => { BV.vtab = 'tr'; openVPage(); }),
-      item('Язык оригинала', () => { BV.vtab = 'orig'; openVPage(); }),
-      item('Выделить несколько', multiSelect)));
 }
 
 /* ----- полоса прочитанного под шапкой окна (на телефоне — под шапкой страницы) ----- */

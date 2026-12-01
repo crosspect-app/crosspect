@@ -81,7 +81,7 @@ def test_bible_header_returns_to_windows(browser, base_url):
     windows(pg)
     pg.goto(base_url + "/bible/#t=ru&b=43&c=1")
     pg.wait_for_selector(".bt-logo")
-    assert pg.locator(".bt-word").inner_text().lower() == "crosspect" and pg.locator(".bt-name").inner_text() == "Библия"
+    assert pg.locator(".bt-logo").get_attribute("aria-label") == "Crosspect: Библия и конспекты"   # с 20.7.6 в шапке только знак
     pg.locator(".bt-user").click()
     assert pg.locator(".umenu a", has_text="Конспекты").get_attribute("href") == "../#list"
     pg.keyboard.press("Escape")

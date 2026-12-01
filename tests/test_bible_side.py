@@ -98,7 +98,7 @@ def test_every_psalm_verse_lands_on_text(browser, base_url):
 
 
 def pick_translation(pg, name):
-    pg.locator(".wh-tr").click()
+    pg.locator(".plq-tr").click()
     pg.get_by_role("button", name=name, exact=True).click()
 
 
@@ -121,7 +121,7 @@ def test_side_follows_main(side):
     assert side.locator(".win.side .cmp-empty").inner_text() == "Нажмите на стих в тексте или протяните по нескольким."
     assert side.locator(".win.side").get_attribute("aria-label") == "Переводы"
     side.locator(".vt .v[data-v='5']").click()
-    assert ref(side) == "От Иоанна 1:5 · за основным"
+    assert ref(side) == "От Иоанна 1:5"   # «за основным» в шапке нет с 20.7.6
     assert order(side) == ["nrt", "bti", "enk"]   # Синодальный — в основном окне, в списке его нет (20.7.5)
     side.wait_for_function("document.querySelector(\".cmp-row[data-t='enk'] .cmp-text\")?.textContent.includes('light shineth')")
     side.locator(".vt .v[data-v='6']").click()
@@ -132,10 +132,10 @@ def test_side_follows_main(side):
 
 def test_each_kind_once_and_remembered(side):
     side.get_by_role("button", name="＋ Окно").click()
-    assert side.locator(".pop .tr-row").all_inner_texts()[0].startswith("Исследования")   # «Переводы» уже открыты
+    assert side.locator(".pop .tr-row").all_inner_texts()[0].startswith("Анализ")   # «Переводы» уже открыты
     assert side.locator(".pop .tr-row").count() == 1
     side.locator(".pop .tr-row").click()
-    assert side.eval_on_selector_all(".win.side", "els => els.map(e => e.getAttribute('aria-label'))") == ["Переводы", "Исследования"]
+    assert side.eval_on_selector_all(".win.side", "els => els.map(e => e.getAttribute('aria-label'))") == ["Переводы", "Анализ"]
     assert side.get_by_role("button", name="＋ Окно").count() == 0
     side.reload()
     side.wait_for_selector(".vt .v")
@@ -149,15 +149,15 @@ def test_each_kind_once_and_remembered(side):
 def test_pin_and_return(side):
     side.locator(".vt .v[data-v='5']").click()
     side.get_by_role("button", name="Закрепить").click()
-    side.locator(".tb").get_by_role("button", name="Следующая глава").click()
+    side.locator(".plq").get_by_role("button", name="Следующая глава").click()
     side.wait_for_function("document.querySelector('.bt-place').textContent.startsWith('От Иоанна 2')")
     side.locator(".vt .v[data-v='3']").click()
-    assert ref(side) == "От Иоанна 1:5"   # закреплено — без «за основным»
+    assert ref(side) == "От Иоанна 1:5"   # закреплено
     side.locator(".win.side .wh-ref").click()   # место в боковом окне — основное переходит туда
     side.wait_for_function("document.querySelector('.bt-place').textContent.startsWith('От Иоанна 1')")
     side.wait_for_selector(".vt .v.on[data-v='5']")
     side.get_by_role("button", name="Открепить").click()
-    assert ref(side) == "От Иоанна 1:5 · за основным"
+    assert ref(side) == "От Иоанна 1:5"   # «за основным» в шапке нет с 20.7.6
 
 
 def test_psalm_numbers_in_list(browser, base_url):
@@ -214,22 +214,23 @@ def test_phone_verse_page(browser, base_url):
     if ENGINE == "firefox":
         pytest.skip("Firefox не умеет is_mobile")
     ctx, pg = open_at(browser, base_url, "#t=ru&b=43&c=1", **PHONE)
-    long_press(pg, ".vt .v[data-v='51']")
-    pg.get_by_role("button", name="Все переводы").tap()
-    assert pg.locator(".vp-ref").inner_text() == "1:51"
+    long_press(pg, ".vt .v[data-v='51']")   # с 20.7.6 — нажатие: стих выделен, внизу панель
+    pg.locator(".vbar").get_by_role("button", name="Анализ").tap()
+    pg.get_by_role("button", name="Переводы").tap()
+    assert pg.locator(".vp-ref").inner_text() == "От Иоанна 1:51"
     assert "s=1" in pg.url
     pg.wait_for_selector(".vpage .cmp-row[data-t='enk'] .cmp-text")
     pg.get_by_role("button", name="Следующий стих").tap()
-    pg.wait_for_function("document.querySelector('.vp-ref').textContent === '2:1'")
+    pg.wait_for_function("document.querySelector('.vp-ref').textContent === 'От Иоанна 2:1'")
     pg.get_by_role("button", name="Предыдущий стих").tap()
-    pg.wait_for_function("document.querySelector('.vp-ref').textContent === '1:51'")
+    pg.wait_for_function("document.querySelector('.vp-ref').textContent === 'От Иоанна 1:51'")
     assert pg.evaluate("document.querySelector('.vpage').scrollWidth <= window.innerWidth")
     pg.go_back()
     pg.wait_for_selector(".vpage", state="detached")
     assert pg.locator(".win.side").count() == 0
     long_press(pg, ".vt .v[data-v='3']")
-    pg.get_by_role("button", name="Все переводы").tap()
-    pg.get_by_role("button", name="‹ Глава").tap()
+    pg.locator(".vbar").get_by_role("button", name="Анализ").tap()
+    pg.get_by_role("button", name="Назад к тексту").tap()
     pg.wait_for_selector(".vpage", state="detached")
     assert not pg.errors, pg.errors
     ctx.close()

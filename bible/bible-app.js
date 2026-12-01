@@ -3,7 +3,8 @@
 /* ========= Библия: вход и окно чтения (этап 20.7.1) =========
    Вход — тот же Google, что в форме, и пускают тех же: админа и участников любого пространства (пространств и ролей
    в Библии нет). Основное окно — чтение главы: перевод, выделение стихов, «Копировать»; выбор книги, главы и вида текста — bible-nav.js.
-   Боковые окна и страница стиха — bible-side.js, удобства и хранение в аккаунте — bible-tools.js. Устройство — docs/arch/bible.md */
+   Боковые окна и страница стиха — bible-side.js, «Под рукой», плашка места и действия в шапках окон — bible-tray.js,
+   удобства и хранение в аккаунте — bible-tools.js. Устройство — docs/arch/bible.md */
 const BV_FIREBASE = '13.1.0';   // та же версия SDK, что FIREBASE_VERSION в js/cloud.js (сверяет тест)
 const AUTH = { api:null, user:null, mode:'wait', error:'' };   // mode: wait | out | noaccess | error | in
 const BV = { t:'', b:43, c:1, v:[], anchor:0, idx:null, chap:null, title:'', status:'', sheet:null, flow:false, menu:false, vpage:false,
@@ -65,8 +66,8 @@ function renderGate(){
 /* ----- Чтение ----- */
 async function openReader(){
   if (!TR.list.length) await loadTranslations();
-  loadView();
   loadSides();
+  loadView();
   pullPrefs();
   const last = (() => { try { return JSON.parse(LS.get('swp-bible') || 'null') || {}; } catch(e){ return {}; } })();
   const hp = readHash();
@@ -147,9 +148,9 @@ function render(){
   const scroller = winBody(), keep = scroller ? scroller.scrollTop : 0, pageKeep = window.scrollY;
   const sideKeep = Array.from(document.querySelectorAll('.win.side .wb, .vpage'), el => el.scrollTop);
   const listKeep = (document.querySelector('.bl-scroll') || {}).scrollTop;
-  const panel = !narrow() && sideNav() ? h('aside', { class:'bl-panel', 'aria-label':'Книги' }, bookList()) : null;
-  app.replaceChildren(...[topBar(), toolBar(), bookStrip(), h('main', { class:'bw' + (SIDE.wins.length && !narrow() ? ' split' : '') }, panel, mainWindow(), sideWindows()), versePage(),
-    BV.sheet ? sheetEl() : null, popEl(), BV.menu ? userMenu() : null].filter(Boolean));
+  app.replaceChildren(...[topBar(), bookStrip(), h('main', { class:'bw' + (SIDE.wins.length && !narrow() ? ' split' : '') }, trayPanel(), mainWindow(), sideWindows()), versePage(),
+    verseBar(), BV.sheet ? sheetEl() : null, popEl(), BV.menu ? userMenu() : null].filter(Boolean));
+  watchMain();
   document.body.classList.toggle('at-verse', !!document.querySelector('.vpage'));
   document.querySelectorAll('.win.side .wb, .vpage').forEach((el, i) => { el.scrollTop = sideKeep[i] || 0; });
   applyAnchor();
@@ -169,10 +170,9 @@ function topBar(){
   const me = AUTH.user || {}, letter = (me.name || me.email || '?').trim().charAt(0).toUpperCase();
   return h('header', { class:'bt' },
     h('a', { class:'bt-logo', href:'../', title:'Crosspect: Библия и конспекты', 'aria-label':'Crosspect: Библия и конспекты' },   // на экран выбора (этап 20.7.3)
-      logoMark(), h('span', { class:'bt-word', text:'Crosspect' })),
-    h('span', { class:'bt-sep', 'aria-hidden':'true' }),
-    h('span', { class:'bt-name', text:'Библия' }),
-    h('div', { class:'bt-nav' },
+      logoMark()),
+    plaque(),
+    h('div', { class:'bt-nav' },   // на телефоне; на компьютере место — в плашке над основным окном (bible-tray.js)
       h('button', { type:'button', class:'nav-btn', 'aria-label':'Предыдущая глава', title:'Предыдущая глава (←)', disabled:!prev, onclick:() => step(-1) }, '‹'),
       h('button', { type:'button', class:'bt-place', 'aria-haspopup':'dialog', onclick:() => openBooks() },
         h('span', { class:'bt-book', text:bookName(BV.t, BV.b) }), h('span', { class:'bt-num', text:' ' + BV.c }), h('span', { class:'caret', text:'▾' })),
@@ -182,6 +182,8 @@ function topBar(){
     h('button', { type:'button', class:'bt-tr', 'aria-haspopup':'dialog', title:'Перевод', onclick:() => openSheet('tr') },
       h('span', { class:'bt-tr-full', text:trLabel(BV.t) }), h('span', { class:'bt-tr-abbr', text:(TR.byId[BV.t] || {}).abbr || trLabel(BV.t) }), h('span', { class:'caret', text:'▾' })),
     h('button', { type:'button', class:'bt-aa', 'aria-haspopup':'dialog', 'aria-label':'Размер и вид текста', onclick:() => openPop('aa') }, 'Aa'),
+    narrow() ? null : h('button', { type:'button', class:'bt-btn bt-view' + (BV.pop && BV.pop.kind === 'aa' ? ' open' : ''), 'aria-haspopup':'dialog', title:'Строки и стихи', onclick:() => openPop('aa') }, 'Вид'),
+    narrow() || !freeKinds().length ? null : h('button', { type:'button', class:'bt-btn wh-add' + (BV.pop && BV.pop.kind === 'win' ? ' open' : ''), 'aria-haspopup':'dialog', onclick:() => openPop('win') }, '＋ Окно'),
     h('button', { type:'button', class:'bt-user', title:me.email || '', 'aria-label':'Аккаунт', onclick:() => { BV.menu = !BV.menu; BV.pop = null; render(); } }, letter));
 }
 function userMenu(){
@@ -210,7 +212,7 @@ function hereAt(chs, total){
 }
 
 function mainWindow(){
-  return h('section', { class:'win main', 'aria-label':'Чтение', style:winFlex(0) }, mainHead(),
+  return h('section', { class:'win main', 'aria-label':'Чтение', style:winStyle(0, 'main') }, mainHead(),
     h('div', { class:'wb', onscroll:() => { progress(); syncScroll(); } }, chapterHead(), chapterBody(), chapterNav()));
 }
 /* Шапка главы; при смене главы номер прокручивается (BV.anim — направление) */
@@ -253,7 +255,7 @@ function chapterNav(){
 }
 
 /* ----- Выделение стихов (20.7.4): мышью — bible-tools.js (mouseSelect: щелчок, протяжка, Shift), пальцем — нажатие
-   выделяет стих, долгое нажатие — меню (touchStart, touchTap) ----- */
+   выделяет один стих, под ним — панель действий (touchStart, touchTap; 20.7.6) ----- */
 function verseClick(e){
   const el = e.target.closest('.v');
   if (!el || lastPointer === 'mouse') return;
@@ -267,7 +269,7 @@ function paintSel(light){
   document.querySelectorAll('.win.side .vt.al .v[data-v]').forEach(el => el.classList.toggle('sel2', sel.has(+el.dataset.v)));
   const vt = document.querySelector('.win.main .vt'); if (vt) vt.classList.toggle('multi', BV.multi);
   placeCopyBtn();
-  if (!light) repaintSides();
+  if (!light){ repaintActs(); repaintSides(); }
 }
 function clearSel(){ BV.v = []; BV.anchor = 0; BV.multi = false; setHash(true); paintSel(); }
 /* Текст для вставки: стихи (несколько — с номерами), ниже место и перевод */
@@ -294,12 +296,11 @@ function scrollToSel(){
 function scrollTop(){ const s = winBody(); if (s) s.scrollTop = 0; window.scrollTo(0, 0); }
 
 /* ----- Окно выбора перевода (книга и глава — bible-nav.js) ----- */
-function openSheet(kind){   // tr | add (перевод в список режима «Стих») | verse (меню стиха на телефоне)
+function openSheet(kind){   // tr | add (перевод в список режима «Стих»)
   BV.sheet = { kind }; BV.menu = false; BV.pop = null; render();
 }
 function closeSheet(){ BV.sheet = null; render(); }
 function sheetEl(){
-  if (BV.sheet.kind === 'verse') return BV.v.length ? verseMenu() : null;
   const adding = BV.sheet.kind === 'add', title = adding ? 'Добавить перевод' : 'Перевод';
   return h('div', { class:'sheet-wrap', onclick:e => { if (e.target === e.currentTarget) closeSheet(); } },
     h('div', { class:'sheet tr', role:'dialog', 'aria-label':title },
@@ -334,7 +335,7 @@ document.addEventListener('keydown', e => {
   if (document.querySelector('.find-wrap')) return;   // поиск сам обрабатывает клавиши
   const typing = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
   if (e.key === 'Escape'){
-    if (BV.sheet) closeSheet(); else if (BV.pop) closePop(); else if (BV.menu){ BV.menu = false; render(); } else if (BV.vpage) closeVPage(); else if (BV.v.length || BV.multi) clearSel();
+    if (sizeOpen){ sizeOpen = ''; render(); } else if (BV.sheet) closeSheet(); else if (BV.pop) closePop(); else if (BV.menu){ BV.menu = false; render(); } else if (BV.vpage) closeVPage(); else if (BV.v.length || BV.multi) clearSel();
     return;
   }
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK' && !e.altKey){ e.preventDefault(); openFind(''); return; }

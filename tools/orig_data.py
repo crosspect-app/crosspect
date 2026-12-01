@@ -375,6 +375,12 @@ def read_brief(path):
     return out
 
 
+def form_key(s):
+    """Одна форма — без различия заглавной буквы и тяжёлого/острого ударения (ἐστὶν = ἐστίν)."""
+    s = unicodedata.normalize('NFD', s.lower()).replace('\u0300', '\u0301')
+    return unicodedata.normalize('NFC', s)
+
+
 def plain(s):
     """Сравнение лемм без огласовок и знаков ударения."""
     return ''.join(c for c in unicodedata.normalize('NFD', s) if not unicodedata.combining(c))
@@ -460,6 +466,8 @@ def build(paths, out: Path):
     lexen = {'g': collections.defaultdict(collections.Counter), 'h': collections.defaultdict(collections.Counter)}
     morphs = {'g': {}, 'h': {}}
     places = {'g': collections.defaultdict(list), 'h': collections.defaultdict(list)}
+    fidx = {'g': collections.defaultdict(dict), 'h': collections.defaultdict(dict)}   # формы слова: ключ → номер
+    ftab = {'g': collections.defaultdict(list), 'h': collections.defaultdict(list)}   # [написание, чтение]
     renders = {'g': collections.defaultdict(collections.Counter), 'h': collections.defaultdict(collections.Counter)}
     caps = {'g': collections.defaultdict(collections.Counter), 'h': collections.defaultdict(collections.Counter)}
 
@@ -547,7 +555,14 @@ def build(paths, out: Path):
                                     if t[:1].isupper() and not first:
                                         caps[lang][li][rn] += 1
                             sk = wkey[lw[0]][0] if lw else (rk_ru[0] if rk_ru else '')
-                            places[lang][li].append([b, k[0], k[1], wi, mi, rn, sk, [wkey[w][1] for w in lw if wkey[w][0] == sk]])
+                            # форма слова, как написана здесь (20.7.6: «Места по форме»): греческое — всё слово, еврейское — эта часть
+                            ftext = text if lang == 'g' else r['text']
+                            ftr = tr if lang == 'g' else translit_hebrew(r['transliteration'])
+                            fkey = form_key(ftext)
+                            fi = fidx[lang][li].setdefault(fkey, len(fidx[lang][li]))
+                            if fi == len(ftab[lang][li]):
+                                ftab[lang][li].append([ftext, ftr])
+                            places[lang][li].append([b, k[0], k[1], wi, mi, rn, sk, [wkey[w][1] for w in lw if wkey[w][0] == sk], fi])
                         arr.append([text, tr, ru, prt, after if after not in (' ', '') else ''])
                     vout[vk] = arr
             # ссылки «кого обозначает» → «глава:стих:слово»
@@ -617,7 +632,8 @@ def build(paths, out: Path):
         shards = collections.defaultdict(dict)
         for li, pl in places[lang].items():
             if len(pl) <= PLACES_MAX:
-                shards[li % 64][str(li)] = [p[:7] + ([p[7]] if p[7] else []) for p in pl]
+                shards[li % 64][str(li)] = [p[:9] for p in pl]
+                shards[li % 64]['f' + str(li)] = ftab[lang][li]
         for k in range(64):
             write(out / f'c-{lang}-{k}.json', shards.get(k, {}))
     write(out / 'report.json', report, indent=1)

@@ -3,16 +3,17 @@
 /* ========= Библия: боковые окна (этапы 20.7.2, 20.7.4) =========
    Боковых окон два вида, каждое открывается не больше одного раза: «Переводы» (режимы «Стих» — выделенное в основном
    во всех переводах списком, и «Глава» — та же глава в своём переводе, строки выровнены по стихам основного)
-   и «Исследования» (режим «Язык оригинала» — bible-orig.js, 20.7.5; позже «Толкования», «Параллельные места», «Проповеди»). Ширина — ручками между окнами, боковые меняются местами перетаскиванием
-   за шапку. Окна, ширина, порядок переводов и переключатели — SIDE, хранятся в аккаунте (bible-tools.js: savePrefs).
+   и «Анализ» (режим «Язык оригинала» — bible-orig.js, 20.7.5; позже «Толкования», «Параллельные места», «Проповеди»). Ширина — ручками между окнами, боковые меняются местами перетаскиванием
+   за шапку. В шапке окна — действия (bible-tray.js: «Под рукой», «Копировать», размер). Окна, ширина, порядок переводов,
+   «Под рукой», размер текста и переключатели — SIDE, хранятся в аккаунте (bible-tools.js: savePrefs).
    Нумерацию переводов сводит bible-versif.js. */
 const MAX_SIDES = 2;
 const CMP_DEFAULT = ['ru', 'nrt', 'bti', 'enk'];
-const KINDS = { tr:'Переводы', comm:'Исследования' };
+const KINDS = { tr:'Переводы', comm:'Анализ' };
 const COMM_MODES = [['orig', 'Язык оригинала']];   // позже: «Толкования» (20.7.7), «Параллельные места», «Проповеди»
 const MIN_W = 280;   // уже окно не сжимается ручкой
 const narrow = () => window.matchMedia('(max-width:760px)').matches;
-const SIDE = { wins:[], cmp:[], diff:false, sync:false, w:null, recent:[] };
+const SIDE = { wins:[], cmp:[], diff:false, sync:false, w:null, recent:[], tray:[], trayFull:false, trayOpen:true, size:{} };
 const IDXR = {}, BOOKR = {}, FAILED = {};   // то, что уже загружено: рисуем без мигания
 
 /* ----- состояние окон: проверка того, что пришло из браузера или из аккаунта ----- */
@@ -34,9 +35,14 @@ function normSide(x){
   const w = Array.isArray(x.w) && x.w.length === wins.length + 1 && x.w.every(n => typeof n === 'number' && n > 0.05 && n < 20) ? x.w.slice() : null;
   const recent = (Array.isArray(x.recent) ? x.recent : []).filter(r => r && r.b >= 1 && r.b <= 66 && r.c > 0)
     .map(r => ({ b:+r.b, c:+r.c, v:Array.isArray(r.v) ? r.v.map(Number).slice(0, 50) : [] })).slice(0, 8);
-  return { wins, cmp, diff:x.diff === true, sync:x.sync === true, w, recent };
+  const tray = [];
+  (Array.isArray(x.tray) ? x.tray : []).forEach(p => { const q = okTrayItem(p); if (q && !tray.some(y => samePlace(y, q)) && tray.length < TRAY_MAX) tray.push(q); });
+  const size = {};
+  if (x.size && typeof x.size === 'object') ['main', 'tr', 'comm'].forEach(k => { const n = x.size[k]; if (Number.isInteger(n) && n >= 0 && n < SIZE_LV.length) size[k] = n; });
+  return { wins, cmp, diff:x.diff === true, sync:x.sync === true, w, recent, tray, trayFull:x.trayFull === true, trayOpen:x.trayOpen !== false, size };
 }
-const sideData = () => JSON.parse(JSON.stringify({ wins:SIDE.wins, cmp:SIDE.cmp, diff:SIDE.diff, sync:SIDE.sync, w:SIDE.w, recent:SIDE.recent }));
+const sideData = () => JSON.parse(JSON.stringify({ wins:SIDE.wins, cmp:SIDE.cmp, diff:SIDE.diff, sync:SIDE.sync, w:SIDE.w, recent:SIDE.recent,
+  tray:SIDE.tray, trayFull:SIDE.trayFull, trayOpen:SIDE.trayOpen, size:SIDE.size }));
 function loadSides(){
   const read = (k, d) => { try { const x = JSON.parse(LS.get(k) || 'null'); return x == null ? d : x; } catch(e){ return d; } };
   let x = read('swp-bible-side', null);
@@ -46,6 +52,14 @@ function loadSides(){
     if (LS.get('swp-bible-win') || LS.get('swp-bible-cmp')) LS.set('swp-bible-side-unsent', '1');   // перенести в аккаунт
   }
   Object.assign(SIDE, normSide(x));
+  /* до 20.7.6 размер был один, в пикселях (14–26) — ближайшая ступень основного окна */
+  const old = parseInt(LS.get('swp-bible-size') || '', 10);
+  if (old && SIDE.size.main == null){
+    let best = SIZE_MID;
+    SIZE_LV.forEach((k, i) => { if (Math.abs(BASE_PX * k - old) < Math.abs(BASE_PX * SIZE_LV[best] - old)) best = i; });
+    if (best !== SIZE_MID) SIDE.size.main = best;
+    LS.set('swp-bible-size', '');
+  }
 }
 function saveSides(){ savePrefs(); }
 
@@ -334,8 +348,10 @@ function sideWindow(w, i){
   const chap = w.kind === 'tr' && w.mode === 'chap', place = chap ? null : placeOf(w);
   const ref = chap ? null : place
     ? h('button', { type:'button', class:'wh-ref', title:'Показать в тексте', onclick:() => goPlace(place) },
-      h('b', { text:placeRef(place.t, place.b, place.c, place.v) }), w.pin ? null : h('small', { text:'за основным' }))
+      h('b', { text:placeRef(place.t, place.b, place.c, place.v) }))
     : h('span', { class:'wh-ref none', text:'Стих не выбран' });
+  const actPlace = chap ? chapPlace(chapTr(w)) : place;
+  const copy = w.kind === 'comm' ? () => copyOrig(place) : chap ? () => copyPlace(actPlace) : () => copyTrList(place);
   const tools = [h('div', { class:'seg wh-modes', role:'group', 'aria-label':'Режим' }, (w.kind === 'tr' ? [['verse', 'Стих'], ['chap', 'Глава']] : COMM_MODES).map(([m, name]) =>
     h('button', { type:'button', class:'seg-b' + (w.mode === m ? ' on' : ''), 'aria-pressed':String(w.mode === m), onclick:() => setMode(i, m) }, name)))];
   if (chap){
@@ -344,7 +360,7 @@ function sideWindow(w, i){
       h('span', { class:'wh-tr-full', text:trLabel(chapTr(w)) }), h('span', { class:'wh-tr-abbr', text:trAbbr(chapTr(w)) }), h('span', { class:'caret', text:'▾' })));
   }
   const head = h('div', { class:'wh', title:SIDE.wins.length > 1 ? 'Перетащите за шапку, чтобы поменять окна местами' : null, onpointerdown:e => startSwap(e, i) },
-    w.kind === 'tr' ? null : h('span', { class:'wh-kind', text:KINDS[w.kind] }), tools, ref, h('div', { class:'sp' }),
+    w.kind === 'tr' ? null : h('span', { class:'wh-kind', text:KINDS[w.kind] }), tools, ref, h('div', { class:'sp' }), winActs(w.kind, actPlace, copy),
     chap ? null : sideBtn('wh-pin' + (w.pin ? ' on' : ''), w.pin ? 'Открепить' : 'Закрепить', '⚲', () => togglePin(i),
       { disabled:!place, 'aria-pressed':String(!!w.pin), title:w.pin ? 'Открепить: показывать выделенное в основном окне' : 'Закрепить это место' }),
     sideBtn('wh-x', 'Закрыть окно', '✕', () => closeSide(i)));
@@ -352,12 +368,13 @@ function sideWindow(w, i){
   if (w.kind === 'comm') body = origBody(place);
   else if (chap) body = chapterSide(Object.assign({}, w, { tr:chapTr(w) }));
   else body = place ? verseList(place) : h('p', { class:'cmp-msg cmp-empty', text:'Нажмите на стих в тексте или протяните по нескольким.' });
-  return h('section', { class:'win side' + (chap ? ' chap' : ''), 'aria-label':KINDS[w.kind], 'data-i':String(i), style:winFlex(i + 1) },
+  return h('section', { class:'win side' + (chap ? ' chap' : ''), 'aria-label':KINDS[w.kind], 'data-i':String(i), 'data-kind':w.kind, style:winStyle(i + 1, w.kind) },
     head, h('div', { class:'wb' }, body));
 }
 /* Ширина окон — доли SIDE.w (основное, боковые слева направо); нет — основное чуть шире */
 const weights = () => SIDE.w && SIDE.w.length === SIDE.wins.length + 1 ? SIDE.w : [SIDE.wins.length > 1 ? 1.3 : 1.35].concat(SIDE.wins.map(() => 1));
 const winFlex = k => SIDE.wins.length ? 'flex:' + weights()[k] + ' 1 0' : null;
+const winStyle = (k, kind) => [winFlex(k), winVars(kind)].filter(Boolean).join(';');
 const grip = k => h('div', { class:'grip', role:'separator', 'aria-orientation':'vertical', 'aria-label':'Ширина окон',
   title:'Потяните, чтобы изменить ширину. Двойной щелчок — поровну', onpointerdown:e => startResize(e, k),
   ondblclick:() => { SIDE.w = weights().map(() => 1); saveSides(); render(); } });
@@ -371,10 +388,12 @@ function startResize(e, k){
   if (!a || !b) return;
   const wa = a.getBoundingClientRect().width, wb = b.getBoundingClientRect().width, x0 = e.clientX, w = weights().slice(), sum = w[k] + w[k + 1];
   const g = e.currentTarget; g.classList.add('on'); document.body.classList.add('resizing');
+  const lo = k === 0 ? mainMin() : MIN_W;   // основное — не уже плашки места
   const move = ev => {
-    const na = Math.max(MIN_W, Math.min(wa + wb - MIN_W, wa + ev.clientX - x0));
+    const na = Math.max(lo, Math.min(wa + wb - MIN_W, wa + ev.clientX - x0));
     w[k] = sum * na / (wa + wb); w[k + 1] = sum - w[k];
     a.style.flex = w[k] + ' 1 0'; b.style.flex = w[k + 1] + ' 1 0';
+    placePlaque();   // плашка тянется без задержки
   };
   const up = () => {
     window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
@@ -429,22 +448,28 @@ function repaintSides(){
   });
   const page = document.querySelector('.vpage');
   if (page){ const top = page.scrollTop, nu = versePage(); if (nu){ page.replaceWith(nu); nu.scrollTop = top; } }
+  repaintTray();
+  const bar = document.querySelector('.vbar'), nb = verseBar();
+  if (bar){ if (nb) bar.replaceWith(nb); else bar.remove(); } else if (nb) app.append(nb);
   applyAnchor();
   alignSoon();
   if (findRedraw) findRedraw();
 }
 
-/* ----- страница стиха (телефон): стих сверху, ‹ › — соседние, ниже переводы; прокручивается вся страница ----- */
+/* ----- телефон (20.7.6): выделяется один стих; под ним панель «Анализ», «Толкования», «Копировать»;
+   «Анализ» — отдельный экран стиха с ‹ › по стихам ----- */
 let vpagePushed = false;
-function openVPage(){
+function openVPage(tab){
   if (!BV.v.length) return;
+  BV.v = BV.v.slice(0, 1);
+  BV.vtab = tab || BV.vtab || 'orig';
   BV.sheet = null; BV.vpage = true; BV.multi = false; vpagePushed = true;
   setHash(false);
   render();
 }
 function closeVPage(){
   if (vpagePushed){ vpagePushed = false; history.back(); return; }
-  BV.vpage = false; BV.v = []; setHash(true); render();
+  BV.vpage = false; setHash(true); render();
 }
 async function stepVerse(dir){
   const nums = (BV.chap || []).map(x => x[0]);
@@ -462,26 +487,37 @@ async function stepVerse(dir){
   const rows = book[n.c] || [];
   if (rows.length) go(BV.t, n.b, n.c, [rows[dir > 0 ? 0 : rows.length - 1][0]], { replace:true });
 }
+const VP_TABS = [['orig', 'Язык оригинала'], ['tr', 'Переводы'], ['comm', 'Толкования']];
+/* Панель выбранного стиха внизу экрана (телефон, не перекрывает текст) */
+function verseBar(){
+  if (!narrow() || BV.vpage || !BV.v.length || !BV.chap) return null;
+  const big = (cls, icon, text, onclick, off) => h('button', { type:'button', class:'vb-b ' + cls, disabled:!!off, title:off ? 'Толкования появятся позже' : null, onclick },
+    h('span', { class:'vb-i', 'aria-hidden':'true' }, icon), text);
+  return h('div', { class:'vbar', role:'toolbar', 'aria-label':placeRef(BV.t, BV.b, BV.c, BV.v) },
+    h('div', { class:'vb-ref', text:placeRef(BV.t, BV.b, BV.c, BV.v) }),
+    h('div', { class:'vb-row' },
+      big('vb-an', 'αβ', 'Анализ', () => openVPage('orig')),
+      big('vb-comm', '¶', 'Толкования', null, true),
+      big('vb-copy', h('span', { html:ICON.copy }), 'Копировать', () => copySel())));
+}
 function versePage(){
   if (!BV.vpage || !narrow()) return null;
-  const place = mainPlace(), map = new Map(BV.chap || []);
+  const place = mainPlace(), map = new Map(BV.chap || []), tab = BV.vtab === 'tr' ? 'tr' : 'orig';
   return h('div', { class:'vpage', role:'dialog', 'aria-label':'Стих' },
     h('div', { class:'vp-top' },
       h('div', { class:'vp-bar' },
-        h('button', { type:'button', class:'vp-back', onclick:closeVPage }, '‹ Глава'),
+        h('button', { type:'button', class:'nav-btn vp-back', 'aria-label':'Назад к тексту', onclick:closeVPage }, '‹'),
+        h('span', { class:'vp-ref', text:place ? placeRef(BV.t, BV.b, BV.c, BV.v) : '' }),
         h('div', { class:'sp' }),
         h('button', { type:'button', class:'nav-btn', 'aria-label':'Предыдущий стих', onclick:() => stepVerse(-1) }, '‹'),
-        h('span', { class:'vp-ref', text:place ? BV.c + ':' + formatSel(BV.v) : '' }),
         h('button', { type:'button', class:'nav-btn', 'aria-label':'Следующий стих', onclick:() => stepVerse(1) }, '›')),
+      h('div', { class:'seg vp-tabs', role:'group', 'aria-label':'Что показать' }, VP_TABS.map(([m, name]) =>
+        h('button', { type:'button', class:'seg-b' + (tab === m ? ' on' : ''), 'aria-pressed':String(tab === m), disabled:m === 'comm',
+          title:m === 'comm' ? 'Толкования появятся позже' : null, onclick:() => { BV.vtab = m; repaintSides(); } }, name))),
       h('div', { class:'vp-verse' },
-        h('div', { class:'vp-name', text:(place ? placeRef(BV.t, BV.b, BV.c, BV.v) + ' · ' : '') + trLabel(BV.t) }),
-        h('p', { class:'vp-text', lang:TR.byId[BV.t].books, text:place && BV.chap ? BV.v.map(n => map.get(n) || '—').join(' ') : 'Загружаю…' }))),
-    place ? h('div', { class:'vp-body' },
-      h('div', { class:'chips vp-tools' }, h('button', { type:'button', class:'btn primary', onclick:copySel }, 'Копировать'), h('div', { class:'sp' }),
-        h('div', { class:'seg vp-tabs', role:'group', 'aria-label':'Что показать' }, [['tr', 'Переводы'], ['orig', 'Язык оригинала']].map(([m, name]) =>
-          h('button', { type:'button', class:'seg-b' + ((BV.vtab || 'tr') === m ? ' on' : ''), 'aria-pressed':String((BV.vtab || 'tr') === m),
-            onclick:() => { BV.vtab = m; repaintSides(); } }, name)))),
-      BV.vtab === 'orig' ? origBody(place) : verseList(place)) : null);
+        h('p', { class:'vp-text', lang:TR.byId[BV.t].books, text:place && BV.chap ? BV.v.map(n => map.get(n) || '—').join(' ') : 'Загружаю…' }),
+        h('div', { class:'vp-name', text:trLabel(BV.t) }))),
+    place ? h('div', { class:'vp-body' }, tab === 'orig' ? origBody(place) : verseList(place)) : null);
 }
 window.matchMedia('(max-width:760px)').addEventListener('change', () => {
   if (AUTH.mode !== 'in') return;
