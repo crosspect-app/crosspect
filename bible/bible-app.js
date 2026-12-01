@@ -152,6 +152,7 @@ function render(){
     BV.sheet ? sheetEl() : null, popEl(), BV.menu ? userMenu() : null].filter(Boolean));
   document.body.classList.toggle('at-verse', !!document.querySelector('.vpage'));
   document.querySelectorAll('.win.side .wb, .vpage').forEach((el, i) => { el.scrollTop = sideKeep[i] || 0; });
+  applyAnchor();
   const s2 = winBody();
   if (s2) s2.scrollTop = keep;
   window.scrollTo(0, pageKeep);

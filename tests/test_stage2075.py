@@ -196,3 +196,39 @@ def test_phone_menu_opens_original(browser, base_url):
     pg.wait_for_selector(".vpage .cmp-row")
     assert not pg.errors, pg.errors
     ctx.close()
+
+
+def test_screen_does_not_jump(browser, base_url):
+    """Деян 23:5, φημί: «отвечать» сужает список до одного места — чип остаётся на том же месте экрана;
+    нажатие на место переводит основное окно, а разбор слова, фильтр и строка места остаются на месте (Виталий, 1 декабря)."""
+    ctx, pg = open_orig(browser, base_url, "#t=ru&b=44&c=23&v=5")
+    win = pg.locator(".win.side")
+    win.locator(".il-w", has_text="ἔφη").click()
+    pg.wait_for_selector(".win.side .pl-list .pl")
+    loaded = "![...document.querySelectorAll('.win.side .pl-text')].some(p => p.textContent === 'Загружаю…')"
+    pg.wait_for_function(loaded)
+    chip = win.get_by_role("button", name="отвечать 1", exact=True)
+    pg.evaluate("document.querySelector('.win.side .wb').scrollTop = 260")
+    y0 = chip.bounding_box()["y"]
+    chip.click()
+    assert win.locator(".pl-list .pl").count() == 1
+    pg.wait_for_function(loaded)
+    y1 = pg.evaluate("[...document.querySelectorAll('.win.side .pl-how .chip')].find(b => b.textContent.startsWith('отвечать')).getBoundingClientRect().top")
+    assert abs(y1 - y0) < 2
+    win.get_by_role("button", name="отвечать 1", exact=True).click()       # снова все места
+    win.get_by_role("button", name="сказать 44", exact=True).click()
+    row = win.locator(".pl-list .pl").nth(2)
+    row.scroll_into_view_if_needed()
+    ry = row.bounding_box()["y"]
+    ref = row.locator(".pl-ref").inner_text()
+    row.locator(".pl-go").click()
+    pg.wait_for_function("BV.b !== 44 || BV.c !== 23")
+    pg.wait_for_selector(".win.side .pl.on")
+    pg.wait_for_timeout(300)
+    assert win.locator(".wc-lemma").inner_text() == "φημί"                   # разбор слова остался
+    assert win.get_by_role("button", name="сказать 44", exact=True).get_attribute("aria-pressed") == "true"
+    on = win.locator(".pl.on")
+    assert on.locator(".pl-ref").inner_text() == ref and abs(on.bounding_box()["y"] - ry) < 3
+    assert win.locator(".il-w.on").count() == 1                              # то же слово в новом стихе выбрано
+    assert not pg.errors, pg.errors
+    ctx.close()

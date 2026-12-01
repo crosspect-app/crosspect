@@ -429,6 +429,7 @@ function repaintSides(){
   });
   const page = document.querySelector('.vpage');
   if (page){ const top = page.scrollTop, nu = versePage(); if (nu){ page.replaceWith(nu); nu.scrollTop = top; } }
+  applyAnchor();
   alignSoon();
   if (findRedraw) findRedraw();
 }

@@ -5,7 +5,7 @@
    «как переведено» в Синодальном и все места слова. Данные — data/orig/ (tools/orig_data.py):
    b<книга>.json — оригинал по стихам (нумерация MACULA) и сдвиги к Синодальному, r<книга>.json — Синодальный по словам,
    lex-g/h.json — словарь, morph-g/h.json — формы, c-<g|h>-<0..63>.json — места слова. Устройство — docs/arch/bible.md */
-const ORIG = { cache:{}, sel:null, filt:{ tr:null, form:false, book:0 }, more:40 };
+const ORIG = { cache:{}, sel:null, filt:{ tr:null, form:false, book:0 }, more:40, open:'', anchor:null };
 const ORIG_MAX_VERSES = 20;
 const ORIG_PLACES_MAX = 7000;   // как PLACES_MAX в tools/orig_data.py
 const SYN = 'ru';   // Синодальный: к нему привязаны слова подстрочника
@@ -14,6 +14,26 @@ const origFile = name => fetch(BV_DATA + 'orig/' + name + '.json?v=' + BV_BUILD)
 const origNow = name => ready(ORIG.cache, name, () => origFile(name));
 const origFailed = name => !!FAILED[name];
 const langOf = b => b >= 40 ? 'g' : 'h';
+
+/* Экран не «едет» (Виталий, 1 декабря): элемент, на который нажали (data-anchor), после перерисовок стоит там же,
+   где был, — окно докручивается на разницу. Перерисовок бывает несколько (переход основного окна, догрузка книги),
+   поэтому выравниваем при каждой в течение короткого времени после нажатия */
+function stay(e, fn, ms){
+  const el = e && e.currentTarget && e.currentTarget.closest && e.currentTarget.closest('[data-anchor]');
+  if (el) ORIG.anchor = { id:el.dataset.anchor, top:el.getBoundingClientRect().top, until:Date.now() + (ms || 1500) };
+  const list = document.querySelector('.orig .pl-list');      // фильтр укоротил список — низ окна не подтягивается
+  if (list) ORIG.minList = Math.max(ORIG.minList || 0, list.offsetHeight);
+  fn();
+  applyAnchor();
+}
+function applyAnchor(){
+  const a = ORIG.anchor;
+  if (!a) return;
+  if (Date.now() > a.until){ ORIG.anchor = null; return; }
+  const el = document.querySelector('[data-anchor="' + a.id + '"]');
+  const sc = el && el.closest('.wb, .vpage');
+  if (sc) sc.scrollTop += el.getBoundingClientRect().top - a.top;
+}
 
 /* Синодальный стих → стихи оригинала (по сдвигам «s» книги) */
 function synInverse(book){
@@ -179,7 +199,7 @@ function interlinear(b, book, k, lang, morph, sel){
       const p = w[3][mainPart(w, lang)], m = morph[p[1]];
       const on = sel && sel.k === k && sel.i === i;
       return h('button', { type:'button', class:'il-w' + (on ? ' on' : '') + (w[2] ? '' : ' nr'), 'aria-pressed':String(!!on),
-        onclick:() => pickWord(b, k, i) },
+        'data-anchor':'w-' + k + '-' + i, onclick:e => stay(e, () => pickWord(b, k, i)) },
         h('span', { class:'o', lang:lang === 'g' ? 'grc' : 'he', text:w[0] }),
         h('span', { class:'x', dir:'ltr', text:w[1] }),
         h('span', { class:'r', dir:'ltr', text:w[2] || '—' }),
@@ -189,14 +209,28 @@ function interlinear(b, book, k, lang, morph, sel){
 function pickWord(b, k, i){
   const same = ORIG.sel && ORIG.sel.b === b && ORIG.sel.k === k && ORIG.sel.i === i;
   ORIG.sel = same ? null : { b, k, i, part:null };
-  ORIG.filt = { tr:null, form:false, book:0 }; ORIG.more = 40;
+  ORIG.filt = { tr:null, form:false, book:0 }; ORIG.more = 40; ORIG.open = ''; ORIG.minList = 0;
   repaintSides();
 }
-function pickPart(j){ ORIG.sel.part = j; ORIG.filt = { tr:null, form:false, book:0 }; ORIG.more = 40; repaintSides(); }
+function pickPart(j){ ORIG.sel.part = j; ORIG.filt = { tr:null, form:false, book:0 }; ORIG.more = 40; ORIG.open = ''; ORIG.minList = 0; repaintSides(); }
+/* Нажали на место: основное окно переходит туда, а разбор того же слова, фильтры и список остаются — выбранным становится
+   это же слово в новом стихе; строка места остаётся там, где была на экране */
+function openPlace(e, p, target){
+  const [b, c, v, wi] = p;
+  stay(e, () => {
+    const cur = ORIG.sel && origNow('b' + ORIG.sel.b), w = cur && cur.v[ORIG.sel.k] && cur.v[ORIG.sel.k][ORIG.sel.i];
+    const lex = w && ORIG.sel.part != null ? w[3][ORIG.sel.part][0] : null;
+    ORIG.sel = { b, k:c + ':' + v, i:wi, part:null, lex };
+    ORIG.open = b + ':' + c + ':' + v + ':' + wi;
+    goPlace(target);
+  }, 4000);
+}
 
 /* ----- карточка слова ----- */
 function wordCard(book, sel, lang, lex, morph){
-  const w = book.v[sel.k][sel.i], pj = sel.part == null ? mainPart(w, lang) : sel.part, p = w[3][pj];
+  const w = book.v[sel.k][sel.i];
+  if (sel.part == null && sel.lex != null){ const j = w[3].findIndex(q => q[0] === sel.lex); if (j >= 0) sel.part = j; }
+  const pj = sel.part == null ? mainPart(w, lang) : sel.part, p = w[3][pj];
   const L = lex[p[0]] || [], m = morph[p[1]], f = formFull(m, lang);
   const [lemma, tr, strong, ru, n] = L;
   const row = (name, ...body) => h('div', { class:'wc-row' }, h('span', { class:'wc-k', text:name }), h('div', { class:'wc-v' }, body));
@@ -204,7 +238,7 @@ function wordCard(book, sel, lang, lex, morph){
   const refs = (p[3] || '').split(' ').filter(Boolean).map(r => refWord(book, r)).filter(Boolean);
   return h('article', { class:'wc', 'aria-label':'Слово ' + lemma },
     lang === 'h' && w[3].length > 1 ? h('div', { class:'wc-parts', dir:'rtl' }, w[3].map((q, j) =>
-      h('button', { type:'button', class:'chip' + (j === pj ? ' on' : ''), 'aria-pressed':String(j === pj), onclick:() => pickPart(j) },
+      h('button', { type:'button', class:'chip' + (j === pj ? ' on' : ''), 'aria-pressed':String(j === pj), 'data-anchor':'part-' + j, onclick:e => stay(e, () => pickPart(j)) },
         h('span', { lang:'he', text:q[4] || '' }), ' ', h('small', { dir:'ltr', text:(lex[q[0]] || [])[3] || '' })))) : null,
     h('header', { class:'wc-h' },
       h('span', { class:'wc-lemma', lang:lang === 'g' ? 'grc' : 'he', text:lemma }),
@@ -235,7 +269,7 @@ function places(L, li, mi, lang, morph){
   const how = tops && tops.length ? h('div', { class:'pl-how' },
     h('div', { class:'pl-sub', text:'Как переведено в Синодальном' }),
     h('div', { class:'chips' }, tops.map(([word, c], j) => h('button', { type:'button', class:'chip' + (ORIG.filt.tr === j ? ' on' : ''), 'aria-pressed':String(ORIG.filt.tr === j),
-      onclick:() => { ORIG.filt.tr = ORIG.filt.tr === j ? null : j; ORIG.more = 40; repaintSides(); } }, word, h('small', { text:' ' + c })))),
+      'data-anchor':'tr-' + j, onclick:e => stay(e, () => { ORIG.filt.tr = ORIG.filt.tr === j ? null : j; ORIG.more = 40; repaintSides(); }) }, word, h('small', { text:' ' + c })))),
     total - rendered > 0 ? h('p', { class:'pl-note', text:'Без отдельного слова в переводе или не размечено: ' + (total - rendered) + '.' }) : null) : null;
   if (total > ORIG_PLACES_MAX) return [head, how, h('p', { class:'cmp-msg', text:'Слово служебное и встречается очень часто, поэтому список мест не показываем.' })];
   if (origFailed('c-' + lang + '-' + (li % 64))) return [head, how, h('p', { class:'cmp-msg', text:'Не удалось загрузить места.' })];
@@ -252,13 +286,13 @@ function places(L, li, mi, lang, morph){
     h('div', { class:'pl-filt' },
       h('div', { class:'seg', role:'group', 'aria-label':'Формы' }, [[false, 'Все формы'], [true, 'Эта форма']].map(([v, name]) =>
         h('button', { type:'button', class:'seg-b' + (ORIG.filt.form === v ? ' on' : ''), 'aria-pressed':String(ORIG.filt.form === v),
-          onclick:() => { ORIG.filt.form = v; ORIG.more = 40; repaintSides(); } }, name))),
+          'data-anchor':'form-' + v, onclick:e => stay(e, () => { ORIG.filt.form = v; ORIG.more = 40; repaintSides(); }) }, name))),
       books.size > 1 ? h('div', { class:'chips pl-books' }, Array.from(books).sort((a, b) => bookPos(a[0]) - bookPos(b[0])).map(([b, c]) =>
         h('button', { type:'button', class:'chip' + (ORIG.filt.book === b ? ' on' : ''), 'aria-pressed':String(ORIG.filt.book === b),
-          onclick:() => { ORIG.filt.book = ORIG.filt.book === b ? 0 : b; ORIG.more = 40; repaintSides(); } }, shortBook(b), h('small', { text:' ' + c })))) : null),
+          'data-anchor':'bk-' + b, onclick:e => stay(e, () => { ORIG.filt.book = ORIG.filt.book === b ? 0 : b; ORIG.more = 40; repaintSides(); }) }, shortBook(b), h('small', { text:' ' + c })))) : null),
     h('div', { class:'pl-count', text:list.length === all.length ? 'Все места: ' + all.length : 'Мест: ' + list.length + ' из ' + all.length }),
-    h('ol', { class:'pl-list' }, shown.map(p => placeRow(p, lang, morph))),
-    list.length > shown.length ? h('button', { type:'button', class:'btn pl-more', onclick:() => { ORIG.more += 60; repaintSides(); } }, 'Показать ещё') : null];
+    h('ol', { class:'pl-list', style:ORIG.minList ? 'min-height:' + ORIG.minList + 'px' : '' }, shown.map(p => placeRow(p, lang, morph))),
+    list.length > shown.length ? h('button', { type:'button', class:'btn pl-more', 'data-anchor':'more', onclick:e => stay(e, () => { ORIG.more += 60; repaintSides(); }) }, 'Показать ещё') : null];
 }
 function times(n){ const a = n % 100, b = n % 10; return a > 10 && a < 20 ? 'раз' : b > 1 && b < 5 ? 'раза' : 'раз'; }
 const bookPos = b => { const all = BOOK_ORDER_OT.concat(BOOK_ORDER_NT), i = all.indexOf(b); return i < 0 ? b : i; };
@@ -277,8 +311,9 @@ function placeRow(p, lang, morph){
   }
   const rv = origNow('r' + b), words = rv && rv[sk];
   const hl = new Set(segs || []);
-  return h('li', { class:'pl' },
-    h('button', { type:'button', class:'pl-go', title:'Открыть в тексте', onclick:() => goPlace(target) },
+  const id = b + ':' + c + ':' + v + ':' + p[3];
+  return h('li', { class:'pl' + (ORIG.open === id ? ' on' : ''), 'data-anchor':'pl-' + id },
+    h('button', { type:'button', class:'pl-go', title:'Открыть в тексте', onclick:e => openPlace(e, p, target) },
       h('span', { class:'pl-ref', text:ref }), h('span', { class:'pl-m', text:formShort(morph[mi], lang) })),
     h('p', { class:'pl-text' }, words ? words.map((t, j) => hl.has(j) ? h('mark', { text:t }) : t)
       : origFailed('r' + b) ? 'Не удалось загрузить текст.' : !sk ? 'В Синодальном этого стиха нет.' : 'Загружаю…'));
