@@ -42,6 +42,11 @@ const spanRef = (A, c1, v1, c2, v2) => {
   return c1 + ':' + (v1 === v2 ? v1 : v1 + '–' + v2);
 };
 const bookOf = w => w && w.pin ? w.pin.b : BV.b;
+/* Типографика длинных текстов: неразрывный пробел после коротких слов и перед тире, диапазон «13–17» не рвётся */
+function typo(s){
+  const short = /(^|[\s(«\u00a0])([А-Яа-яЁёA-Za-z]{1,2}|гл\.|ст\.|[А-ЯЁ]\.|[IVX]{1,4})\s/g;
+  return s.replace(short, '$1$2\u00a0').replace(short, '$1$2\u00a0').replace(/\s—/g, '\u00a0—').replace(/(\d)–(\d)/g, '$1\u2060–\u2060$2');
+}
 
 /* «Вы здесь»: выделенное в основном окне (в нумерации Синодального) или вся текущая глава */
 function bookHere(b){
@@ -257,7 +262,7 @@ function bookIntro(b){
   const info = bookInfoNow(b), A = bookAxis(b);
   const count = A ? A.chs.length + ' ' + plural(A.chs.length, 'глава', 'главы', 'глав') + ', ' + A.total + ' ' + plural(A.total, 'стих', 'стиха', 'стихов') : '';
   const facts = info && info.facts && info.facts.length
-    ? h('dl', { class:'bk-facts' }, info.facts.map(([k, t]) => [h('dt', { text:k }), h('dd', { text:t })]))
+    ? h('dl', { class:'bk-facts' }, info.facts.map(([k, t]) => [h('dt', { text:k }), h('dd', { text:typo(t) })]))
     : info === undefined ? h('p', { class:'cmp-msg', text:'Загружаю…' }) : info === null ? bookMsg(b, null) : h('p', { class:'cmp-msg', text:'Сведений об этой книге пока нет.' });
   return h('div', { class:'bk-intro' },
     h('div', { class:'bk-title' }, h('div', { class:'bk-name', text:headBook(BV.t, b) }), count ? h('div', { class:'bk-count', text:count }) : null),
@@ -449,18 +454,25 @@ function bookColumn(b){
   const cover = lanes.filter(l => l.cover && l.id !== 'ch'), fine = cover.length ? cover[cover.length - 1] : lanes[0], bands = cover.slice(0, -1);
   const rows = packRows(fine.items, A).placed;
   let y = 0;
-  rows.forEach(r => { r.y = y; r.h = Math.max(46, Math.round((r.e - r.s) * 1.3)); y += r.h; });
-  const yOf = x => { const r = rows.find(q => q.s <= x && x < q.e) || rows[rows.length - 1]; return r.y + (Math.min(x, r.e) - r.s) / (r.e - r.s) * r.h; };
   const marks = lanes.filter(l => ['signs', 'iam', 'feasts'].includes(l.id) || l.own);
+  /* метки строки: знамения, «Я есмь», праздники, свои темы, которые начинаются в ней (не повторяя название строки) */
+  rows.forEach(r => {
+    r.tags = [];
+    marks.forEach(l => l.items.forEach(it => {
+      const s = ax(A, it[0], it[1]);
+      if (s >= r.s && s < r.e && !it[6] && it[4] !== r.it[4]) r.tags.push(h('span', { class:'kc-tag ' + (l.own ? 'own' : l.id), text:it[4] }));
+    }));
+  });
+  rows.forEach(r => { const tagW = r.tags.reduce((sum, t) => sum + t.textContent.length * 7.4 + 26, 0), tagLines = Math.ceil(tagW / 260);
+    r.h = Math.max(46 + tagLines * 30 + (r.it[4].length > 26 ? 18 : 0), Math.round((r.e - r.s) * 1.3)); r.y = y; y += r.h; });
+  const yOf = x => { const r = rows.find(q => q.s <= x && x < q.e) || rows[rows.length - 1]; return r.y + (Math.min(x, r.e) - r.s) / (r.e - r.s) * r.h; };
   const bandW = 26;
   const bandCols = bands.map((l, k) => h('div', { class:'kc-band ' + l.id, style:'left:' + (k * (bandW + 3)) + 'px;width:' + bandW + 'px;height:' + y + 'px' },
     packRows(l.items, A).placed.map(p => h('button', { type:'button', class:'kc-b' + (here && p.s < he && p.e > hs ? ' here' : ''), style:'top:' + yOf(p.s) + 'px;height:' + (rowEnd(rows, p.e - 1) - yOf(p.s)) + 'px',
       title:p.it[4] + ' · ' + spanRef(A, p.it[0], p.it[1], p.it[2], p.it[3]), onclick:() => tlGo(b, A, p.it) }, h('span', { text:p.it[4] })))));
   const left = bands.length * (bandW + 3);
   const rowEls = rows.map(r => {
-    const [c1, v1, c2, v2, label] = r.it, on = here && r.s < he && r.e > hs;
-    const tags = [];
-    marks.forEach(l => l.items.forEach(it => { const s = ax(A, it[0], it[1]); if (s >= r.s && s < r.e && !it[6]) tags.push(h('span', { class:'kc-tag ' + (l.own ? 'own' : l.id), text:it[4] })); }));
+    const [c1, v1, c2, v2, label] = r.it, on = here && r.s < he && r.e > hs, tags = r.tags;
     return h('button', { type:'button', class:'kc-row' + (on ? ' here' : ''), style:'top:' + r.y + 'px;height:' + r.h + 'px;left:' + left + 'px', onclick:() => tlGo(b, A, r.it, fine.id === 'ch') },
       h('span', { class:'kc-l' }, fine.id === 'ch' ? 'Глава ' + label : label, h('small', { text:' ' + spanRef(A, c1, v1, c2, v2) })),
       tags.length ? h('span', { class:'kc-tags' }, tags) : null);

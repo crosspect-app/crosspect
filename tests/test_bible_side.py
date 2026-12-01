@@ -132,9 +132,9 @@ def test_side_follows_main(side):
 
 def test_each_kind_once_and_remembered(side):
     side.get_by_role("button", name="＋ Окно").click()
-    assert side.locator(".pop .tr-row").all_inner_texts()[0].startswith("Анализ")   # «Переводы» уже открыты
-    assert side.locator(".pop .tr-row").count() == 1
-    side.locator(".pop .tr-row").click()
+    rows = side.locator(".pop .tr-row").all_inner_texts()   # «Переводы» уже открыты; «О книге» — с этапа 20.7.8
+    assert len(rows) == 2 and rows[0].startswith("Анализ") and rows[1].startswith("О книге")
+    side.locator(".pop .tr-row", has_text="Анализ").click()
     assert side.eval_on_selector_all(".win.side", "els => els.map(e => e.getAttribute('aria-label'))") == ["Переводы", "Анализ"]
     assert side.get_by_role("button", name="＋ Окно").count() == 0
     side.reload()
@@ -143,7 +143,8 @@ def test_each_kind_once_and_remembered(side):
     side.locator(".win.side").first.get_by_role("button", name="Закрыть окно").click()
     assert side.locator(".win.side").count() == 1
     side.get_by_role("button", name="＋ Окно").click()
-    assert side.locator(".pop .tr-row").count() == 1 and side.locator(".pop .tr-row").inner_text().startswith("Переводы")
+    rows = side.locator(".pop .tr-row").all_inner_texts()
+    assert len(rows) == 2 and rows[0].startswith("Переводы") and rows[1].startswith("О книге")
 
 
 def test_pin_and_return(side):

@@ -196,7 +196,7 @@ function topBar(){
       h('span', { class:'bt-tr-full', text:trLabel(BV.t) }), h('span', { class:'bt-tr-abbr', text:(TR.byId[BV.t] || {}).abbr || trLabel(BV.t) }), h('span', { class:'caret', text:'▾' })),
     h('button', { type:'button', class:'bt-aa', 'aria-haspopup':'dialog', 'aria-label':'Размер и вид текста', onclick:() => openPop('aa') }, 'Aa'),
     narrow() ? null : h('button', { type:'button', class:'bt-btn bt-view' + (BV.pop && BV.pop.kind === 'aa' ? ' open' : ''), 'aria-haspopup':'dialog', title:'Строки и стихи', onclick:() => openPop('aa') }, 'Вид'),
-    narrow() || !freeKinds().length ? null : h('button', { type:'button', class:'bt-btn wh-add' + (BV.pop && BV.pop.kind === 'win' ? ' open' : ''), 'aria-haspopup':'dialog', onclick:() => openPop('win') }, '＋ Окно'),
+    narrow() || !freeKinds().length || SIDE.wins.length >= MAX_SIDES ? null : h('button', { type:'button', class:'bt-btn wh-add' + (BV.pop && BV.pop.kind === 'win' ? ' open' : ''), 'aria-haspopup':'dialog', onclick:() => openPop('win') }, '＋ Окно'),
     h('button', { type:'button', class:'bt-user', title:me.email || '', 'aria-label':'Аккаунт', onclick:() => { BV.menu = !BV.menu; BV.pop = null; render(); } }, letter));
 }
 function userMenu(){
@@ -205,6 +205,7 @@ function userMenu(){
     h('div', { class:'umenu', role:'menu' },
       h('div', { class:'umenu-mail', text:(AUTH.user || {}).email || '' }),
       h('a', { class:'umenu-item', role:'menuitem', href:'../#list' }, 'Конспекты'),
+      h('button', { type:'button', class:'umenu-item', role:'menuitem', onclick:() => openSheet('src') }, 'Источники'),
       h('button', { type:'button', class:'umenu-item', role:'menuitem', onclick:() => { BV.menu = false; signOut(); } }, 'Выйти')));
 }
 
@@ -316,17 +317,37 @@ function scrollToSel(top){
 function scrollTop(){ const s = winBody(); if (s) s.scrollTop = 0; window.scrollTo(0, 0); }
 
 /* ----- Окно выбора перевода (книга и глава — bible-nav.js) ----- */
-function openSheet(kind){   // tr | add (перевод в список режима «Стих»)
+function openSheet(kind){   // tr | add (перевод в список режима «Стих») | src («Источники», 20.7.8)
   BV.sheet = { kind }; BV.menu = false; BV.pop = null; render();
 }
 function closeSheet(){ BV.sheet = null; render(); }
 function sheetEl(){
+  if (BV.sheet.kind === 'src') return sourcesSheet();
   const adding = BV.sheet.kind === 'add', title = adding ? 'Добавить перевод' : 'Перевод';
   return h('div', { class:'sheet-wrap', onclick:e => { if (e.target === e.currentTarget) closeSheet(); } },
     h('div', { class:'sheet tr', role:'dialog', 'aria-label':title },
       h('div', { class:'sh-head' }, h('h2', { text:title }), h('div', { class:'sp' }),
         h('button', { type:'button', class:'sh-x', 'aria-label':'Закрыть', onclick:closeSheet }, '✕')),
       h('div', { class:'sh-body' }, trList(adding))));
+}
+/* «Источники» (этап 20.7.8): авторство данных — условие CC BY 4.0 для MACULA и STEPBible (docs/LICENSES.md) */
+const CC_BY = 'https://creativecommons.org/licenses/by/4.0/deed.ru';
+const SOURCES = [
+  ['Переводы Библии', 'Тексты переводов — с разрешения правообладателей.'],
+  ['Язык оригинала', 'MACULA Greek (Nestle 1904) и MACULA Hebrew (WLC) — Clear Bible, Biblica.', 'https://github.com/Clear-Bible', CC_BY],
+  ['Значения слов', 'Краткие словари TBESG и TBESH — STEPBible, Tyndale House, Кембридж. Значения переведены на русский для Crosspect.', 'https://github.com/STEPBible/STEPBible-Data', CC_BY],
+  ['Слова Синодального перевода', 'Синодальный перевод с номерами Стронга, разметка В. Столярского.'],
+  ['Толкования', '«Толковая Библия» преемников А. П. Лопухина, 1904–1913.'],
+  ['О книге', 'Сведения и структура книг составлены для Crosspect; ключевые слова посчитаны по MACULA.'],
+];
+function sourcesSheet(){
+  return h('div', { class:'sheet-wrap', onclick:e => { if (e.target === e.currentTarget) closeSheet(); } },
+    h('div', { class:'sheet tr src', role:'dialog', 'aria-label':'Источники' },
+      h('div', { class:'sh-head' }, h('h2', { text:'Источники' }), h('div', { class:'sp' }),
+        h('button', { type:'button', class:'sh-x', 'aria-label':'Закрыть', onclick:closeSheet }, '✕')),
+      h('div', { class:'sh-body' }, h('dl', { class:'src-list' }, SOURCES.map(([k, t, url, lic]) => [h('dt', { text:k }),
+        h('dd', null, typo(t), url ? [' ', h('a', { href:url, target:'_blank', rel:'noopener', text:'Данные на GitHub' })] : null,
+          lic ? [' · ', h('a', { href:lic, target:'_blank', rel:'noopener', text:'CC BY 4.0' })] : null)])))));
 }
 function trList(adding){
   return TR.groups.map(([g, name]) => {
