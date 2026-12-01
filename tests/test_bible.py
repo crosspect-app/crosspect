@@ -33,7 +33,8 @@ def bible_page(browser, base_url, *, user=None, members=None, admins=("admin@x.p
     pg = ctx.new_page()
     pg.errors = []
     pg.on("pageerror", lambda e: pg.errors.append(str(e)))
-    pg.on("console", lambda m: pg.errors.append(m.text) if m.type == "error" else None)
+    # «downloadable font: STAT…» — Firefox ворчит на таблицу в Noto Sans Hebrew, шрифт при этом работает
+    pg.on("console", lambda m: pg.errors.append(m.text) if m.type == "error" and "downloadable font:" not in m.text else None)
     pg.goto(base_url + "/bible/" + hash)
     return ctx, pg
 
