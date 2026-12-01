@@ -1040,6 +1040,17 @@ describe('Библия: окна и списки человека (этап 20.7
     await assertFails(setDoc(doc(db, 'people', PEOPLE.ivan, 'prefs', 'screen'), body()));   // раскладка формы — свой вид
     await assertFails(deleteDoc(ref(db, PEOPLE.ivan)));
   });
+  test('«Под рукой» и размер текста в окнах (20.7.6)', async () => {
+    const db = as('ivan');
+    const tray = [{ t: 'ru', b: 43, c: 19, v: [30] }, { t: 'nrt', b: 40, c: 5, v: [37, 38] }];
+    await assertSucceeds(setDoc(ref(db, PEOPLE.ivan), body({ bible: { ...bible, tray, trayFull: true, trayOpen: false, size: { main: 3, tr: 2, comm: 1 } } })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ bible: { tray: Array(31).fill(tray[0]) } })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ bible: { tray: 'ru' } })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ bible: { trayFull: 'да' } })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ bible: { trayOpen: 1 } })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ bible: { size: 2 } })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ bible: { size: { main: 2, other: 1 } } })));
+  });
 });
 
 describe('ссылка для оператора', () => {

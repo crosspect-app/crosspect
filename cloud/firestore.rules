@@ -467,13 +467,18 @@ service cloud.firestore {
       return d.keys().hasAll(['bible', 'updatedAt'])
         && d.keys().hasOnly(['bible', 'updatedAt'])
         && d.bible is map
-        && d.bible.keys().hasOnly(['wins', 'cmp', 'w', 'diff', 'sync', 'recent'])
+        && d.bible.keys().hasOnly(['wins', 'cmp', 'w', 'diff', 'sync', 'recent', 'tray', 'trayFull', 'trayOpen', 'size'])
         && (!('wins' in d.bible) || (d.bible.wins is list && d.bible.wins.size() <= 2))
         && (!('cmp' in d.bible) || (d.bible.cmp is list && d.bible.cmp.size() <= 40))
         && (!('w' in d.bible) || (d.bible.w is list && d.bible.w.size() <= 3))
         && (!('diff' in d.bible) || d.bible.diff is bool)
         && (!('sync' in d.bible) || d.bible.sync is bool)
         && (!('recent' in d.bible) || (d.bible.recent is list && d.bible.recent.size() <= 8))
+        // «Под рукой» и размер текста в окнах (этап 20.7.6)
+        && (!('tray' in d.bible) || (d.bible.tray is list && d.bible.tray.size() <= 30))
+        && (!('trayFull' in d.bible) || d.bible.trayFull is bool)
+        && (!('trayOpen' in d.bible) || d.bible.trayOpen is bool)
+        && (!('size' in d.bible) || (d.bible.size is map && d.bible.size.keys().hasOnly(['main', 'tr', 'comm'])))
         && d.updatedAt == request.time;
     }
     match /people/{email}/prefs/{doc} {
