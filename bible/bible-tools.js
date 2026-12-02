@@ -128,6 +128,7 @@ window.addEventListener('scroll', () => { progress(); }, { passive:true });
 let alignT = 0;
 const alignSoon = () => { clearTimeout(alignT); alignT = setTimeout(align, 30); };
 function align(){
+  if (typeof BV === 'undefined') return;   // скрипты ещё грузятся (медленная сеть): ResizeObserver сработал раньше bible-app.js
   const main = document.querySelector('.win.main .vt'), sides = Array.from(document.querySelectorAll('.win.side .vt.al'));
   const all = [main].concat(sides).filter(Boolean);
   all.forEach(vt => vt.querySelectorAll('.v[data-v]').forEach(v => { v.style.minHeight = ''; }));
