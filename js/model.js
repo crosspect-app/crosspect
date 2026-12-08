@@ -291,6 +291,7 @@ function normalize(d){
   s.meta = { title:String(dm.title || ''), date:String(dm.date || '') };
   if (dm.firstName != null || dm.lastName != null) Object.assign(s.meta, { firstName:String(dm.firstName || '').trim(), lastName:String(dm.lastName || '').trim() });
   else Object.assign(s.meta, splitPreacher(dm.preacher));
+  if (dm.noAuthor === true && !preacherKey(s.meta)) s.meta.noAuthor = true;   // «Без автора» (этап 10.9.6.8); есть имя — пометки нет
   // серия и свой формат фона (этап 10): id из таблицы серий и форматов; нет — «Свободная тема» и «По умолчанию»
   if (typeof dm.series === 'string' && dm.series) s.meta.series = dm.series.slice(0, 64);
   if (typeof dm.format === 'string' && dm.format) s.meta.format = dm.format.slice(0, 64);

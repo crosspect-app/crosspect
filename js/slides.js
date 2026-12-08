@@ -56,6 +56,10 @@ function emptyState(){
 /* ----- Что показывать вместо слайда у картинки, видео и свободного слайда ----- */
 function mediaInfo(b, n){
   const name = cleanName(b.name), d = (b.desc || '').trim();
+  if (b.type === 'image' && picOn(b)){   // этап 10.9.6.8: слайд собран — что на нём, а не «ещё не загрузили»; надписи слайда — строками
+    const k = picCount(b);
+    return { icon:'image', name, title:k > 1 ? 'Картинок: ' + k : k ? 'Картинка загружена' : 'Текст на слайде', lines:picItems(b).filter(l => l.kind === 'text').map(l => String(l.text || '').trim()), short:'' };
+  }
   if (b.type === 'image' && b.mode === 'upload') return { icon:'image', name, title:'Картинку ещё не загрузили', lines:[], short:'Нет картинки' };   // этап 10.9.1; с картинкой — слайд
   if (b.type === 'image') return { icon:'image', name, title:'Картинку сделает редактор', lines:[d], short:d || 'Попросили редактора' };   // этап 10.9.2: «Попросить редактора»
   if (b.type === 'video'){
@@ -404,7 +408,8 @@ function stepSel(d){
    Собирается заново только при выборе другого слайда; слайд раскладывается сразу (без пустого кадра).
    Тот же слайд (правка, сохранение, вход в правку и выход) — syncStage: панель над слайдом, раскладка на месте, «Текст к слайду» — если изменился */
 function renderStage(){
-  const b = curBlock(); stageEl.innerHTML = ''; stageEl._id = null; if (!b) return;
+  const b = curBlock(), prev = stageEl.querySelector('.stage-hold') || stageEl.querySelector('.stage-slide > .sl');
+  stageEl.innerHTML = ''; stageEl._id = null; if (!b) return;
   const n = slideNums()[b.id];
   stageEl.className = 'stage t-' + b.type;
   stageEl.style.setProperty('--tc', 'var(--c-' + b.type + ')');
@@ -412,7 +417,26 @@ function renderStage(){
     h('div', { class:'stage-view' }, stageVisual(b, n), h('div', { class:'stage-info' })),
     TYPES[b.type].slide ? speechBox(b) : null);
   stageEl._id = b.id; stageEl._fp = thumbFp(b);
-  if (PREVIEW[b.type]){ clearTimeout(previewTimers[b.id]); runPreview(b); }
+  if (slideDrawn(b)){ clearTimeout(previewTimers[b.id]); runPreview(b); }   // и картинка — сразу, а не через 90 мс после ResizeObserver (этап 10.9.6.8)
+  stageHold(b, prev);
+}
+/* Этап 10.9.6.8: пока картинка или фото нового слайда не готовы к показу, поверх лежит прежний кадр — иначе на миг виден один фон.
+   Не дольше STAGE_HOLD мс: картинка, которой ещё нет в браузере, может идти из облака долго */
+const STAGE_HOLD = 600;
+function stageHold(b, prev){
+  const box = stageEl.querySelector('.stage-slide'), sl = box && box.querySelector('.sl');
+  if (!prev || !sl || !sl.clientWidth) return;
+  const pics = picItems(b).some(l => l.kind === 'pic'), imgs = () => [...sl.querySelectorAll('.sl-pic img, .sl-photo img')].filter(im => im.getAttribute('src'));
+  if (!pics && !imgs().length) return;
+  if (previewRO) previewRO.unobserve(prev);
+  prev.removeAttribute('data-id'); prev.removeAttribute('aria-label'); prev.setAttribute('aria-hidden', 'true');   // кадр больше не слайд: его не перерисовывают
+  prev.classList.add('stage-hold');
+  box.append(prev);
+  const ready = (async () => {
+    if (pics){ await picReady(b); if (sl.isConnected) picPaint(sl, b); }
+    await Promise.all(imgs().map(im => im.decode().catch(() => {})));
+  })();
+  Promise.race([ready, new Promise(res => setTimeout(res, STAGE_HOLD))]).catch(() => {}).then(() => prev.remove());
 }
 function syncStage(){
   const b = curBlock();

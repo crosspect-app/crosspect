@@ -118,7 +118,7 @@ export function createCloudAPI(fb){
     const m = s.meta || {};
     return JSON.parse(JSON.stringify({
       v: s.v || 2,
-      meta: { title: m.title || '', date: m.date || '', firstName: m.firstName || '', lastName: m.lastName || '',
+      meta: { title: m.title || '', date: m.date || '', firstName: m.firstName || '', lastName: m.lastName || '', ...(m.noAuthor === true ? { noAuthor: true } : {}),   // «Без автора» (этап 10.9.6.8)
         // серия и свой формат фона (этап 10): пусто — «Свободная тема» и «По умолчанию», поля тогда нет
         ...(m.series ? { series: String(m.series) } : {}), ...(m.format ? { format: String(m.format) } : {}) },
       settings: s.settings || {},

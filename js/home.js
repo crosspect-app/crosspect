@@ -111,7 +111,7 @@ const HOME_COLS = [
   { key:'title', label:'Название', cls:'c-title', cell:d => h('span', { class:'pt' },
     h('span', { class:'scard-title' + (d.meta.title ? '' : ' empty'), text:d.meta.title || 'Без названия' }), cloudMark(d), lockMark(d)) },
   { key:'series', label:'Серия', cls:'c-series', show:() => hasSeries(), cell:d => h('span', { class:'muted2', text:seriesName(d.meta.series) || '—' }) },
-  { key:'author', label:'Автор', cls:'c-author', cell:d => h('span', { class:'muted2', text:preacherName(d.meta) || '—' }) },
+  { key:'author', label:'Автор', cls:'c-author', cell:d => h('span', { class:'muted2', text:preacherName(d.meta) }) },
   { key:'slides', label:'Слайдов', cls:'c-slides', title:'Сколько слайдов, без заставок', cell:d => { const n = slideCount(d); return h('span', null, h('span', { class:'c-n', text:String(n) }), h('span', { class:'c-lbl', text:' ' + plural(n, 'слайд', 'слайда', 'слайдов') })); } },
   { key:'status', label:'Статус', cls:'c-status', cell:d => { const st = sermonStatus(d); return h('span', null, h('span', { class:'stchip st-' + st.key, text:st.label })); } }
 ];

@@ -39,7 +39,7 @@ function opSnapshot(s){
         if (b._part) o.part = { k:b._part.k + 1, n:b._part.n, on:b._part.on };
         break;
       case 'thesis': o.html = sanitize(b.text); break;
-      case 'quote': o.html = sanitize(b.text); o.author = quoteAuthor(b);   // снимок для оператора — по-прежнему одной строкой (этап 10.5) o.caption = String(b.caption || ''); break;
+      case 'quote': o.html = sanitize(b.text); o.author = quoteAuthor(b); o.caption = String(b.caption || ''); break;   // снимок для оператора — по-прежнему одной строкой (этап 10.5)
       case 'video': o.name = cleanName(b.name); o.from = String(b.from || ''); o.to = String(b.to || ''); break;
       case 'image': case 'free': o.name = cleanName(b.name); break;
     }
@@ -137,7 +137,7 @@ function opLinkSheet(key){
   const field = h('input', { type:'text', class:'input oplink-url', readonly:'readonly', value:url, 'aria-label':'Ссылка', onfocus:e => e.target.select() });
   w.link.replaceChildren(field,
     h('div', { class:'sheet-foot wrap' },
-      h('button', { type:'button', class:'btn', onclick:() => opCopy(url, false, field) }, ic('dup'), 'Скопировать'),
+      h('button', { type:'button', class:'btn', onclick:() => opCopy(url, false, field, null, opLinkHTML(url)) }, ic('dup'), 'Скопировать'),
       h('button', { type:'button', class:'btn', onclick:() => opCopy(opShareLines(url).join('\n'), false, null, 'Текст скопирован') }, ic('dup'), 'Скопировать с форматом'),
       h('button', { type:'button', class:'btn primary', 'aria-haspopup':tgPeople().length ? 'listbox' : null, onclick:e => opTelegramPick(e.currentTarget, url) }, ic('telegram'), 'В Telegram')));
 }
@@ -203,10 +203,17 @@ function tgOpen(tg){
 }
 
 /* Копировать: после ожидания ответа облака браузер иногда не даёт писать в буфер без нажатия — тогда молча остаётся кнопка «Скопировать ссылку».
-   field — поле со ссылкой (запасной путь: выделить его); без него запасной путь — скрытое поле. okMsg — что написать при успехе */
-async function opCopy(text, quiet, field, okMsg){
+   field — поле со ссылкой (запасной путь: выделить его); без него запасной путь — скрытое поле. okMsg — что написать при успехе.
+   html — то же с оформлением (этап 10.9.6.8): его возьмут почта и документы, остальные — простой текст */
+async function opCopy(text, quiet, field, okMsg, html){
   let ok = false;
-  try { await navigator.clipboard.writeText(text); ok = true; } catch(e){
+  if (html && window.ClipboardItem && navigator.clipboard && navigator.clipboard.write){
+    try {
+      const part = (type, s) => new Blob([s], { type });
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain':part('text/plain', text), 'text/html':part('text/html', html) })]); ok = true;
+    } catch(e){}
+  }
+  if (!ok) try { await navigator.clipboard.writeText(text); ok = true; } catch(e){
     try {
       const f = field || h('textarea', { readonly:'readonly', style:'position:fixed;left:-9999px;top:0' });
       if (!field){ f.value = text; document.body.append(f); }
@@ -226,6 +233,11 @@ function opShareLines(url){
   const lines = [url, OP_LINE, 'Конспект для оператора слайдов', author ? title + ' | ' + author : title];
   if (date) lines.push(date);
   return lines;
+}
+/* Ссылка с подписью «Название — Автор» (этап 10.9.6.8): сервисы сами берут общий заголовок страницы, он у всех ссылок один */
+function opLinkHTML(url){
+  const m = (state && state.meta) || {};
+  return '<a href="' + esc(url) + '">' + esc([String(m.title || '').trim() || 'Без названия', preacherName(m)].filter(Boolean).join(' — ')) + '</a>';
 }
 /* «В Telegram» (этапы 10.1 и 10.1.2): ни у кого в «Людях» нет Telegram — как раньше; есть — список имён по алфавиту, линия и «Другому…» */
 function opTelegramPick(anchor, url){

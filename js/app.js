@@ -252,7 +252,7 @@ function renderTopbar(){
     h('span', { class:'vsep' }),
     h('button', { type:'button', class:'hd-title', title:readOnly() ? 'О проповеди' : 'Изменить название, дату, автора', onclick:() => openMeta() },
       h('span', { class:'hd-name' + (m.title ? '' : ' empty'), text:m.title || 'Без названия' }),
-      h('span', { id:'hd-sub', class:'hd-sub', 'data-meta':[fmtDay(m.date), preacherName(m)].filter(Boolean).join(' · ') || 'Дата и автор не указаны' })),   // в правке — ход сохранения (updateStatus)
+      h('span', { id:'hd-sub', class:'hd-sub', 'data-meta':[fmtDay(m.date), preacherName(m)].filter(Boolean).join(' · ') || (m.noAuthor ? 'Дата не указана' : 'Дата и автор не указаны') })),   // в правке — ход сохранения (updateStatus)
     cloudSermon() ? statusSwitch() : h('span', { class:'stchip st-' + st.key, text:st.label }),   // переключатель статуса (editor.js)
     h('span', { class:'hd-break', 'aria-hidden':'true' }),   // только на телефоне: перенос на вторую строку шапки (css)
     h('div', { class:'grow' }),
@@ -327,7 +327,7 @@ function updateStatus(){
    У нового конспекта окно открывается само, «Отмена» отменяет создание; пока окно не подтвердили, в облако он не уходит
    (metaNew). В просмотре окно открывается только для чтения */
 let metaOpen = false, metaNew = null;   // metaNew — id нового конспекта, у которого «О проповеди» ещё не подтвердили
-const metaMissing = m => [!String(m.title || '').trim() && 'title', !preacherKey(m) && 'author'].filter(Boolean);
+const metaMissing = m => [!String(m.title || '').trim() && 'title', !preacherKey(m) && !m.noAuthor && 'author'].filter(Boolean);
 const META_ERR = { 'title,author':'Укажите название и автора проповеди.', title:'Укажите название проповеди.', author:'Укажите автора проповеди.' };
 function openMeta(){
   const ro = readOnly(), m = state.meta;

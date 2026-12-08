@@ -133,7 +133,7 @@ def test_author_list_and_manual(page):
     assert not page.locator(".author-names").is_visible()
     trig.click()
     items = page.locator(".dd-list button").all_inner_texts()
-    assert items == ["Иван Петров", "Валентин Шух", "Ввести вручную"] and page.locator(".dd-list hr").count() == 1
+    assert items == ["Иван Петров", "Валентин Шух", "Без автора", "Ввести вручную"] and page.locator(".dd-list hr").count() == 1
     page.locator(".dd-list button", has_text="Валентин Шух").click()
     assert page.evaluate("[state.meta.firstName, state.meta.lastName]") == ["Валентин", "Шух"]
     assert trig.inner_text().strip() == "Валентин Шух"

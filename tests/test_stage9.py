@@ -338,7 +338,7 @@ def test_share_text_is_same_for_copy_and_telegram(browser, base_url):
     assert q["url"][0] + "\n" + q["text"][0] == copied
     # «Скопировать»: только адрес
     page.get_by_role("button", name="Скопировать", exact=True).click()
-    assert page.evaluate("navigator.clipboard.readText()") == url
+    page.wait_for_function("async u => await navigator.clipboard.readText() === u", arg=url)   # запись с оформлением (10.9.6.8) не мгновенная
     ctx.close()
 
 

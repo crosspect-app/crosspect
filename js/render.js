@@ -2,7 +2,7 @@
 
 /* Проповедник: из списка («Фамилия Имя») или вручную — имя и фамилия отдельно (на заставке «Имя ФАМИЛИЯ») */
 /* Автор (этап 7.8). Список авторов пространства — люди из таблицы «Пространство» → «Люди» (этап 10, space.js):
-   • список есть: «Выберите автора» → имена → линия → «Ввести вручную»; «Имя» и «Фамилия» видны только при «Ввести вручную»;
+   • список есть: «Выберите автора» → имена → линия → «Без автора» (meta.noAuthor, этап 10.9.6.8) и «Ввести вручную»; «Имя» и «Фамилия» видны только при «Ввести вручную»;
    • списка нет: поле «Ввести вручную» не раскрывается, под ним сразу «Имя» и «Фамилия».
    Данные из аккаунта Google не берём: только список или ручной ввод */
 function preacherField(){
@@ -11,8 +11,8 @@ function preacherField(){
   const recheck = () => { const f = trig && trig.closest('.author-field'); if (f && f._recheck) f._recheck(); };   // окно «О проповеди» обновляет ошибку (этап 10.1.3)
   let trig = null;
   const manualNow = !list.length || (!!key && !list.includes(key));
-  const first = h('input', { class:'input', placeholder:'Имя', 'aria-label':'Имя', autocomplete:'off', value:manualNow ? m.firstName || '' : '', oninput:e => { m.firstName = e.target.value; upd(); } });
-  const last = h('input', { class:'input', placeholder:'Фамилия', 'aria-label':'Фамилия', autocomplete:'off', value:manualNow ? m.lastName || '' : '', oninput:e => { m.lastName = e.target.value; upd(); } });
+  const first = h('input', { class:'input', placeholder:'Имя', 'aria-label':'Имя', autocomplete:'off', value:manualNow ? m.firstName || '' : '', oninput:e => { m.firstName = e.target.value; delete m.noAuthor; upd(); } });
+  const last = h('input', { class:'input', placeholder:'Фамилия', 'aria-label':'Фамилия', autocomplete:'off', value:manualNow ? m.lastName || '' : '', oninput:e => { m.lastName = e.target.value; delete m.noAuthor; upd(); } });
   const names = h('div', { class:'grid-eq author-names', style:manualNow ? '' : 'display:none' }, first, last);
   const label = k => preacherName(splitPreacher(k));
   if (!list.length){
@@ -24,12 +24,14 @@ function preacherField(){
     const k = preacherKey(m);
     if (mode === 'manual'){ text.textContent = 'Ввести вручную'; text.classList.remove('ph'); names.style.display = ''; }
     else if (k && list.includes(k)){ text.textContent = label(k); text.classList.remove('ph'); names.style.display = 'none'; }
+    else if (m.noAuthor && !k){ text.textContent = 'Без автора'; text.classList.remove('ph'); names.style.display = 'none'; }
     else { text.textContent = 'Выберите автора'; text.classList.add('ph'); names.style.display = 'none'; }
   };
   trig = h('button', { type:'button', class:'dfield', 'aria-haspopup':'listbox', 'aria-label':'Автор', onclick:() => dropdown(trig, [
-      ...list.map(k => ({ label:label(k), on:k === preacherKey(m) && names.style.display === 'none', pick:() => { Object.assign(m, splitPreacher(k)); upd(); show(); recheck(); } })),
+      ...list.map(k => ({ label:label(k), on:k === preacherKey(m) && names.style.display === 'none', pick:() => { Object.assign(m, splitPreacher(k)); delete m.noAuthor; upd(); show(); recheck(); } })),
       { sep:true },
-      { label:'Ввести вручную', cls:'man', on:names.style.display !== 'none', pick:() => { m.firstName = ''; m.lastName = ''; first.value = ''; last.value = ''; upd(); show('manual'); recheck(); first.focus(); } }]) },
+      { label:'Без автора', on:!!m.noAuthor && !preacherKey(m), pick:() => { Object.assign(m, { firstName:'', lastName:'', noAuthor:true }); upd(); show(); recheck(); } },
+      { label:'Ввести вручную', cls:'man', on:names.style.display !== 'none', pick:() => { m.firstName = ''; m.lastName = ''; delete m.noAuthor; first.value = ''; last.value = ''; upd(); show('manual'); recheck(); first.focus(); } }]) },
     text, ic('down'));
   show(manualNow ? 'manual' : '');
   return h('div', { class:'field author-field' }, h('span', { class:'lbl', text:'Автор' }), trig, names);
