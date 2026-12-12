@@ -1,0 +1,87 @@
+# Роль из описания TIPNR («Levite living at the time of …») → по-русски, для «кто это» у тех, кого нет в people-ru.tsv.
+# Man / Woman не переводятся: тогда показывается только эпоха. Эпохи — ERAS в tools/chron_data.py
+Levite	Левит
+King	Царь
+Warrior	Воин
+Edomite	Едомлянин
+Priest	Священник
+Prophet	Пророк
+David's son	Сын Давида
+Singer	Певец
+High Priest	Первосвященник
+Judge	Судья
+Apostle	Апостол
+Jacob's son	Сын Иакова
+Pharaoh	Фараон
+David's compatriot	Соратник Давида
+Arabian	Аравитянин
+Emperor	Император
+David's brother	Брат Давида
+Giant	Великан
+Tetrarch	Четвертовластник
+Ammonite	Аммонитянин
+Moabite	Моавитянин
+Queen	Царица
+Daniel's compatriot	Друг Даниила
+David's wife	Жена Давида
+Aaron's adversary	Противник Аарона
+Ishmaelite	Измаильтянин
+Ruler	Правитель
+Prophetess	Пророчица
+Joseph's son	Сын Иосифа
+Governor	Правитель
+Persian	Перс
+Syrian	Сириец
+Midianite	Мадианитянин
+Egyptian	Египтянин
+David's warrior	Воин Давида
+Prince	Князь
+Emperor Xerxes I,	Император
+Isaiah's father	Отец Исаии
+Moses' father	Отец Моисея
+Canaanite	Хананей
+Ethnarch	Этнарх
+Artaxerxes Longimanus, an emperor	Император
+David's compatriots	Соратник Давида
+Jeremiah's servant	Помощник Иеремии
+Asaph's father	Отец Асафа
+Joshua's compatriot	Соратник Иисуса Навина
+Emperor Darius I, 'the Great',	Император
+Jacob's daughter	Дочь Иакова
+King Herod the Great: Ruler	Царь
+Aaron's compatriot	Соратник Аарона
+Saul's son	Сын Саула
+Jeremiah's adversary	Противник Иеремии
+Abraham's son	Сын Авраама
+Moabite warrior	Воин-моавитянин
+Father of an apostle	Отец апостола
+Caleb's father	Отец Халева
+David's father	Отец Давида
+David's nephew	Племянник Давида
+Mary's husband	Муж Марии
+Saul's father	Отец Саула
+Levi's son	Сын Левия
+Mary's brother	Брат Марии
+Tetrarch of Abilene	Четвертовластник
+Manasseh's son	Сын Манассии
+Samson's father	Отец Самсона
+Barnabus' relative	Родственник Варнавы
+Lazarus' sister	Сестра Лазаря
+Jesus' mother	Мать Иисуса
+Jonathan's son	Сын Ионафана
+Moses' sister	Сестра Моисея
+Esther's relative	Родственник Есфири
+Abraham's brother	Брат Авраама
+Saul's uncle	Дядя Саула
+Babylonian official	Вавилонский сановник
+Babylonian official of Samgar	Вавилонский сановник
+David's adversary	Противник Давида
+Deborah's adversary	Противник Деворы
+David's daughter	Дочь Давида
+Absalom's daughter	Дочь Авессалома
+Nehemiah's adversary	Противник Неемии
+Bathsheba's husband	Муж Вирсавии
+Aaron's uncle	Дядя Аарона
+Warrior Ammonite	Воин-аммонитянин
+Judah's son	Сын Иуды
+Flood survivor	Спасшийся от потопа
