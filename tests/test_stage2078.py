@@ -60,7 +60,7 @@ def test_rules_and_api_shape():
     assert "'books', String(b)" in api and "getBookNote" in api and "setBookNote" in api
     rules = (ROOT / "cloud" / "firestore.rules").read_text("utf-8")
     assert "match /people/{email}/books/{book}" in rules and "validBookNote" in rules
-    assert "['main', 'tr', 'comm', 'book']" in rules
+    assert "['main', 'tr', 'comm', 'book', 'chron']" in rules
 
 
 # ----- компьютер -----
@@ -238,7 +238,7 @@ def test_phone_book_page(browser, base_url):
         pytest.skip("Firefox не умеет is_mobile")
     ctx, pg = bible_page(browser, base_url, user=AUTHOR, hash="#t=ru&b=43&c=6", **PHONE)
     pg.wait_for_selector(".vt .v")
-    pg.locator(".bs-about").tap()
+    pg.locator(".bs-about:not(.bs-time)").tap()
     pg.wait_for_selector(".kpage .kc-row")
     assert "k=1" in pg.url
     assert pg.locator(".kpage .vp-tabs .seg-b.on").inner_text() == "Структура"
@@ -266,7 +266,7 @@ def test_sources_dialog(browser, base_url):
     dlg = pg.get_by_role("dialog", name="Источники")
     text = dlg.text_content()
     assert "MACULA" in text and "Clear Bible" in text and "STEPBible" in text and "Лопухина" in text
-    assert dlg.locator("a", has_text="CC BY 4.0").count() == 2
+    assert dlg.locator("a", has_text="CC BY 4.0").count() == 3          # MACULA, TBES, TIPNR (20.7.9)
     dlg.get_by_role("button", name="Закрыть").click()
     assert pg.get_by_role("dialog", name="Источники").count() == 0
     assert not pg.errors, pg.errors

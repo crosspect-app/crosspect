@@ -339,6 +339,7 @@ function chHereBlock(T, here){
 /* ----- режим «Люди» ----- */
 const personRow = n => (chronNow('people') || [])[n];
 function chOpenPerson(n, from){
+  if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur();   // иначе окно с полем ввода не перерисуется
   CH.back = []; CH.pid = n; CH.from = from || '';
   if (from === 'time') chSetMode('people'); else chRedraw();
 }

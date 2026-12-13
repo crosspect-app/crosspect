@@ -333,6 +333,7 @@ function sheetEl(){
 }
 /* «Источники» (этап 20.7.8): авторство данных — условие CC BY 4.0 для MACULA и STEPBible (docs/LICENSES.md) */
 const CC_BY = 'https://creativecommons.org/licenses/by/4.0/deed.ru';
+const CC_BY_SA = 'https://creativecommons.org/licenses/by-sa/4.0/deed.ru';
 const SOURCES = [
   ['Переводы Библии', 'Тексты переводов — с разрешения правообладателей.'],
   ['Язык оригинала', 'MACULA Greek (Nestle 1904) и MACULA Hebrew (WLC) — Clear Bible, Biblica.', 'https://github.com/Clear-Bible', CC_BY],
@@ -340,15 +341,19 @@ const SOURCES = [
   ['Слова Синодального перевода', 'Синодальный перевод с номерами Стронга, разметка В. Столярского.'],
   ['Толкования', '«Толковая Библия» преемников А. П. Лопухина, 1904–1913.'],
   ['О книге', 'Сведения и структура книг составлены для Crosspect; ключевые слова посчитаны по MACULA.'],
+  ['Хронология', 'События, их даты и места — Theographic Bible Metadata (Р. Руз), хронология Ф. Н. Джонса. Названия событий переведены, эпохи, правители и даты книг дописаны для Crosspect; эти данные распространяются на тех же условиях.',
+    'https://github.com/robertrouse/theographic-bible-metadata', CC_BY_SA, 'CC BY-SA 4.0'],
+  ['Люди', 'Имена, родство и места — TIPNR, STEPBible, Tyndale House, Кембридж. Имена — как в Синодальном переводе; справки — по библейскому словарю Истона (1897), сокращённо.',
+    'https://github.com/STEPBible/STEPBible-Data', CC_BY],
 ];
 function sourcesSheet(){
   return h('div', { class:'sheet-wrap', onclick:e => { if (e.target === e.currentTarget) closeSheet(); } },
     h('div', { class:'sheet tr src', role:'dialog', 'aria-label':'Источники' },
       h('div', { class:'sh-head' }, h('h2', { text:'Источники' }), h('div', { class:'sp' }),
         h('button', { type:'button', class:'sh-x', 'aria-label':'Закрыть', onclick:closeSheet }, '✕')),
-      h('div', { class:'sh-body' }, h('dl', { class:'src-list' }, SOURCES.map(([k, t, url, lic]) => [h('dt', { text:k }),
+      h('div', { class:'sh-body' }, h('dl', { class:'src-list' }, SOURCES.map(([k, t, url, lic, licName]) => [h('dt', { text:k }),
         h('dd', null, typo(t), url ? [' ', h('a', { href:url, target:'_blank', rel:'noopener', text:'Данные на GitHub' })] : null,
-          lic ? [' · ', h('a', { href:lic, target:'_blank', rel:'noopener', text:'CC BY 4.0' })] : null)])))));
+          lic ? [' · ', h('a', { href:lic, target:'_blank', rel:'noopener', text:licName || 'CC BY 4.0' })] : null)])))));
 }
 function trList(adding){
   return TR.groups.map(([g, name]) => {
