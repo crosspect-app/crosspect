@@ -260,7 +260,7 @@ def nominative(forms, en=''):
     st = {f for f in st if not possessive(f, st)} or st or set(forms)
     if not st:
         return ''
-    best = max(st, key=lambda f: (len(paradigm(f) & st) * 1000 + forms[f], -len(f)))
+    best = max(st, key=lambda f: (len(paradigm(f) & st) * 1000 + forms[f], -len(f), f))   # f — чтобы при равенстве выбор не зависел от порядка множества
     if len(paradigm(best) & st) or len(st) > 1 and forms[best] > 1:
         return best
     return single_form(best, en)
@@ -514,7 +514,7 @@ def build(paths, out: Path):
     lanes = {k: {'id': k, 'name': name, 'items': []} for k, name in LANES}
     era_notes = src.get('eraNotes', {})
     for name, f, t in src['eras']:
-        it = {'l': name, 'f': human_year(f), 't': human_year(t) if t < 0 else t, 'd': show_years(f, t if t == int(t) else int(t))}
+        it = {'l': name, 'f': human_year(f), 't': human_year(t) if t < 0 else t, 'd': show_years(int(f), int(t))}
         if name in era_notes:
             it['n'] = era_notes[name]
         lanes['era']['items'].append(it)
