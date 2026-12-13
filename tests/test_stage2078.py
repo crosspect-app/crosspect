@@ -60,7 +60,7 @@ def test_rules_and_api_shape():
     assert "'books', String(b)" in api and "getBookNote" in api and "setBookNote" in api
     rules = (ROOT / "cloud" / "firestore.rules").read_text("utf-8")
     assert "match /people/{email}/books/{book}" in rules and "validBookNote" in rules
-    assert "['main', 'tr', 'comm', 'book', 'chron']" in rules
+    assert "'main', 'tr', 'comm', 'book'" in rules
 
 
 # ----- компьютер -----
@@ -238,7 +238,7 @@ def test_phone_book_page(browser, base_url):
         pytest.skip("Firefox не умеет is_mobile")
     ctx, pg = bible_page(browser, base_url, user=AUTHOR, hash="#t=ru&b=43&c=6", **PHONE)
     pg.wait_for_selector(".vt .v")
-    pg.locator(".bs-about:not(.bs-time)").tap()
+    pg.locator(".bs-about:not(.bs-time):not(.bs-syn)").tap()
     pg.wait_for_selector(".kpage .kc-row")
     assert "k=1" in pg.url
     assert pg.locator(".kpage .vp-tabs .seg-b.on").inner_text() == "Структура"

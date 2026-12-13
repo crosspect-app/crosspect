@@ -134,7 +134,7 @@ async function switchTr(t){
   go(t, b, nc, nv, { keepScroll:true });
 }
 function setHash(replace){
-  const hs = hashOf(BV.t, BV.b, BV.c, BV.v) + (BV.vpage ? '&s=1' : BV.kpage ? '&k=' + (BV.kpage === 'chron' ? 2 : 1) : '');
+  const hs = hashOf(BV.t, BV.b, BV.c, BV.v) + (BV.vpage ? '&s=1' : BV.kpage ? '&k=' + ({ book:1, chron:2, syn:3 }[BV.kpage] || 1) : '');
   if (location.hash === hs) return;
   history[replace ? 'replaceState' : 'pushState'](null, '', hs);
 }
@@ -160,7 +160,7 @@ function render(){
   const scroller = winBody(), keep = scroller ? scroller.scrollTop : 0, pageKeep = window.scrollY;
   const sideKeep = Array.from(document.querySelectorAll('.win.side .wb, .vpage'), el => el.scrollTop);
   const listKeep = (document.querySelector('.bl-scroll') || {}).scrollTop;
-  app.replaceChildren(...[topBar(), bookStrip(), h('main', { class:'bw' + (SIDE.wins.length && !narrow() ? ' split' : '') }, trayPanel(), mainWindow(), sideWindows()), versePage(), bookPage(), chronPage(),
+  app.replaceChildren(...[topBar(), bookStrip(), h('main', { class:'bw' + (SIDE.wins.length && !narrow() ? ' split' : '') }, trayPanel(), mainWindow(), sideWindows()), versePage(), bookPage(), chronPage(), synPage(),
     verseBar(), BV.sheet ? sheetEl() : null, popEl(), BV.menu ? userMenu() : null].filter(Boolean));
   watchMain();
   document.body.classList.toggle('at-verse', !!document.querySelector('.vpage'));   // и страница «О книге» (.vpage.kpage)
@@ -220,7 +220,8 @@ function bookStrip(){
         'aria-current':c === BV.c ? 'true' : null, onclick:() => go(BV.t, BV.b, c, []) })),
       h('span', { class:'bs-here', style:'left:' + hereAt(chs, total) + '%', text:'вы здесь' })),
     h('button', { type:'button', class:'bs-about', onclick:() => openKPage('book') }, 'О книге'),   // этап 20.7.8
-    h('button', { type:'button', class:'bs-about bs-time', onclick:() => openKPage('chron') }, 'Время'));   // этап 20.7.9
+    h('button', { type:'button', class:'bs-about bs-time', onclick:() => openKPage('chron') }, 'Время'),   // этап 20.7.9
+    SY_G.includes(BV.b) ? h('button', { type:'button', class:'bs-about bs-syn', onclick:() => openKPage('syn') }, 'Синопсис') : null);   // этап 20.7.10
 }
 function hereAt(chs, total){
   let before = 0;
@@ -345,6 +346,7 @@ const SOURCES = [
     'https://github.com/robertrouse/theographic-bible-metadata', CC_BY_SA, 'CC BY-SA 4.0'],
   ['Люди', 'Имена, родство и места — TIPNR, STEPBible, Tyndale House, Кембридж. Имена — как в Синодальном переводе; справки — по библейскому словарю Истона (1897), сокращённо.',
     'https://github.com/STEPBible/STEPBible-Data', CC_BY],
+  ['Синопсис', 'Порядок событий — по гармонии Евангелий А. Т. Робертсона (1922, общественное достояние); названия событий и выравнивание строк — Crosspect, по словам греческого текста MACULA.'],
 ];
 function sourcesSheet(){
   return h('div', { class:'sheet-wrap', onclick:e => { if (e.target === e.currentTarget) closeSheet(); } },

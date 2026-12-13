@@ -1062,6 +1062,12 @@ describe('Библия: окна и списки человека (этап 20.7
     await assertSucceeds(setDoc(ref(db, PEOPLE.ivan), body({ bible: { ...bible, wins, size: { main: 2, book: 3, chron: 1 } } })));
     await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ bible: { ...bible, wins, size: { chron: 1, time: 2 } } })));
   });
+  test('окно «Синопсис» и его размер (20.7.10)', async () => {
+    const db = as('ivan');
+    const wins = [{ kind: 'syn', mode: 'read', diff: true, pin: null }, { kind: 'chron', mode: 'time', pin: null }];
+    await assertSucceeds(setDoc(ref(db, PEOPLE.ivan), body({ bible: { ...bible, wins, size: { main: 2, chron: 1, syn: 4 } } })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ bible: { ...bible, wins, size: { syn: 1, gospels: 2 } } })));
+  });
 });
 
 describe('Библия: заметки и свои темы к книге (этап 20.7.8)', () => {

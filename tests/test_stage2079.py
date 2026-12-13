@@ -88,7 +88,7 @@ def test_here_runs_cover_books():
 
 def test_rules_and_side_shape():
     rules = (ROOT / "cloud" / "firestore.rules").read_text("utf-8")
-    assert "['main', 'tr', 'comm', 'book', 'chron']" in rules
+    assert "'main', 'tr', 'comm', 'book', 'chron'" in rules
     assert "kind: 'chron'" in (ROOT / "cloud" / "tests" / "rules.test.mjs").read_text("utf-8")
     html = (ROOT / "bible" / "index.html").read_text("utf-8")
     assert '<script src="bible-chron.js?v=__BUILD__"></script>' in html and html.index("bible-book.js") < html.index("bible-chron.js")
@@ -274,7 +274,7 @@ def test_phone_chron_page(browser, base_url):
     pg.locator(".cpage .vp-back").tap()
     pg.wait_for_function("() => !document.querySelector('.kpage')")
     # «О книге» по-прежнему открывается своей кнопкой
-    pg.locator(".bs-about:not(.bs-time)").tap()
+    pg.locator(".bs-about:not(.bs-time):not(.bs-syn)").tap()
     pg.wait_for_selector(".kpage:not(.cpage) .kc-row")
     assert "k=1" in pg.url
     assert not pg.errors, pg.errors

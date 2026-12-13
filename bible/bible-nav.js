@@ -198,7 +198,7 @@ function trPop(isOn, pick, inList){
     })) : null;
   }));
 }
-const WIN_NOTE = { tr:'стих или глава в других переводах', comm:'язык оригинала и толкования', book:'структура книги, введение, заметки', chron:'время событий и люди' };
+const WIN_NOTE = { tr:'стих или глава в других переводах', comm:'язык оригинала и толкования', book:'структура книги, введение, заметки', chron:'время событий и люди', syn:'Евангелия рядом, событие за событием' };
 function popContent(p){
   if (p.kind === 'aa') return aaPanel();
   if (p.kind === 'books') return booksPop();

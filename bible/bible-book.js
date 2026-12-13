@@ -425,7 +425,7 @@ const bookBody = (b, mode) => mode === 'intro' ? bookIntro(b) : mode === 'notes'
 /* ----- телефон: страница «О книге» (кнопка у полосы книги) ----- */
 let kpagePushed = false;
 function openKPage(kind){
-  BV.kpage = kind || 'book'; BV.vpage = false; BV.sheet = null; BV.pop = null; BK.kscroll = true; CH.here = ''; kpagePushed = true;
+  BV.kpage = kind || 'book'; BV.vpage = false; BV.sheet = null; BV.pop = null; BK.kscroll = true; CH.here = ''; SY.hereKey = ''; kpagePushed = true;
   setHash(false);
   render();
 }
