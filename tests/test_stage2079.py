@@ -291,3 +291,14 @@ def test_sources_dialog_chron(browser, base_url):
     assert "Theographic" in text and "Джонса" in text and "TIPNR" in text and "Истона" in text
     assert dlg.locator("a", has_text="CC BY-SA 4.0").count() == 1
     ctx.close()
+
+
+def test_here_events_before_book_time(browser, base_url):
+    """Быт 5 без выделения: сначала события главы, «Когда написана книга» — после; полоса «вы здесь» — по событиям, а не до Моисея"""
+    ctx, pg = open_chron(browser, base_url, hash="#t=ru&b=1&c=5")
+    labels = pg.locator(".ch-hb .ch-evl").all_inner_texts()
+    assert labels[0] == "Адам" and "Когда написана книга" not in labels    # событий больше шести — время книги ушло в «И ещё»
+    here = pg.evaluate("chronHere()")
+    assert here["t"] < -2000                                                # 1491 до н. э. — время Пятикнижия — не в полосе
+    assert not pg.errors, pg.errors
+    ctx.close()

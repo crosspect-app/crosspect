@@ -83,7 +83,10 @@ function chronHere(){
   if (!hit.length) return { none:true, sel:at.sel };
   const list = [];
   hit.forEach(r => { if (!list.some(x => x.i === r[6] && (r[6] !== -1 || x.f === r[4]))) list.push({ f:r[4], t:r[5], i:r[6] }); });
-  const f = Math.min.apply(null, hit.map(r => r[4])), t = Math.max.apply(null, hit.map(r => r[5]));
+  const rank = x => x.i >= 0 ? 0 : x.i === -1 ? 1 : 2;   // сначала события, потом годы стихов, потом когда написана книга
+  list.sort((a, b) => rank(a) - rank(b) || a.f - b.f);
+  const core = list.filter(x => x.i > -2).length ? list.filter(x => x.i > -2) : list;   // время написания — только если другого нет
+  const f = Math.min.apply(null, core.map(x => x.f)), t = Math.max.apply(null, core.map(x => x.t));
   return { f, t, list, sel:at.sel, key:BV.b + ':' + BV.c + ':' + BV.v.join(',') };
 }
 /* Какие элементы дорожек — «здесь»: события и книги — точно, остальное — по пересечению времени */
