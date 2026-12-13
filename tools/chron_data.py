@@ -155,6 +155,13 @@ def rnd(x):
 
 # ---------- TIPNR ----------
 
+def not_person(n):
+    """Строка имён TIPNR не про самого человека: народ («Group»: Jews|Judah — «иудеи», израильтяне), другое значение
+    (God|Israel), другое чтение рукописей (David|Judah) — эти места не его. «Jacob|Israel», «Christ|Jesus» — тот же человек"""
+    pre = n[1].split('|')[0] if '|' in n[1] else ''
+    return 'Group' in n[0] or 'alt. meaning' in n[0] or 'same ref[s]' in n[0] or pre == 'Jews' or pre.endswith('ite')
+
+
 def read_tipnr(path):
     recs, cur = [], None
     for line in open(path, encoding='utf-8'):
@@ -183,7 +190,7 @@ def read_tipnr(path):
         uname, _, ustrong = h[0].partition('=')
         refs, strongs, alt = [], [], []
         for n in r['names']:
-            if n[0].startswith('– Total') or len(n) < 5:
+            if n[0].startswith('– Total') or len(n) < 5 or not_person(n):
                 continue
             for x in n[4].split(';'):
                 p = parse_ref(x)
@@ -608,7 +615,7 @@ def build(paths, out: Path):
         role, era = role_era(p['desc'])
         mine = ppl_ru.get(p['key'])
         brief = mine[1] if mine and mine[1] else (roles.get(role, [''])[0] if role not in ('Man', 'Woman', 'Man or town', 'Woman or town') else '')
-        row = [names[n], brief, ('f' if p['sex'] == 'Female' else 'm') + str(era), len(syn[n])]
+        row = [names[n], brief, ('f' if p['sex'] == 'Female' else 'm') + str(era), len(set(syn[n]))]
         if n in life:
             row.append(life[n])
         rows.append(row)

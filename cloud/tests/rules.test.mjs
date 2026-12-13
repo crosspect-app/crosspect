@@ -1056,6 +1056,12 @@ describe('Библия: окна и списки человека (этап 20.7
     const wins = [{ kind: 'book', mode: 'struct', pin: null }, { kind: 'comm', mode: 'orig', pin: null }];
     await assertSucceeds(setDoc(ref(db, PEOPLE.ivan), body({ bible: { ...bible, wins, size: { main: 2, book: 3 } } })));
   });
+  test('окно «Хронология» и его размер (20.7.9)', async () => {
+    const db = as('ivan');
+    const wins = [{ kind: 'chron', mode: 'people', pin: null }, { kind: 'book', mode: 'struct', pin: null }];
+    await assertSucceeds(setDoc(ref(db, PEOPLE.ivan), body({ bible: { ...bible, wins, size: { main: 2, book: 3, chron: 1 } } })));
+    await assertFails(setDoc(ref(db, PEOPLE.ivan), body({ bible: { ...bible, wins, size: { chron: 1, time: 2 } } })));
+  });
 });
 
 describe('Библия: заметки и свои темы к книге (этап 20.7.8)', () => {

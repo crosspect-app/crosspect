@@ -4,13 +4,13 @@
    Боковых окон два вида, каждое открывается не больше одного раза: «Переводы» (режимы «Стих» — выделенное в основном
    во всех переводах списком, и «Глава» — та же глава в своём переводе, строки выровнены по стихам основного)
    «Анализ» (режимы «Язык оригинала» — bible-orig.js, 20.7.5, и «Толкования» — bible-comm.js, 20.7.7; позже «Параллельные места», «Проповеди»)
-   и «О книге» (bible-book.js, 20.7.8; на компьютере открыто не больше двух боковых окон). Ширина — ручками между окнами, боковые меняются местами перетаскиванием
+   «О книге» (bible-book.js, 20.7.8) и «Хронология» (bible-chron.js, 20.7.9; на компьютере открыто не больше двух боковых окон). Ширина — ручками между окнами, боковые меняются местами перетаскиванием
    за шапку. В шапке окна — действия (bible-tray.js: «Под рукой», «Копировать», размер). Окна, ширина, порядок переводов,
    «Под рукой», размер текста и переключатели — SIDE, хранятся в аккаунте (bible-tools.js: savePrefs).
    Нумерацию переводов сводит bible-versif.js. */
 const MAX_SIDES = 2;
 const CMP_DEFAULT = ['ru', 'nrt', 'bti', 'enk'];
-const KINDS = { tr:'Переводы', comm:'Анализ', book:'О книге' };
+const KINDS = { tr:'Переводы', comm:'Анализ', book:'О книге', chron:'Хронология' };
 const COMM_MODES = [['orig', 'Язык оригинала'], ['comm', 'Толкования']];   // позже: «Параллельные места», «Проповеди»
 const MIN_W = 280;   // уже окно не сжимается ручкой
 const narrow = () => window.matchMedia('(max-width:760px)').matches;
@@ -30,6 +30,7 @@ function normSide(x){
     const one = { kind, pin:okPlace(w.pin) };
     if (kind === 'tr'){ one.mode = w.mode === 'chap' ? 'chap' : 'verse'; one.tr = TR.byId[w.tr] ? w.tr : ''; }
     else if (kind === 'book') one.mode = BOOK_MODES.some(m => m[0] === w.mode) ? w.mode : BOOK_MODES[0][0];
+    else if (kind === 'chron') one.mode = CHRON_MODES.some(m => m[0] === w.mode) ? w.mode : CHRON_MODES[0][0];
     else one.mode = COMM_MODES.some(m => m[0] === w.mode) ? w.mode : COMM_MODES[0][0];
     wins.push(one);
   });
@@ -40,7 +41,7 @@ function normSide(x){
   const tray = [];
   (Array.isArray(x.tray) ? x.tray : []).forEach(p => { const q = okTrayItem(p); if (q && !tray.some(y => samePlace(y, q)) && tray.length < TRAY_MAX) tray.push(q); });
   const size = {};
-  if (x.size && typeof x.size === 'object') ['main', 'tr', 'comm', 'book'].forEach(k => { const n = x.size[k]; if (Number.isInteger(n) && n >= 0 && n < SIZE_LV.length) size[k] = n; });
+  if (x.size && typeof x.size === 'object') ['main', 'tr', 'comm', 'book', 'chron'].forEach(k => { const n = x.size[k]; if (Number.isInteger(n) && n >= 0 && n < SIZE_LV.length) size[k] = n; });
   return { wins, cmp, diff:x.diff === true, sync:x.sync === true, w, recent, tray, trayFull:x.trayFull === true, trayOpen:x.trayOpen !== false, size };
 }
 const sideData = () => JSON.parse(JSON.stringify({ wins:SIDE.wins, cmp:SIDE.cmp, diff:SIDE.diff, sync:SIDE.sync, w:SIDE.w, recent:SIDE.recent,
@@ -316,7 +317,7 @@ const freeKinds = () => Object.keys(KINDS).filter(k => !SIDE.wins.some(w => w.ki
 function addSide(kind){
   BV.pop = null;
   if (SIDE.wins.length >= MAX_SIDES || !freeKinds().includes(kind)){ render(); return; }
-  SIDE.wins.push(kind === 'tr' ? { kind, mode:'verse', tr:'', pin:null } : { kind, mode:(kind === 'book' ? BOOK_MODES : COMM_MODES)[0][0], pin:null });
+  SIDE.wins.push(kind === 'tr' ? { kind, mode:'verse', tr:'', pin:null } : { kind, mode:(kind === 'book' ? BOOK_MODES : kind === 'chron' ? CHRON_MODES : COMM_MODES)[0][0], pin:null });
   SIDE.w = null; saveSides(); render();
 }
 function closeSide(i){ SIDE.wins.splice(i, 1); SIDE.w = null; saveSides(); render(); }
@@ -348,6 +349,7 @@ async function goPlace(place, top){
 const sideBtn = (cls, label, text, onclick, extra) => h('button', Object.assign({ type:'button', class:cls, 'aria-label':label, title:label, onclick }, extra || {}), text);
 function sideWindow(w, i){
   if (w.kind === 'book') return bookWindow(w, i);
+  if (w.kind === 'chron') return chronWindow(w, i);
   const chap = w.kind === 'tr' && w.mode === 'chap', place = chap ? null : placeOf(w);
   const ref = chap ? null : place
     ? (w.kind === 'comm'
@@ -455,7 +457,7 @@ function repaintSides(){
   const page = document.querySelector('.vpage:not(.kpage)');
   if (page){ const top = page.scrollTop, nu = versePage(); if (nu){ page.replaceWith(nu); nu.scrollTop = top; } }
   const kp = document.querySelector('.kpage');
-  if (kp && !(typing && kp.contains(typing))){ const top = kp.scrollTop, nu = bookPage(); if (nu){ kp.replaceWith(nu); nu.scrollTop = top; } }
+  if (kp && !(typing && kp.contains(typing))){ const top = kp.scrollTop, nu = BV.kpage === 'chron' ? chronPage() : bookPage(); if (nu){ kp.replaceWith(nu); nu.scrollTop = top; } }
   repaintTray();
   const bar = document.querySelector('.vbar'), nb = verseBar();
   if (bar){ if (nb) bar.replaceWith(nb); else bar.remove(); } else if (nb) app.append(nb);

@@ -424,8 +424,8 @@ const bookBody = (b, mode) => mode === 'intro' ? bookIntro(b) : mode === 'notes'
 
 /* ----- телефон: страница «О книге» (кнопка у полосы книги) ----- */
 let kpagePushed = false;
-function openKPage(){
-  BV.kpage = true; BV.vpage = false; BV.sheet = null; BV.pop = null; BK.kscroll = true; kpagePushed = true;
+function openKPage(kind){
+  BV.kpage = kind || 'book'; BV.vpage = false; BV.sheet = null; BV.pop = null; BK.kscroll = true; CH.here = ''; kpagePushed = true;
   setHash(false);
   render();
 }
@@ -435,7 +435,7 @@ function closeKPage(silent){
   if (!silent){ setHash(true); render(); }
 }
 function bookPage(){
-  if (!BV.kpage || !narrow()) return null;
+  if (BV.kpage !== 'book' || !narrow()) return null;
   const b = BV.b, mode = BK.mode;
   return h('div', { class:'vpage kpage', role:'dialog', 'aria-label':'О книге' },
     h('div', { class:'vp-top' },

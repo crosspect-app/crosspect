@@ -73,7 +73,7 @@ async function openReader(){
   const hp = readHash();
   const t = TR.byId[hp.t] ? hp.t : TR.byId[last.t] ? last.t : (TR.list[0] || {}).id;
   BV.vpage = narrow() && hp.s && hp.v.length > 0;
-  BV.kpage = narrow() && hp.k && !BV.vpage;
+  BV.kpage = narrow() && !BV.vpage && hp.k || false;
   if (hp.b) await go(t, hp.b, hp.c || 1, hp.v, { replace:true });
   else await go(t, last.b || 43, last.c || 1, [], { replace:true });   // в первый раз — Евангелие от Иоанна
 }
@@ -134,7 +134,7 @@ async function switchTr(t){
   go(t, b, nc, nv, { keepScroll:true });
 }
 function setHash(replace){
-  const hs = hashOf(BV.t, BV.b, BV.c, BV.v) + (BV.vpage ? '&s=1' : BV.kpage ? '&k=1' : '');
+  const hs = hashOf(BV.t, BV.b, BV.c, BV.v) + (BV.vpage ? '&s=1' : BV.kpage ? '&k=' + (BV.kpage === 'chron' ? 2 : 1) : '');
   if (location.hash === hs) return;
   history[replace ? 'replaceState' : 'pushState'](null, '', hs);
 }
@@ -142,10 +142,10 @@ window.addEventListener('popstate', () => {
   if (AUTH.mode !== 'in') return;
   const hp = readHash();
   BV.vpage = narrow() && hp.s && hp.v.length > 0;
-  BV.kpage = narrow() && hp.k && !BV.vpage;
+  BV.kpage = narrow() && !BV.vpage && hp.k || false;
   BV.pop = null;
   vpagePushed = BV.vpage;
-  kpagePushed = BV.kpage;
+  kpagePushed = !!BV.kpage;
   if (hp.b) go(TR.byId[hp.t] ? hp.t : BV.t, hp.b, hp.c || 1, hp.v, { replace:true });
 });
 function step(dir){
@@ -160,7 +160,7 @@ function render(){
   const scroller = winBody(), keep = scroller ? scroller.scrollTop : 0, pageKeep = window.scrollY;
   const sideKeep = Array.from(document.querySelectorAll('.win.side .wb, .vpage'), el => el.scrollTop);
   const listKeep = (document.querySelector('.bl-scroll') || {}).scrollTop;
-  app.replaceChildren(...[topBar(), bookStrip(), h('main', { class:'bw' + (SIDE.wins.length && !narrow() ? ' split' : '') }, trayPanel(), mainWindow(), sideWindows()), versePage(), bookPage(),
+  app.replaceChildren(...[topBar(), bookStrip(), h('main', { class:'bw' + (SIDE.wins.length && !narrow() ? ' split' : '') }, trayPanel(), mainWindow(), sideWindows()), versePage(), bookPage(), chronPage(),
     verseBar(), BV.sheet ? sheetEl() : null, popEl(), BV.menu ? userMenu() : null].filter(Boolean));
   watchMain();
   document.body.classList.toggle('at-verse', !!document.querySelector('.vpage'));   // и страница «О книге» (.vpage.kpage)
@@ -219,7 +219,8 @@ function bookStrip(){
       chs.map(([c, n]) => h('button', { type:'button', class:'bs-seg' + (c === BV.c ? ' on' : ''), style:'flex-grow:' + n, 'aria-label':'Глава ' + c,
         'aria-current':c === BV.c ? 'true' : null, onclick:() => go(BV.t, BV.b, c, []) })),
       h('span', { class:'bs-here', style:'left:' + hereAt(chs, total) + '%', text:'вы здесь' })),
-    h('button', { type:'button', class:'bs-about', onclick:openKPage }, 'О книге'));   // этап 20.7.8
+    h('button', { type:'button', class:'bs-about', onclick:() => openKPage('book') }, 'О книге'),   // этап 20.7.8
+    h('button', { type:'button', class:'bs-about bs-time', onclick:() => openKPage('chron') }, 'Время'));   // этап 20.7.9
 }
 function hereAt(chs, total){
   let before = 0;
