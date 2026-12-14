@@ -337,7 +337,7 @@ const CC_BY = 'https://creativecommons.org/licenses/by/4.0/deed.ru';
 const CC_BY_SA = 'https://creativecommons.org/licenses/by-sa/4.0/deed.ru';
 const SOURCES = [
   ['Переводы Библии', 'Тексты переводов — с разрешения правообладателей.'],
-  ['Язык оригинала', 'MACULA Greek (Nestle 1904) и MACULA Hebrew (WLC) — Clear Bible, Biblica.', 'https://github.com/Clear-Bible', CC_BY],
+  ['Язык оригинала и «Предложение»', 'MACULA Greek (Nestle 1904) и MACULA Hebrew (WLC) — Clear Bible, Biblica. Части предложения — по их синтаксической разметке.', 'https://github.com/Clear-Bible', CC_BY],
   ['Значения слов', 'Краткие словари TBESG и TBESH — STEPBible, Tyndale House, Кембридж. Значения переведены на русский для Crosspect.', 'https://github.com/STEPBible/STEPBible-Data', CC_BY],
   ['Слова Синодального перевода', 'Синодальный перевод с номерами Стронга, разметка В. Столярского.'],
   ['Толкования', '«Толковая Библия» преемников А. П. Лопухина, 1904–1913.'],

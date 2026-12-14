@@ -3,7 +3,7 @@
 /* ========= Библия: боковые окна (этапы 20.7.2, 20.7.4) =========
    Боковых окон два вида, каждое открывается не больше одного раза: «Переводы» (режимы «Стих» — выделенное в основном
    во всех переводах списком, и «Глава» — та же глава в своём переводе, строки выровнены по стихам основного)
-   «Анализ» (режимы «Язык оригинала» — bible-orig.js, 20.7.5, и «Толкования» — bible-comm.js, 20.7.7; позже «Параллельные места», «Проповеди»)
+   «Анализ» (режимы «Язык оригинала» — bible-orig.js, 20.7.5, «Предложение» — bible-sent.js, 20.7.11, и «Толкования» — bible-comm.js, 20.7.7; позже «Параллельные места», «Проповеди»)
    «О книге» (bible-book.js, 20.7.8), «Хронология» (bible-chron.js, 20.7.9) и «Синопсис» (bible-syn.js, 20.7.10; на компьютере открыто не больше двух боковых окон). Ширина — ручками между окнами, боковые меняются местами перетаскиванием
    за шапку. В шапке окна — действия (bible-tray.js: «Под рукой», «Копировать», размер). Окна, ширина, порядок переводов,
    «Под рукой», размер текста и переключатели — SIDE, хранятся в аккаунте (bible-tools.js: savePrefs).
@@ -11,7 +11,7 @@
 const MAX_SIDES = 2;
 const CMP_DEFAULT = ['ru', 'nrt', 'bti', 'enk'];
 const KINDS = { tr:'Переводы', comm:'Анализ', book:'О книге', chron:'Хронология', syn:'Синопсис' };
-const COMM_MODES = [['orig', 'Язык оригинала'], ['comm', 'Толкования']];   // позже: «Параллельные места», «Проповеди»
+const COMM_MODES = [['orig', 'Язык оригинала'], ['sent', 'Предложение'], ['comm', 'Толкования']];   // «Предложение» — bible-sent.js (20.7.11); позже: «Параллельные места», «Проповеди»
 const MIN_W = 280;   // уже окно не сжимается ручкой
 const narrow = () => window.matchMedia('(max-width:760px)').matches;
 const SIDE = { wins:[], cmp:[], diff:false, sync:false, w:null, recent:[], tray:[], trayFull:false, trayOpen:true, size:{} };
@@ -375,7 +375,7 @@ function sideWindow(w, i){
       { disabled:!place, 'aria-pressed':String(!!w.pin), title:w.pin ? 'Открепить: показывать выделенное в основном окне' : 'Закрепить это место' }),
     sideBtn('wh-x', 'Закрыть окно', '✕', () => closeSide(i)));
   let body;
-  if (w.kind === 'comm') body = w.mode === 'comm' ? commBody(place) : origBody(place);
+  if (w.kind === 'comm') body = w.mode === 'comm' ? commBody(place) : w.mode === 'sent' ? sentBody(place) : origBody(place);
   else if (chap) body = chapterSide(Object.assign({}, w, { tr:chapTr(w) }));
   else body = place ? verseList(place) : h('p', { class:'cmp-msg cmp-empty', text:'Нажмите на стих в тексте или протяните по нескольким.' });
   return h('section', { class:'win side' + (chap ? ' chap' : ''), 'aria-label':KINDS[w.kind], 'data-i':String(i), 'data-kind':w.kind, style:winStyle(i + 1, w.kind) },
@@ -501,7 +501,7 @@ async function stepVerse(dir){
   const rows = book[n.c] || [];
   if (rows.length) go(BV.t, n.b, n.c, [rows[dir > 0 ? 0 : rows.length - 1][0]], { replace:true });
 }
-const VP_TABS = [['orig', 'Язык оригинала'], ['tr', 'Переводы'], ['comm', 'Толкования']];
+const VP_TABS = [['orig', 'Язык оригинала'], ['sent', 'Предложение'], ['tr', 'Переводы'], ['comm', 'Толкования']];
 /* Панель выбранного стиха внизу экрана (телефон, не перекрывает текст) */
 function verseBar(){
   if (!narrow() || BV.vpage || BV.kpage || !BV.v.length || !BV.chap) return null;
@@ -516,7 +516,7 @@ function verseBar(){
 }
 function versePage(){
   if (!BV.vpage || !narrow()) return null;
-  const place = mainPlace(), map = new Map(BV.chap || []), tab = BV.vtab === 'tr' || BV.vtab === 'comm' ? BV.vtab : 'orig';
+  const place = mainPlace(), map = new Map(BV.chap || []), tab = VP_TABS.some(t => t[0] === BV.vtab) ? BV.vtab : 'orig';
   return h('div', { class:'vpage', role:'dialog', 'aria-label':'Стих' },
     h('div', { class:'vp-top' },
       h('div', { class:'vp-bar' },
@@ -530,7 +530,7 @@ function versePage(){
       h('div', { class:'vp-verse' },
         h('p', { class:'vp-text', lang:TR.byId[BV.t].books, text:place && BV.chap ? BV.v.map(n => map.get(n) || '—').join(' ') : 'Загружаю…' }),
         h('div', { class:'vp-name', text:trLabel(BV.t) }))),
-    place ? h('div', { class:'vp-body' }, tab === 'orig' ? origBody(place) : tab === 'comm' ? commBody(place) : verseList(place)) : null);
+    place ? h('div', { class:'vp-body' }, tab === 'orig' ? origBody(place) : tab === 'sent' ? sentBody(place) : tab === 'comm' ? commBody(place) : verseList(place)) : null);
 }
 window.matchMedia('(max-width:760px)').addEventListener('change', () => {
   if (AUTH.mode !== 'in') return;

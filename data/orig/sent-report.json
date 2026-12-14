@@ -1,0 +1,332 @@
+{
+ "MAT": {
+  "leaves": 18299,
+  "blocks": 12716,
+  "verses": 1068
+ },
+ "MRK": {
+  "leaves": 11277,
+  "blocks": 8157,
+  "verses": 674
+ },
+ "LUK": {
+  "leaves": 19456,
+  "blocks": 13653,
+  "verses": 1149
+ },
+ "JHN": {
+  "leaves": 15643,
+  "blocks": 11980,
+  "verses": 879
+ },
+ "ACT": {
+  "leaves": 18393,
+  "blocks": 12068,
+  "verses": 1002
+ },
+ "ROM": {
+  "leaves": 7100,
+  "blocks": 4414,
+  "verses": 432
+ },
+ "1CO": {
+  "leaves": 6820,
+  "blocks": 4837,
+  "verses": 437
+ },
+ "2CO": {
+  "leaves": 4469,
+  "blocks": 2843,
+  "verses": 256
+ },
+ "GAL": {
+  "leaves": 2228,
+  "blocks": 1531,
+  "verses": 149
+ },
+ "EPH": {
+  "leaves": 2419,
+  "blocks": 1060,
+  "verses": 155
+ },
+ "PHP": {
+  "leaves": 1630,
+  "blocks": 938,
+  "verses": 104
+ },
+ "COL": {
+  "leaves": 1575,
+  "blocks": 738,
+  "verses": 95
+ },
+ "1TH": {
+  "leaves": 1473,
+  "blocks": 818,
+  "verses": 89
+ },
+ "2TH": {
+  "leaves": 822,
+  "blocks": 444,
+  "verses": 47
+ },
+ "1TI": {
+  "leaves": 1588,
+  "blocks": 848,
+  "verses": 113
+ },
+ "2TI": {
+  "leaves": 1237,
+  "blocks": 673,
+  "verses": 83
+ },
+ "TIT": {
+  "leaves": 658,
+  "blocks": 342,
+  "verses": 46
+ },
+ "PHM": {
+  "leaves": 335,
+  "blocks": 166,
+  "verses": 25
+ },
+ "HEB": {
+  "leaves": 4955,
+  "blocks": 3032,
+  "verses": 303
+ },
+ "JAS": {
+  "leaves": 1739,
+  "blocks": 1178,
+  "verses": 108
+ },
+ "1PE": {
+  "leaves": 1676,
+  "blocks": 944,
+  "verses": 105
+ },
+ "2PE": {
+  "leaves": 1098,
+  "blocks": 619,
+  "verses": 61
+ },
+ "1JN": {
+  "leaves": 2136,
+  "blocks": 1518,
+  "verses": 105
+ },
+ "2JN": {
+  "leaves": 245,
+  "blocks": 149,
+  "verses": 13
+ },
+ "3JN": {
+  "leaves": 219,
+  "blocks": 170,
+  "verses": 15
+ },
+ "JUD": {
+  "leaves": 457,
+  "blocks": 256,
+  "verses": 25
+ },
+ "REV": {
+  "leaves": 9832,
+  "blocks": 5208,
+  "verses": 405
+ },
+ "GEN": {
+  "leaves": 32365,
+  "blocks": 18229,
+  "verses": 1533
+ },
+ "EXO": {
+  "leaves": 26102,
+  "blocks": 13401,
+  "verses": 1213
+ },
+ "LEV": {
+  "leaves": 18912,
+  "blocks": 9588,
+  "verses": 859
+ },
+ "NUM": {
+  "leaves": 25253,
+  "blocks": 11933,
+  "verses": 1289
+ },
+ "DEU": {
+  "leaves": 23175,
+  "blocks": 11833,
+  "verses": 959
+ },
+ "JOS": {
+  "leaves": 15953,
+  "blocks": 7252,
+  "verses": 658
+ },
+ "JDG": {
+  "leaves": 15541,
+  "blocks": 8813,
+  "verses": 618
+ },
+ "RUT": {
+  "leaves": 2041,
+  "blocks": 1284,
+  "verses": 85
+ },
+ "1SA": {
+  "leaves": 20892,
+  "blocks": 12479,
+  "verses": 811
+ },
+ "2SA": {
+  "leaves": 17155,
+  "blocks": 9793,
+  "verses": 695
+ },
+ "1KI": {
+  "leaves": 20429,
+  "blocks": 10811,
+  "verses": 817
+ },
+ "2KI": {
+  "leaves": 18831,
+  "blocks": 10167,
+  "verses": 719
+ },
+ "1CH": {
+  "leaves": 16739,
+  "blocks": 7131,
+  "verses": 943
+ },
+ "2CH": {
+  "leaves": 21400,
+  "blocks": 10411,
+  "verses": 822
+ },
+ "EZR": {
+  "leaves": 5856,
+  "blocks": 2329,
+  "verses": 280
+ },
+ "NEH": {
+  "leaves": 8557,
+  "blocks": 3714,
+  "verses": 405
+ },
+ "EST": {
+  "leaves": 4917,
+  "blocks": 2221,
+  "verses": 167
+ },
+ "JOB": {
+  "leaves": 12660,
+  "blocks": 8686,
+  "verses": 1070
+ },
+ "PSA": {
+  "leaves": 30299,
+  "blocks": 18625,
+  "verses": 2527
+ },
+ "PRO": {
+  "leaves": 9834,
+  "blocks": 6542,
+  "verses": 915
+ },
+ "ECC": {
+  "leaves": 4542,
+  "blocks": 2672,
+  "verses": 222
+ },
+ "SNG": {
+  "leaves": 2022,
+  "blocks": 1094,
+  "verses": 117
+ },
+ "ISA": {
+  "leaves": 25697,
+  "blocks": 15605,
+  "verses": 1291
+ },
+ "JER": {
+  "leaves": 33016,
+  "blocks": 17820,
+  "verses": 1364
+ },
+ "LAM": {
+  "leaves": 2303,
+  "blocks": 1385,
+  "verses": 154
+ },
+ "EZK": {
+  "leaves": 29882,
+  "blocks": 16253,
+  "verses": 1273
+ },
+ "DAN": {
+  "leaves": 9587,
+  "blocks": 4952,
+  "verses": 357
+ },
+ "HOS": {
+  "leaves": 3641,
+  "blocks": 2307,
+  "verses": 197
+ },
+ "JOL": {
+  "leaves": 1459,
+  "blocks": 833,
+  "verses": 73
+ },
+ "AMO": {
+  "leaves": 3057,
+  "blocks": 1884,
+  "verses": 146
+ },
+ "OBA": {
+  "leaves": 440,
+  "blocks": 270,
+  "verses": 21
+ },
+ "JON": {
+  "leaves": 1089,
+  "blocks": 669,
+  "verses": 48
+ },
+ "MIC": {
+  "leaves": 2134,
+  "blocks": 1242,
+  "verses": 105
+ },
+ "NAM": {
+  "leaves": 849,
+  "blocks": 543,
+  "verses": 47
+ },
+ "HAB": {
+  "leaves": 1018,
+  "blocks": 680,
+  "verses": 56
+ },
+ "ZEP": {
+  "leaves": 1146,
+  "blocks": 613,
+  "verses": 53
+ },
+ "HAG": {
+  "leaves": 928,
+  "blocks": 406,
+  "verses": 38
+ },
+ "ZEC": {
+  "leaves": 4867,
+  "blocks": 2711,
+  "verses": 211
+ },
+ "MAL": {
+  "leaves": 1323,
+  "blocks": 822,
+  "verses": 55
+ }
+}
