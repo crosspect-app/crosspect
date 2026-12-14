@@ -41,6 +41,17 @@ def test_john_structure():
     assert {f[0] for f in d["facts"]} >= {"Автор", "Когда", "Где", "Зачем"}
 
 
+def test_mark_structure():
+    d = json.loads((ROOT / "data" / "book" / "b41.json").read_text("utf-8"))
+    lanes = {l["id"]: l for l in d["lanes"]}
+    assert [i[:4] for i in lanes["parts"]["items"]][1:3] == [[1, 14, 8, 26], [8, 27, 10, 52]]
+    assert lanes["parts"]["cover"] and lanes["sections"]["cover"] and lanes["stories"]["cover"]
+    assert [i[4] for i in lanes["cross"]["items"] if len(i) < 7] == [
+        "Первое предсказание", "Второе предсказание", "Третье предсказание"]
+    assert {w["w"]: w["n"] for w in d["words"]}["тотчас"] == 43
+    assert {f[0] for f in d["facts"]} >= {"Автор", "Когда", "Где", "Зачем", "Окончание"}
+
+
 def test_cover_lanes_are_checked(tmp_path, monkeypatch):
     src = json.loads((ROOT / "data" / "book-src" / "43.json").read_text("utf-8"))
     src["lanes"][0]["items"][1]["f"] = "1:20"                # дыра между частями
