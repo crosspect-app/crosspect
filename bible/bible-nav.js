@@ -241,7 +241,10 @@ function placePop(){
     pop.style.maxHeight = below + 'px';
   }
 }
-window.addEventListener('resize', () => { if (BV.pop && !narrow()) placePop(); });
+window.addEventListener('resize', () => {
+  if (typeof BV === 'undefined') return;   // bible-app.js ещё грузится: окно уже могло сменить размер
+  if (BV.pop && !narrow()) placePop();
+});
 /* Перешли через границу «телефон» — перерисовать */
 window.matchMedia('(max-width:760px)').addEventListener('change', () => {
   if (AUTH.mode !== 'in') return;

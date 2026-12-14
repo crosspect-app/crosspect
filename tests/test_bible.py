@@ -330,3 +330,19 @@ def test_phone_strip_and_tap_select(browser, base_url):
     assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     assert not pg.errors, pg.errors
     ctx.close()
+
+
+def test_resize_before_last_script(bible):
+    """Окно меняет размер, пока bible-app.js ещё грузится (телефон, медленная сеть): ошибки быть не должно"""
+    seen = []
+
+    def late(route):
+        bible.wait_for_function("typeof placePop === 'function'")   # bible-nav.js уже выполнился
+        bible.evaluate("window.dispatchEvent(new Event('resize'))")
+        seen.append(1)
+        route.continue_()
+
+    bible.route("**/bible-app.js*", late)
+    bible.reload()
+    bible.wait_for_selector(".vt .v")
+    assert seen
