@@ -1288,27 +1288,31 @@ body.light .btn.hd-done:hover{background:#3a3834;border-color:#3a3834}
 }
 
 /* ---------- Окно «Пространства» (этапы 10 и 10.1.2, space.js): слева пространства, справа люди, серии, общее ---------- */
-.sheet.space-sheet{max-width:1160px}
-.spw{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;align-items:start}
-.spw-side{display:flex;flex-direction:column;gap:12px;position:sticky;top:0}
-.spw-list{display:flex;flex-direction:column;gap:2px}
+/* Размер окна постоянный: вкладки, просмотр и правка его не меняют; прокручивается только таблица */
+.sheet.space-sheet{max-width:1240px;height:min(820px, calc(100vh - 32px));height:min(820px, calc(100dvh - 32px));display:flex;flex-direction:column;overflow:hidden}
+.space-sheet .sheet-head{flex:none}
+.spw{flex:1;min-height:0;display:grid;grid-template-columns:200px minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:20px}
+.spw-side{display:flex;flex-direction:column;gap:12px;min-height:0}
+.spw-list{overflow-y:auto;display:flex;flex-direction:column;gap:2px}
 .spw-item{border:0;background:transparent;text-align:left;padding:9px 12px;border-radius:10px;font:500 14px 'Inter',sans-serif;color:var(--muted);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .spw-item:hover,.spw-item:focus-visible{background:var(--surface-2);color:var(--text);outline:none}
 .spw-item.on{background:var(--surface-3);color:var(--text)}
 .spw-new{align-self:flex-start}
-.spw-main{min-width:0}
-.space-tabs{width:max-content;max-width:100%;margin:0 0 14px}
+.spw-main{min-width:0;min-height:0;display:flex;flex-direction:column}
+.space-tabs{width:max-content;max-width:100%;margin:0}
 .space-tabs button{white-space:nowrap}
-.sp-body > .hint{margin:0 0 12px}
-.sp-table{display:flex;flex-direction:column;border:1px solid var(--line-2);border-radius:14px;overflow:hidden}
-.sp-row{display:grid;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px;min-height:52px}
+.sp-body{flex:1;min-height:0;display:flex;flex-direction:column}
+.sp-body > .hint{flex:none;margin:auto 0 0;padding-top:12px}
+.sp-table{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;border:1px solid var(--line-2);border-radius:14px;overflow:hidden auto;overscroll-behavior:contain}
+.sp-table > *{flex:none}
+.sp-row{display:grid;gap:6px;align-items:center;padding:7px 8px;border-bottom:1px solid var(--line);font-size:13px;min-height:51px}
 .sp-row:last-child{border-bottom:0}
-.sp-row.sp-head{min-height:0;padding:9px 12px;color:var(--muted);font-size:12px;background:var(--surface-2)}
-.sp-people .sp-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.4fr) 128px 116px 36px}
+.sp-row.sp-head{position:sticky;top:0;z-index:1;min-height:0;padding:9px 8px;color:var(--muted);font-size:12px;background:var(--surface-2)}
+.sp-people .sp-row{grid-template-columns:minmax(0,.95fr) minmax(0,.85fr) minmax(0,1.5fr) minmax(0,1.35fr) 128px 124px 36px}
 .sp-series .sp-row{grid-template-columns:minmax(0,1.6fr) 130px minmax(0,1fr) 100px 190px 36px}
 /* Фон заставки серии (этап 10.9.3): миниатюра и подпись в ячейке, под строкой в правке — загрузка, режим и затемнение */
 .sp-spl,.sp-spl-btn{display:flex;align-items:center;gap:8px;min-width:0}
-.sp-spl-btn{justify-content:flex-start;padding-left:6px;padding-right:8px}
+.sp-row .sp-spl-btn{justify-content:flex-start;height:36px;font-size:13px;font-weight:400;padding-left:10px;padding-right:8px}
 .sp-spl-btn.on{border-color:var(--accent)}
 .sp-spl-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sp-spl-thumb{width:48px;height:27px;flex:none;object-fit:cover;border-radius:4px;background:var(--surface-2);border:1px solid var(--line)}
@@ -1319,8 +1323,12 @@ body.light .btn.hd-done:hover{background:#3a3834;border-color:#3a3834}
 .sp-spl-edit .ph-lbl{min-width:96px}
 .sp-spl-edit .ph-range{flex:1}
 .sp-row > .sp-err{grid-column:1 / -1;margin-top:-4px}
-.sp-row .input{height:38px}
-.sp-row .hf-sel select{height:36px}
+/* Просмотр и правка — одна сетка: у текста те же отступы, что у поля, поэтому при переключении ничего не сдвигается */
+.sp-head > span,.sp-cell,.sp-role,.sp-mail,.sp-seen,.sp-state,.sp-fixed > span,.sp-spl{padding-left:11px;padding-right:11px}
+.sp-tg .sp-cell{padding-right:0}
+.sp-row .input{height:36px;padding:0 10px;border-radius:9px;font-size:13px;font-weight:400;text-overflow:ellipsis}
+.sp-row .hf-sel{border-radius:9px;width:100%}
+.sp-row .hf-sel select{width:100%;height:34px;padding:0 30px 0 10px;font-weight:400}
 .sp-tg{display:flex;align-items:center;gap:6px;min-width:0}
 .sp-tg .input{flex:1;min-width:0}
 .sp-tg .sp-check{flex:none}
@@ -1330,36 +1338,43 @@ body.light .btn.hd-done:hover{background:#3a3834;border-color:#3a3834}
 .sp-seen.on{color:var(--muted)}
 .sp-del-off{display:inline-flex}
 .sp-del-off .icon-btn:disabled{opacity:.35;cursor:not-allowed}
-.sp-fixed .sp-name{font-weight:500;padding-left:2px}
 .sp-table .sp-row.sp-addline{display:flex;min-height:48px}
-/* Просмотр и правка таблиц (этап 10.4.1): просмотр — текст; правка — как поля конспекта (этап 9.8): тёмные, с приглушённой жёлтой рамкой */
-.sp-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;min-height:36px}
-.sp-bar .hint{margin:0}
-.sp-bar .sp-edit{flex:none;margin-left:auto}
-.sp-mode{color:var(--accent);font-weight:500;font-size:13px}
+/* Просмотр и правка таблиц (этап 10.4.1): просмотр — приглушённый текст; правка — поля с нейтральной рамкой, без жёлтого */
+.sp-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;min-height:38px;flex:none}
+.sp-acts{display:flex;align-items:center;gap:6px;flex:none;margin-left:auto}
+.sp-acts .sp-edit,.sp-acts .sp-save{width:112px;justify-content:center}
 .sp-cell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.sp-cell.sp-name{font-weight:500}
+.sp-cell,.sp-fixed > span{color:var(--muted)}
+.sp-series .switch{margin-left:11px}
+@media (min-width:761px){ .sp-series .switch{font-size:0} }   /* подпись «Активна» уже в шапке колонки; для чтения с экрана она остаётся */
 .sp-state{font-size:12px;color:var(--faint)}
 .sp-state.on{color:var(--ok)}
-.sp-table{transition:border-color var(--motion) var(--ease-out)}
-.sp-table.editing{border-color:color-mix(in srgb, var(--accent) 38%, transparent)}
-.sp-table.editing .input,.sp-table.editing .hf-sel{background:#1d1c1a;border-color:color-mix(in srgb, var(--accent) 28%, transparent)}
-.sp-table.editing .input:hover,.sp-table.editing .hf-sel:hover{border-color:color-mix(in srgb, var(--accent) 50%, transparent)}
-.sp-table.editing .input:focus,.sp-table.editing .hf-sel:focus-within{border-color:var(--accent)}
-.sp-table.editing .sp-addrow{border:1px dashed var(--line-2)}
-.sp-row.sp-new{background:color-mix(in srgb, var(--accent) 4%, transparent)}
-.sp-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.sp-table.editing .input,.sp-table.editing .hf-sel{background:var(--surface-2);border-color:var(--line-2)}
+.sp-table.editing .input:hover,.sp-table.editing .hf-sel:hover{border-color:#3d3b38}
+.sp-table.editing .input:focus,.sp-table.editing .hf-sel:focus-within{border-color:var(--faint);box-shadow:none}
+.sp-table.editing .sp-addrow{padding:0 11px}
 .btn.sp-save{background:var(--text);border-color:var(--text);color:#141414;font-weight:600}
 .btn.sp-save:hover{background:#fff4e6;border-color:#fff4e6}
 .sp-err{color:var(--danger, #e07a6a);font-size:12px}
 .sp-err:empty{display:none}
 .sp-empty{padding:14px 12px;margin:0}
-.sp-general{display:flex;flex-direction:column;gap:18px;max-width:560px}
-.sp-general .hint{margin:6px 0 0}
-.sp-general > .hint:first-child{margin:0}
+.sp-general{overflow-y:auto}
+.sp-general > .hint:first-child{margin:0 0 12px;padding:0}
+.sp-sets{border:1px solid var(--line-2);border-radius:14px}
+.sp-set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px);gap:8px 24px;align-items:center;padding:14px 18px;min-height:66px}
+.sp-set + .sp-set{border-top:1px solid var(--line)}
+.sp-set-name{font-size:13px;font-weight:500}
+.sp-set .hint{margin:3px 0 0;max-width:420px}
+.sp-set-ctl{display:flex;justify-content:flex-end;min-width:0}
+.sp-set-ctl > .input,.sp-set-ctl > .dfield{height:38px;min-height:38px;padding:0 12px;border-radius:9px;font-size:13px;font-weight:400}
+.sp-danger{text-align:right}
 .sp-danger .sp-err{margin:8px 0 0}
-.sp-inline{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
-.sp-num{width:84px;text-align:center}
+/* Число и единица — в одном поле, без стрелок браузера */
+.sp-min{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);font-size:13px;color:var(--muted)}
+.sp-min:has(input){cursor:text}
+.sp-min:focus-within,.sp-set-ctl > .input:focus{border-color:var(--faint);box-shadow:none}
+.sp-num{width:30px;padding:0;border:0;background:none;outline:none;text-align:right;color:var(--text);appearance:textfield;-moz-appearance:textfield}
+.sp-num::-webkit-inner-spin-button,.sp-num::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 
 /* ---------- Отрывок по слайдам (этап 10.4) ---------- */
 /* лента: части отрывка в обёртке, жёлтая скобка слева, подпись и значки над первой частью */
@@ -1851,7 +1866,12 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
   .sheet{max-height:calc(100vh - 24px - env(safe-area-inset-bottom));max-height:calc(100dvh - 24px - env(safe-area-inset-bottom));padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
 
   /* окно «Пространства»: список пространств — полосой сверху; полосы прокручиваются вбок; строки таблиц — в две колонки, без шапки */
-  .spw{grid-template-columns:minmax(0,1fr);gap:12px}
+  .sheet.space-sheet{height:calc(100vh - 24px - env(safe-area-inset-bottom));height:calc(100dvh - 24px - env(safe-area-inset-bottom))}
+  .spw{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px}
+  .sp-bar{flex-wrap:wrap}
+  .sp-set{grid-template-columns:minmax(0,1fr)}
+  .sp-set-ctl{justify-content:flex-start}
+  .sp-danger{text-align:left}
   .spw-side{position:static;flex-direction:row;align-items:center;gap:8px}
   .spw-list{flex-direction:row;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
   .spw-list::-webkit-scrollbar{display:none}
@@ -1861,10 +1881,12 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
   .space-tabs::-webkit-scrollbar{display:none}
   .space-tabs button{flex:0 0 auto}
   .sp-head{display:none !important}
-  .sp-people .sp-row{grid-template-columns:1fr 1fr 36px}   /* имя, фамилия / почта / Telegram / роль, вход, корзина */
+  .sp-people .sp-row{grid-template-columns:1fr 1fr 36px}   /* фамилия, имя / почта / Telegram / роль, вход, корзина */
   .sp-people .sp-row > :nth-child(2){grid-column:2 / -1}
   .sp-people .sp-row > :nth-child(3),.sp-people .sp-row > :nth-child(4){grid-column:1 / -1}
-  .sp-series .sp-row{grid-template-columns:auto 1fr auto 36px}   /* активна, формат, фон заставки, корзина */
+  .sp-series .sp-row{grid-template-columns:1fr 1fr 36px}   /* активна, формат / фон заставки, корзина */
+  .sp-series .sp-row > :nth-child(3){grid-column:2 / -1}
+  .sp-series .sp-row > :nth-child(5){grid-column:1 / 3}
   .sp-series .sp-row > :nth-child(1){grid-column:1 / -1}
   .sp-series .sp-row > :nth-child(4){display:none}   /* «В конспектах» на телефоне не видно */
 }

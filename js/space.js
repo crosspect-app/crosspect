@@ -273,15 +273,26 @@ function drawSpace(){
       h('button', { type:'button', role:'tab', class:'spw-item' + (x.id === SPW.id ? ' on' : ''), 'aria-selected':String(x.id === SPW.id), 'data-id':x.id,
         onclick:() => { if (x.id !== SPW.id && spLeave()) spwSelect(x.id); } }, x.name || x.id))),
     cloud.admin ? h('button', { type:'button', class:'btn small spw-new', onclick:() => openNewSpace(() => drawSpace()) }, ic('plus'), 'Новое пространство') : null);
-  settingsOverlay.innerHTML = '';
-  settingsOverlay.append(h('div', { class:'sheet wide space-sheet', role:'dialog', 'aria-label':'Пространства',
-    onfocusout:e => { if (spaceRedraw && !(e.relatedTarget && e.currentTarget.contains(e.relatedTarget))) setTimeout(() => renderSpaceSheet(), 0); } },
+  /* Каркас окна живёт, пока окно открыто: меняется только содержимое. Размер окна постоянный, прокрутка таблицы при перерисовке сохраняется */
+  let sheet = settingsOverlay.querySelector('.space-sheet');
+  const old = sheet && sheet._spw === SPW && sheet._tab === SPW.tab && sheet.querySelector('.sp-scroll'), top = old ? old.scrollTop : 0;
+  if (!sheet){
+    sheet = h('div', { class:'sheet wide space-sheet', role:'dialog', 'aria-label':'Пространства',
+      onfocusout:e => { if (spaceRedraw && !(e.relatedTarget && e.currentTarget.contains(e.relatedTarget))) setTimeout(() => renderSpaceSheet(), 0); } });
+    settingsOverlay.replaceChildren(sheet);
+  }
+  sheet._spw = SPW; sheet._tab = SPW.tab;
+  sheet.replaceChildren(
     h('div', { class:'sheet-head' }, h('div', { class:'sheet-title', text:'Пространства' }), iconBtn('close', 'Закрыть', closeSettings)),
     h('div', { class:'spw' }, side,
       h('div', { class:'spw-main' },
-        h('div', { class:'seg space-tabs', role:'tablist' }, tabs.map(([k, t]) => h('button', { type:'button', role:'tab', class:SPW.tab === k ? 'on' : '', 'aria-selected':String(SPW.tab === k),
-          onclick:() => { if (SPW.tab !== k && spLeave()){ SPW.tab = k; drawSpace(); } } }, t))),
-        body))));
+        h('div', { class:'sp-bar' },
+          h('div', { class:'seg space-tabs', role:'tablist' }, tabs.map(([k, t]) => h('button', { type:'button', role:'tab', class:SPW.tab === k ? 'on' : '', 'aria-selected':String(SPW.tab === k),
+            onclick:() => { if (SPW.tab !== k && spLeave()){ SPW.tab = k; drawSpace(); } } }, t))),
+          spActions()),
+        body)));
+  const scr = sheet.querySelector('.sp-scroll');
+  if (scr && top) scr.scrollTop = top;
   requestAnimationFrame(() => {   // на узком экране полосы прокручиваются: выбранное пространство и вкладка видны целиком (этап 10.1.1)
     settingsOverlay.querySelectorAll('.space-tabs, .spw-list').forEach(strip => {
       const on = strip.querySelector('.on');
@@ -295,7 +306,7 @@ const spaceErr = (e, fallback) => toast(cloudExplain(e) || fallback);
 const loadingBody = () => h('div', { class:'sp-body' }, h('p', { class:'hint sp-empty', text:'Загружаю…' }));
 
 /* ----- Таблицы «Люди» и «Серии проповедей» (этап 10.4.1): просмотр и правка -----
-   Просмотр — только текст, кнопка «Изменить» (админ и редактор). Правка — вся таблица сразу: поля тёмные с жёлтой рамкой, как в конспекте,
+   Просмотр — только текст, кнопка «Изменить» (админ и редактор). Правка — вся таблица сразу: поля на тех же местах, что и текст в просмотре,
    изменения копятся в черновике (SPW.edit) и уходят в облако одной кнопкой «Сохранить»; «Отменить» всё возвращает.
    Пока идёт правка, строки не сортируются: новые — внизу; по алфавиту — после «Сохранить» или «Отменить».
    Ушли с несохранёнными изменениями (другая вкладка, пространство, крестик, Esc) — форма спросит */
@@ -333,21 +344,20 @@ function spStartEdit(tab){
     SPW.edit = { tab, rows:(SPW.people || []).map(p => Object.assign(clone(p), { orig:clone(p) })), err:{} };
   }
   drawSpace();
-  const first = settingsOverlay.querySelector('.sp-table.editing input');
-  if (first) first.focus();
 }
 function spCancel(){ if (spLeave()) drawSpace(); }
-/* Полоса над таблицей: подсказка и «Изменить» в просмотре; в правке — «Правка таблицы» и сколько изменений */
-function spBar(tab, hint){
-  if (spEditing(tab)) return h('div', { class:'sp-bar editing' }, h('span', { class:'sp-mode', text:'Правка таблицы. Сохраните, когда закончите' }));
-  return h('div', { class:'sp-bar' }, h('p', { class:'hint', text:hint || '' }),
-    canSpace() ? h('button', { type:'button', class:'btn primary small sp-edit', onclick:() => spStartEdit(tab) }, ic('edit'), 'Изменить') : null);
-}
-function spFoot(tab, onSave){
-  if (!spEditing(tab)) return null;
-  const save = h('button', { type:'button', class:'btn small sp-save', onclick:async () => { save.disabled = true; try { await onSave(); } finally { save.disabled = false; } } }, 'Сохранить');
-  return h('div', { class:'sp-foot' }, h('span'), h('div', { class:'chips' },
-    h('button', { type:'button', class:'btn ghost small', onclick:spCancel }, 'Отменить'), save));
+/* Действия таблицы — справа от вкладок, всегда на одном месте: «Изменить» в просмотре, «Отменить» и «Сохранить» в правке */
+function spActions(){
+  const tab = SPW.tab;
+  if (tab === 'general' || !canSpace() || !(tab === 'series' ? SPW.series : SPW.people)) return null;
+  if (!spEditing(tab)) return h('div', { class:'sp-acts' }, h('button', { type:'button', class:'btn small sp-edit', onclick:() => spStartEdit(tab) }, ic('edit'), 'Изменить'));
+  const sid = SPW.id, save = h('button', { type:'button', class:'btn small sp-save', onclick:async () => {
+    save.disabled = true;
+    try { await (tab === 'series' ? saveSeries(sid) : savePeople(sid)); } finally { save.disabled = false; }
+    const bad = [...settingsOverlay.querySelectorAll('.sp-table.editing .sp-err')].find(x => x.textContent);
+    if (bad) bad.closest('.sp-row').scrollIntoView({ block:'nearest' });
+  } }, 'Сохранить');
+  return h('div', { class:'sp-acts' }, h('button', { type:'button', class:'btn ghost small sp-cancel', onclick:spCancel }, 'Отменить'), save);
 }
 const errLine = msg => h('span', { class:'sp-err', role:'alert', text:msg || '' });
 
@@ -358,7 +368,7 @@ const personChanged = r => PERSON_KEYS.some(k => String(r[k] || '') !== String(r
 function peopleTable(){
   const list = SPW.people;
   if (!list) return loadingBody();
-  const sid = SPW.id, adm = spwAdmin(), edit = spEditing('people');
+  const adm = spwAdmin(), edit = spEditing('people');
   const self = p => !adm && !!p.email && p.email === myEmail();   // редактор себе почту и роль не меняет и себя не убирает
   const seen = p => p.isNew ? h('span', { class:'sp-seen', text:'' })
     : NO_LOGIN[p.role] ? h('span', { class:'sp-seen', title:NO_LOGIN[p.role], text:'—' })
@@ -366,13 +376,13 @@ function peopleTable(){
     : p.seenAt ? h('span', { class:'sp-seen on', title:'Последний вход в форму', text:seenWhen(p.seenAt) })
     : h('span', { class:'sp-seen', title:'Ещё ни разу не входил под этой почтой', text:'не входил' });
   const head = h('div', { class:'sp-row sp-head', role:'row' },
-    [['Имя'], ['Фамилия'], ['Почта', 'С почтой человек входит в форму'], ['Telegram', 'С Telegram ему можно отправить ссылку на конспект'], ['Роль'], ['Последний вход'], ['']]
+    [['Фамилия'], ['Имя'], ['Почта', 'С почтой человек входит в форму'], ['Telegram', 'С Telegram ему можно отправить ссылку на конспект'], ['Роль'], ['Последний вход'], ['']]
       .map(([t, tip]) => h('span', { role:'columnheader', text:t, title:tip || null })));
   let rows;
   if (!edit){
     const txt = (v, cls) => h('span', { class:'sp-cell' + (cls ? ' ' + cls : ''), text:v || '' });
     rows = list.map(p => h('div', { class:'sp-row', role:'row', 'data-key':p.key, 'data-email':p.email || null },
-      txt(p.firstName), txt(p.lastName), txt(p.email, 'sp-mail'),
+      txt(p.lastName), txt(p.firstName), txt(p.email, 'sp-mail'),
       h('span', { class:'sp-tg' }, txt(p.tg ? '@' + p.tg : ''),
         p.tg ? iconBtn('telegram', 'Проверить: откроется профиль в Telegram, посмотрите, тот ли это человек', () => openTgProfile(p.tg), 'sp-check') : null),
       txt(ROLE_LABEL[p.role] || p.role, 'sp-role'), seen(p), h('span')));
@@ -391,19 +401,18 @@ function peopleTable(){
           Object.keys(ROLE_LABEL).map(k => h('option', { value:k, text:ROLE_LABEL[k], selected:r.role === k }))), ic('down'));
       const del = self(r) ? h('span') : iconBtn('trash', r.isNew ? 'Убрать строку' : 'Убрать из пространства', () => { r.del = true; drawSpace(); }, 'danger');
       return h('div', { class:'sp-row' + (r.isNew ? ' sp-new' : ''), role:'row', 'data-key':r.key || null, 'data-email':r.email || null, 'data-tmp':r.tmp || null },
-        inp('firstName', 'Имя', { maxlength:'100' }), inp('lastName', 'Фамилия', { maxlength:'100' }), mail, tg, role, seen(r), del, errLine(E.err[id]));
+        inp('lastName', 'Фамилия', { maxlength:'100' }), inp('firstName', 'Имя', { maxlength:'100' }), mail, tg, role, seen(r), del, errLine(E.err[id]));
     });
     rows.push(h('div', { class:'sp-row sp-addline', role:'row' }, h('button', { type:'button', class:'btn ghost small sp-addrow', onclick:() => {
       SPW.edit.rows.push({ tmp:'n' + Math.random().toString(36).slice(2, 8), isNew:true, firstName:'', lastName:'', email:'', tg:'', role:'preacher' });
       drawSpace();
-      const ins = settingsOverlay.querySelectorAll('.sp-people .sp-new input[aria-label="Имя"]');
+      const ins = settingsOverlay.querySelectorAll('.sp-people .sp-new input[aria-label="Фамилия"]');
       if (ins.length) ins[ins.length - 1].focus();
     } }, ic('plus'), 'Добавить человека')));
   }
-  return h('div', { class:'sp-body' }, spBar('people'),
-    h('div', { class:'sp-table sp-people' + (edit ? ' editing' : ''), role:'table', 'aria-label':'Люди' }, head,
-      rows.length ? rows : h('p', { class:'hint sp-empty', text:'В пространстве пока никого нет' })),
-    spFoot('people', () => savePeople(sid)));
+  return h('div', { class:'sp-body' },
+    h('div', { class:'sp-table sp-scroll sp-people' + (edit ? ' editing' : ''), role:'table', 'aria-label':'Люди' }, head,
+      rows.length ? rows : h('p', { class:'hint sp-empty', text:'В пространстве пока никого нет' })));
 }
 /* Проверить черновик «Людей»: ошибки — у строк (E.err), true — можно сохранять. Пустые новые строки просто выпадают */
 function checkPeople(E){
@@ -513,9 +522,8 @@ function seriesTable(){
     } }, ic('plus'), 'Добавить серию')));
   }
   return h('div', { class:'sp-body' },
-    spBar('series', 'Серию выбирают в «О проповеди». Фон слайдов проповеди — формат её серии, заставка — на фоне заставки серии, если у конспекта нет своей картинки. Выключенная серия остаётся в прошлых проповедях, но выбрать её больше нельзя.'),
-    h('div', { class:'sp-table sp-series' + (edit ? ' editing' : ''), role:'table', 'aria-label':'Серии проповедей' }, head, free, rows),
-    spFoot('series', () => saveSeries(sid)));
+    h('div', { class:'sp-table sp-scroll sp-series' + (edit ? ' editing' : ''), role:'table', 'aria-label':'Серии проповедей' }, head, free, rows),
+    h('p', { class:'hint', text:'Серию выбирают в «О проповеди». Фон слайдов проповеди — формат её серии, заставка — на фоне заставки серии, если у конспекта нет своей картинки. Выключенная серия остаётся в прошлых проповедях, но выбрать её больше нельзя.' }));
 }
 /* Сохранить черновик серий: пустые новые строки выпадают; изменения ложатся поверх последних данных из облака (SPW.series),
    чтобы не стереть то, что за это время поменял другой человек */
@@ -638,16 +646,19 @@ function spaceGeneral(){
       if (v !== sp.name) saveSpace({ name:v }, e.target);
     } })
     : h('div', { class:'dfield fixed', 'aria-disabled':'true' }, sp.name || '');
-  const minEl = adm ? h('input', { class:'input sp-num', type:'number', min:'1', max:'120', step:'1', value:String(mins), 'aria-label':'Минут без действий',
+  const minEl = adm ? h('input', { class:'sp-num', type:'number', min:'1', max:'120', step:'1', value:String(mins), 'aria-label':'Минут без действий',
     onchange:e => { const v = Math.round(+e.target.value); if (!(v >= 1 && v <= 120)){ e.target.value = String(mins); toast('От 1 до 120 минут'); return; } if (v !== mins) saveSpace({ lockMinutes:v }, e.target); } })
-    : h('span', { class:'dfield fixed sp-num', 'aria-disabled':'true' }, String(mins));
+    : h('span', { class:'sp-num', text:String(mins) });
+  const row = (title, hint, ...ctl) => h('div', { class:'sp-set' },
+    h('div', { class:'sp-set-text' }, h('div', { class:'sp-set-name', text:title }), hint ? h('p', { class:'hint', text:hint }) : null),
+    h('div', { class:'sp-set-ctl' }, ctl));
   return h('div', { class:'sp-body sp-general' },
     adm ? null : h('p', { class:'hint', text:'Эти настройки меняет админ.' }),
-    field('Название', nameEl),
-    h('div', { class:'field' }, h('span', { class:'lbl', text:'Правка без действий' }),
-      h('div', { class:'sp-inline' }, h('span', { text:'завершается сама через' }), minEl, h('span', { text:'мин.' })),
-      h('p', { class:'hint', text:'Форма сохраняет правки и отпускает конспект, чтобы его могли править другие.' })),
-    adm ? deleteSpaceField(sp) : null);
+    h('div', { class:'sp-sets' },
+      row('Название', '', nameEl),
+      row('Автозавершение правки', 'Время без действий, после которого форма сохраняет правки и\u00a0освобождает конспект для\u00a0других.',
+        h('label', { class:'sp-min' }, minEl, h('span', { text:'мин' }))),
+      adm ? row('Удаление', '', deleteSpaceField(sp)) : null));
 }
 /* Удалить пространство (этап 10.1.2): только админ и только пустое — ни конспектов, ни корзины */
 const notEmptyMsg = n => 'В пространстве есть конспекты (' + n + '). Удалите их и очистите корзину, потом удалите пространство.';
@@ -664,7 +675,7 @@ function deleteSpaceField(sp){
     finally { btn.disabled = false; }
     spaceGone(sp);
   } }, ic('trash'), 'Удалить пространство');
-  return h('div', { class:'field sp-danger' }, h('span', { class:'lbl', text:'Удаление' }), h('div', { class:'chips' }, btn), err);
+  return h('div', { class:'sp-danger' }, btn, err);
 }
 async function spaceGone(sp){
   toast('Пространство «' + sp.name + '» удалено');

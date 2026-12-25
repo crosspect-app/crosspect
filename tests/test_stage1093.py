@@ -204,7 +204,7 @@ def test_series_table_cancel_removes_uploaded(page, tmp_path):
     upload_series(page, png(tmp_path, 800, 600))
     img = page.evaluate("SPW.edit.draft.s1.splash.imageId")
     page.once("dialog", lambda d: d.accept())   # «Изменения не сохранены. Выйти?»
-    page.locator(".sp-foot .btn.ghost", has_text="Отменить").click()
+    page.locator(".sp-acts .btn.ghost", has_text="Отменить").click()
     page.wait_for_selector(".sp-table.editing", state="detached")
     page.wait_for_function("id => !fakeCloud.db().seriesImages[id]", arg=img)
     assert "splash" not in page.evaluate("fakeCloud.db().series.s1")
