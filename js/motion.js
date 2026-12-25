@@ -44,6 +44,7 @@ function gateDissolve(){
   const nodes = [...mainEl.querySelectorAll(':scope > .gate, :scope > .gate-fx')];
   if (!nodes.some(n => n.classList.contains('gate'))) return null;
   const wrap = h('div', { class:'gate-ghost', 'aria-hidden':'true' });
+  wrap.style.cssText = 'right:auto;width:' + (MOTION.gateW || document.documentElement.clientWidth) + 'px';   // у списка своя полоса прокрутки: без этого окно сужается и знак прыгает влево (25.12)
   nodes.forEach(n => wrap.append(n));
   document.body.append(wrap);
   const a = motionAnimate(wrap, [{ opacity:1, filter:'blur(0px)' }, { opacity:0, filter:'blur(18px)' }], 520, { fill:'forwards', easing:'ease-in' });

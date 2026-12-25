@@ -89,5 +89,9 @@ function fmtBar(lists){
 const toastBox = h('div', { class:'toasts', 'aria-live':'polite' });   // стопка уведомлений (misc.js, toast)
 
 app.append(topbar, mainEl);
+/* Высота шапки на разных экранах разная (список — 63px, проповедь — 59px) — в CSS она приходит переменной --hd.
+   Раньше там стояло 57px, страница выходила на пару пикселей длиннее окна, и появлялась полоса прокрутки (25.12) */
+const hdSync = () => { const v = topbar.getBoundingClientRect().height; if (v) document.documentElement.style.setProperty('--hd', v + 'px'); };   // 0 — шапка скрыта (заставка)
+if (window.ResizeObserver) new ResizeObserver(hdSync).observe(topbar, { box:'border-box' });
 document.body.append(sheetOverlay, settingsOverlay, toastBox);
 try { document.execCommand('styleWithCSS', false, false); } catch(e){}

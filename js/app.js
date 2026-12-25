@@ -163,7 +163,13 @@ function enterHome(){
   topbar.querySelectorAll(':scope > *').forEach(x => motionAnimate(x, [{ opacity:0 }, { opacity:1 }], d, { easing:'ease-out' }));
 }
 
-function renderAll(){ renderTopbar(); renderMain(); }
+function renderAll(){
+  const gate = !!mainEl.querySelector(':scope > .gate');
+  if (gate) MOTION.gateW = document.documentElement.clientWidth;   // ширина окна, пока на экране заставка: до шапки и полосы прокрутки (gateDissolve)
+  renderTopbar();
+  if (gate) hdSync();
+  renderMain();
+}
 function renderMain(){
   closeTrPanel();
   document.body.classList.toggle('light', screen === 'sermon' && view === 'text');   // «Текст» — светлый, остальное тёмное
