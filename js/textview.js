@@ -58,7 +58,7 @@ function tvBlock(b, n){
       onInput:v => { b.speech = v; change(); } });
     pr.title = 'Текст к слайду правится прямо здесь. Чтобы поменять сам слайд, нажмите на его миниатюру';
     if (readOnly()) pr.inert = true;
-    cont.append(pr);
+    cont.append(h('div', { class:'prose-box fmt-zone' }, pr, readOnly() ? '' : fmtBar()));   // панель — поверх промежутка над абзацем, текст не сдвигает (css)
   } else if (b.type === 'splash') cont.append(h('div', { class:'vs-name', text:state.meta.title || 'Без названия' }));
   return h('div', { class:'blk t-' + b.type, style:'--tc:var(--c-' + b.type + ')' }, gut, cont);
 }

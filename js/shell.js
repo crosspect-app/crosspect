@@ -60,7 +60,8 @@ const sheetOverlay = h('div', { class:'overlay', onclick:e => { if (e.target ===
     typesGrid));
 const settingsOverlay = h('div', { class:'overlay', onclick:e => { if (e.target === settingsOverlay) closeSettings(); } });
 
-/* панель оформления */
+/* Панель оформления: своя у каждого места с текстом (`.fmt-zone`) и стоит там всегда — неактивная, пока в поле нет курсора.
+   Раньше панель была одна и появлялась над полем при наборе: соседние плашки сдвигались. Поля и кнопки связывает render.js (fmtFocus) */
 function fbtn(content, title, act, cls){
   const b = h('button', { type:'button', class:'fbtn ' + (cls || ''), title:title, 'aria-label':title }, content);
   b.addEventListener('mousedown', e => e.preventDefault());
@@ -68,19 +69,25 @@ function fbtn(content, title, act, cls){
   b.addEventListener('click', act);
   return b;
 }
-const fmtEl = h('div', { class:'fmtbar', id:'fmtbar' },
-  fbtn('Ж', 'Жирный', () => fmt('bold'), 'b'),
-  fbtn('К', 'Курсив', () => fmt('italic'), 'i'),
-  fbtn('Ч', 'Подчеркнуть', () => fmt('underline'), 'u'),
-  fbtn(ic('marker'), 'Выделить цветом', () => toggleMark()),
-  fbtn('АА', 'Все прописные', () => toggleUp(), 'up-btn'),
-  h('span', { class:'fsep lst' }),
-  fbtn('•', 'Список с точками', () => toggleList('•'), 'lst'),
-  fbtn('1.', 'Нумерованный список', () => toggleList('1'), 'lst'),
-  h('span', { class:'fsep' }),
-  fbtn(ic('clear'), 'Убрать оформление', () => clearFmt()));
+function fmtBar(lists){
+  const bar = h('div', { class:'fmtbar' + (lists ? ' lists' : ''), role:'toolbar', 'aria-label':'Оформление текста' });
+  const btn = (content, title, act, cls) => fbtn(content, title, () => { if (fmtFocus(bar)) act(); }, cls);
+  bar.append(
+    btn('Ж', 'Жирный', () => fmt('bold'), 'b'),
+    btn('К', 'Курсив', () => fmt('italic'), 'i'),
+    btn('Ч', 'Подчеркнуть', () => fmt('underline'), 'u'),
+    btn(ic('marker'), 'Выделить цветом', () => toggleMark()),
+    btn('АА', 'Все прописные', () => toggleUp(), 'up-btn'),
+    lists ? h('span', { class:'fsep' }) : '',
+    lists ? btn('•', 'Список с точками', () => toggleList('•'), 'lst') : '',
+    lists ? btn('1.', 'Нумерованный список', () => toggleList('1'), 'lst') : '',
+    h('span', { class:'fsep' }),
+    btn(ic('clear'), 'Убрать оформление', () => clearFmt()));
+  bar.addEventListener('mousedown', e => e.preventDefault());   // промах мимо кнопки не снимает курсор и выделение
+  return bar;
+}
 const toastBox = h('div', { class:'toasts', 'aria-live':'polite' });   // стопка уведомлений (misc.js, toast)
 
 app.append(topbar, mainEl);
-document.body.append(sheetOverlay, settingsOverlay, toastBox);   // панель оформления встаёт над полем, где печатают (render.js, dockFmt)
+document.body.append(sheetOverlay, settingsOverlay, toastBox);
 try { document.execCommand('styleWithCSS', false, false); } catch(e){}

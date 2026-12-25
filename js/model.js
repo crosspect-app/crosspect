@@ -115,7 +115,7 @@ function parseTime(v){
   else if ((m = /^(?:(\d{1,2})\s*ч[а-я]*\.?)?\s*(?:(\d{1,3})\s*м[а-я]*\.?)?\s*(?:(\d{1,4})\s*с[а-я]*\.?)?$/.exec(t)) && (m[1] || m[2] || m[3])) r = (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
   return r != null && r < 360000 ? r : null;
 }
-function fmtTime(sec){
+function fmtDur(sec){
   const two = x => String(x).padStart(2, '0'), hh = Math.floor(sec / 3600), mm = Math.floor(sec / 60) % 60, ss = sec % 60;
   return !sec ? '' : hh ? hh + ':' + two(mm) + ':' + two(ss) : mm + ':' + two(ss);
 }
@@ -400,7 +400,7 @@ function normalize(d){
       const add = b.mode === 'send' ? ['Видео пришлю отдельно.'] : [];
       [['from', 'Показать с: '], ['to', 'Показать до: ']].forEach(([k, label]) => {
         const v = String(b[k] || '').trim(), sec = parseTime(v);
-        nb[k] = sec == null ? '' : fmtTime(sec);
+        nb[k] = sec == null ? '' : fmtDur(sec);
         if (v && sec == null && !/^(до\s+)?кон(ца|ец)\.?$/i.test(v)) add.push(label + v + '.');
       });
       if (add.length) nb.desc = add.concat(String(b.desc || '').trim() || []).join(' ');

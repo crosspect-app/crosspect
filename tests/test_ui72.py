@@ -159,23 +159,24 @@ def test_blank_jpeg_for_image_video_free(page):
 # ---------- панель оформления над полем ----------
 
 def test_format_bar_sits_above_the_field(page):
+    """С 25 декабря 2026 панель стоит над полем всегда (test_no_jump.py), яркая — у поля с курсором."""
     start_blank(page)
     page.evaluate("addBlock('quote', 0)")
     rich = page.locator(".side .bbody .rich").first
     rich.click()
-    bar = page.locator("#fmtbar")
-    assert bar.is_visible()
-    assert page.evaluate("document.querySelector('#fmtbar').nextElementSibling === document.querySelector('.side .bbody .rich')")
+    bar = page.locator(".side .bbody .fmtbar")
+    assert bar.count() == 1 and bar.is_visible() and "on" in bar.get_attribute("class").split()
+    assert page.evaluate("document.querySelector('.side .fmtbar').nextElementSibling === document.querySelector('.side .bbody .rich')")
     fb, rb = bar.bounding_box(), rich.bounding_box()
     assert fb["y"] + fb["height"] <= rb["y"] + 1   # над полем, а не под слайдом
     # «Текст к слайду» — панель в его заголовке
     page.locator(".speech .rich").click()
-    assert page.evaluate("!!document.querySelector('.speech-head #fmtbar')")
-    assert bar.is_visible()
-    # фокус ушёл из полей — панели не видно
+    page.wait_for_timeout(50)
+    assert page.locator(".fmtbar.on").count() == 1 and page.locator(".speech-head .fmtbar.on").is_visible()
+    # фокус ушёл из полей — панели приглушены
     page.locator(".stage-bar .cap").click()
     page.wait_for_timeout(100)
-    assert not bar.is_visible()
+    assert page.locator(".fmtbar.on").count() == 0 and bar.is_visible()
     assert not page.errors, page.errors
 
 

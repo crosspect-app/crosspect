@@ -108,7 +108,7 @@ function timeInputs(b, key, label){
   const ins = [['ч', 'часы'], ['мин', 'минуты'], ['сек', 'секунды']].map(([u, full]) => [u, h('input', { class:'input', type:'text', inputmode:'numeric', autocomplete:'off', placeholder:'0', 'aria-label':label + ', ' + full })]);
   const val = i => +ins[i][1].value || 0, total = () => val(0) * 3600 + val(1) * 60 + val(2);
   const show = sec => [Math.floor(sec / 3600), Math.floor(sec / 60) % 60, sec % 60].forEach((v, i) => { ins[i][1].value = v ? String(v) : ''; });
-  const save = () => { b[key] = fmtTime(total()); change(); };
+  const save = () => { b[key] = fmtDur(total()); change(); };
   ins.forEach(([, el]) => {
     el.addEventListener('input', () => { const v = el.value.replace(/\D/g, '').slice(0, 2); if (v !== el.value) el.value = v; save(); });
     el.addEventListener('focus', () => el.select());
@@ -199,7 +199,7 @@ function partEditor(block, part, pi){
     h('div', { class:'grid-bc' }, field('Книга', book), field('Глава', chap)));
   wrap.append(h('div', { class:'grid-2' }, field('Стихи', vers),
     field('Название перевода', input(part, 'translation', 'Например: перевод Десницкого', { autocomplete:'off', oninput:e => { part.translation = e.target.value; change(); updateCounter(block); } }))));
-  const vs = h('div', { class:'verses' });
+  const vs = h('div', { class:'verses fmt-zone' }, fmtBar());
   part.verses.forEach((v, vi) => vs.append(verseRow(block, part, pi, vi)));
   wrap.append(h('div', null, h('span', { class:'lbl', text:'Текст стихов' }), vs));
   return wrap;
@@ -402,7 +402,7 @@ function scriptureEditor(block, it, pi){
   }
   if (block.items.findIndex(x => x.kind === 'scripture') === pi) wrap.append(splitSection(block, it));   // «Слайды отрывка» (этап 10.4) — под выбором стихов
   if (it.verses.length){
-    const vs = h('div', { class:'verses' });
+    const vs = h('div', { class:'verses fmt-zone' }, fmtBar());
     const manual = splitItem(block) === it && block.split && block.split.mode === 'manual' && it.verses.length > 1 && !readOnly();
     const st = manual ? partStarts(block) : [], nums = manual ? slideNums() : null, us = manual ? unitsOf(block) : [];
     if (manual) vs.classList.add('manual');
@@ -459,7 +459,7 @@ function autoVerseRow(block, it, pi, vi){
   return h('div', { class:'verse' }, h('div', { class:'vlabel', text:v.num }), txt, resetBtn);
 }
 function textItemEditor(block, it, pi){
-  return h('div', { class:'half' },
+  return h('div', { class:'half fmt-zone' }, fmtBar(),
     rich(it.html, { key:block.id + ':' + pi + ':t', ph:'Комментарий, пояснение слова, мысль — тем же шрифтом, что и стихи',
       onInput:v => { it.html = v; change(); updateCounter(block); } }),
     h('label', { class:'switch' },
@@ -746,11 +746,11 @@ const BODY = {
         tools.append(iconBtn(icn, t, () => { p.align = a; change(); rerender(b); }, p.align === a ? 'on' : '')));
       if (cnt > 1) tools.append(iconBtn('up', 'Выше', () => moveP(-1)), iconBtn('down', 'Ниже', () => moveP(1)),
         iconBtn('close', 'Убрать', () => { parts.splice(i, 1); syncThesisText(b); syncAutoName(b); change(); rerender(b); }, 'danger'));
-      const box = h('div', { class:'item k-' + p.kind },
+      const box = h('div', { class:'item k-' + p.kind + (p.kind === 'text' ? ' fmt-zone' : '') },
         h('div', { class:'item-head' }, h('span', { class:'half-tag', text:p.kind === 'line' ? 'Линия' : 'Текст' }), tools));
       if (p.kind === 'line') box.append(h('div', { class:'line-demo', title:'Тонкая линия во всю ширину текста' }));
       else {
-        box.append(rich(p.html, { key:b.id + ':p' + i, lists:true, ph:i ? 'Ещё текст на этом слайде' : 'Мысль, пункт плана или пояснение слова. Enter — новая строка, «- » или «1. » в начале строки — список',
+        box.append(fmtBar(true), rich(p.html, { key:b.id + ':p' + i, lists:true, ph:i ? 'Ещё текст на этом слайде' : 'Мысль, пункт плана или пояснение слова',
           onInput:v => { p.html = v; syncThesisText(b); syncAutoName(b); change(); updateCounter(b); }, onEnter:listEnter }));
         box.append(h('div', { class:'opt-row' }, partStepper(b, p),
           sw('Заглавными буквами', p.caps, v => { p.caps = v; change(); updateCounter(b); }),
@@ -779,7 +779,8 @@ const BODY = {
       half ? al('ha', [['left', 'alignl', 'По левому краю'], ['center', 'alignc', 'По центру'], ['right', 'alignr', 'По правому краю']]) : null,
       half ? al('va', [['top', 'vtop', 'Прижать к верху'], ['center', 'vmid', 'По центру по вертикали'], ['bottom', 'vbot', 'Прижать к низу']]) : null,
       h('div', { class:'pt-seg pt-frame-seg' }, flag('pt-frame q-frame', 'Рамка пунктиром', ic('dashframe'), !!b.frame, v => { b.frame = v; }))));
-    body.append(rich(b.text, { key:b.id + ':t', ph:'Текст цитаты, без кавычек. Enter — новая строка', onInput:v => { b.text = v; change(); updateCounter(b); } }));
+    body.classList.add('fmt-zone');
+    body.append(fmtBar(), rich(b.text, { key:b.id + ':t', ph:'Текст цитаты, без кавычек. Enter — новая строка', onInput:v => { b.text = v; change(); updateCounter(b); } }));
     // «Расположение»: три мини-слайда (где текст, где фото), справа — «Выровнять по свободному месту» и «Сбросить» значками
     const place = h('div', { class:'q-places', role:'group', 'aria-label':'Место текста' }, [['left', 'Текст слева'], ['full', 'Во всю ширину'], ['right', 'Текст справа']].map(([v, t]) =>
       h('button', { type:'button', class:'q-place q-place-' + v + ((b.half || 'full') === v ? ' on' : ''), 'data-v':v, title:t, 'aria-label':t, 'aria-pressed':String((b.half || 'full') === v), disabled:ro ? true : null,
@@ -954,13 +955,13 @@ function activeRich(){ const a = document.activeElement; return a && a.classList
 function fmt(cmd){ const el = activeRich(); if (!el) return; histFormat(el, () => document.execCommand(cmd, false, null)); syncFmt(); }
 /* Кнопки Ж, К, Ч подсвечиваются, если оформление уже есть: Ж + К вместе = жирный курсив */
 function syncFmt(){
-  if (!activeRich()) return;
+  const zone = fmtZone(activeRich()), bar = zone && zone.querySelector('.fmtbar'); if (!bar) return;
   [['b', 'bold'], ['i', 'italic'], ['u', 'underline']].forEach(([c, cmd]) => {
-    const btn = fmtEl.querySelector('.fbtn.' + c); if (!btn) return;
+    const btn = bar.querySelector('.fbtn.' + c); if (!btn) return;
     let on = false; try { on = document.queryCommandState(cmd); } catch(e){}
     btn.classList.toggle('on', on);
   });
-  const s = getSelection(), ub = fmtEl.querySelector('.up-btn');
+  const s = getSelection(), ub = bar.querySelector('.up-btn');
   if (ub && s.rangeCount){ let a = s.getRangeAt(0).commonAncestorContainer; if (a.nodeType === 3) a = a.parentNode; ub.classList.toggle('on', !!(a.closest && a.closest('span.up'))); }
 }
 document.addEventListener('selectionchange', syncFmt);
@@ -1026,36 +1027,30 @@ function clearFmt(){
   const nr = document.createRange(); nr.selectNodeContents(tn); s.removeAllRanges(); s.addRange(nr);
   histFormat(el, () => el.dispatchEvent(new Event('input', { bubbles:true })), true);
 }
-/* Панель оформления стоит над полем, где идёт набор (в «Тексте к слайду» — в его заголовке), а не внизу экрана:
-   иначе кажется, что можно выделить текст на самом слайде (слайд — только предпросмотр).
-   Прячется, когда фокус ушёл из поля; если в этот момент нажата мышь — после щелчка, чтобы кнопка под курсором не уехала */
-let fmtFor = null, ptrDown = false, fmtWait = false;
-function dockFmt(el){
-  const sp = el.closest('.speech');
-  const head = sp && sp.querySelector('.speech-head');
-  if (head){ head.insertBefore(fmtEl, head.querySelector('.grow')); fmtEl.classList.add('in-head'); }
-  else { const at = el.closest('.verse') || el; at.parentNode.insertBefore(fmtEl, at); fmtEl.classList.remove('in-head'); }
-  fmtFor = el;
+/* Панели оформления (fmtBar, shell.js) стоят на месте всегда и только меняют яркость (`.on`), поэтому соседи не сдвигаются.
+   `.fmt-zone` — место с одной панелью и своими полями: часть тезиса, цитата, стихи отрывка, «Текст к слайду», абзац в «Тексте» */
+const fmtZone = el => el && el.closest('.fmt-zone');
+/* Кнопка работает с полем своей панели: курсора в нём нет — ставим в конец того поля, где он был последним (или в первое) */
+function fmtFocus(bar){
+  const zone = fmtZone(bar), a = activeRich();
+  if (!zone) return false;
+  if (a && zone.contains(a)) return true;
+  const el = zone._rich && zone.contains(zone._rich) ? zone._rich : zone.querySelector('.rich');
+  if (!el || el.closest('[inert]')) return false;
+  el.focus({ preventScroll:true }); setCaret(el, 'end');
+  return true;
 }
-function hideFmt(){
-  fmtWait = false;
-  if (activeRich()) return;
-  fmtEl.classList.remove('show'); fmtFor = null;
+function syncFmtBars(){
+  const zone = fmtZone(activeRich());
+  document.querySelectorAll('.fmtbar.on').forEach(bar => {
+    if (fmtZone(bar) === zone) return;
+    bar.classList.remove('on'); bar.querySelectorAll('.fbtn.on').forEach(x => x.classList.remove('on'));
+  });
+  const bar = zone && zone.querySelector('.fmtbar');
+  if (bar){ zone._rich = activeRich(); bar.classList.add('on'); }
 }
-document.addEventListener('pointerdown', () => { ptrDown = true; }, true);
-document.addEventListener('pointerup', () => { ptrDown = false; if (fmtWait) setTimeout(hideFmt, 0); }, true);
-document.addEventListener('focusin', e => {
-  const el = e.target;
-  if (el.classList && el.classList.contains('rich')){
-    fmtEl.classList.toggle('lists', !!el.dataset.lists);
-    if (fmtFor !== el || !fmtEl.isConnected) dockFmt(el);
-    fmtEl.classList.add('show');
-  }
-});
-document.addEventListener('focusout', () => setTimeout(() => {
-  if (activeRich()) return;
-  if (ptrDown) fmtWait = true; else hideFmt();
-}, 0));
+document.addEventListener('focusin', syncFmtBars);
+document.addEventListener('focusout', () => setTimeout(syncFmtBars, 0));
 
 function slideText(b){
   const P = p => {

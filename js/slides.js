@@ -492,9 +492,10 @@ function speechBox(b){
   const box = rich(b.speech, { key:b.id + ':speech', cls:'speech-text',
     ph:b.type === 'splash' ? 'Что вы говорите, пока на экране заставка: вступление, история, переход к следующей мысли' : 'Что вы говорите, пока этот слайд на экране. Оператор увидит этот текст у себя',
     onInput:v => { b.speech = v; sec._v = v; show(); change(); } });
-  if (readOnly()) box.inert = true;   // просмотр: серое поле, щелчок подсвечивает «Редактировать» (lock.js)
-  const sec = h('section', { class:'speech', 'aria-label':'Текст к слайду' },
-    h('div', { class:'speech-head' }, h('span', { class:'cap', text:'Текст к слайду' }), cnt, h('div', { class:'grow' }), toggleBtn), box);
+  const bar = fmtBar();
+  if (readOnly()) box.inert = bar.inert = true;   // просмотр: серое поле, щелчок подсвечивает «Редактировать» (lock.js)
+  const sec = h('section', { class:'speech fmt-zone', 'aria-label':'Текст к слайду' },
+    h('div', { class:'speech-head' }, h('span', { class:'cap', text:'Текст к слайду' }), bar, cnt, toggleBtn), box);
   sec._b = b; sec._v = b.speech;   // syncStage: пересобрать, только если блок или текст поменялись не отсюда
   return sec;
 }

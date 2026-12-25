@@ -22,7 +22,7 @@ def mark_first_word(page, n=0):
     page.evaluate("""n => { const s = getSelection(); if (s.toString().trim()) return;   // Firefox в Playwright: двойной щелчок не выделяет слово
       const el = document.querySelectorAll('.rich.vtext')[n], t = el.firstChild, m = /\\S+/.exec(t.data), r = document.createRange();
       r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length); s.removeAllRanges(); s.addRange(r); }""", n)
-    page.get_by_role("button", name="Выделить цветом").first.click()
+    page.locator(".fmtbar.on").get_by_role("button", name="Выделить цветом").click()
 
 
 def verse(page, n):
@@ -98,7 +98,7 @@ def test_removing_mark_is_a_step_too(page):
       const el = document.querySelectorAll('.rich.vtext')[0]; el.focus();
       const r = document.createRange(); r.selectNodeContents(el.querySelector('mark')); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
     }""")
-    page.get_by_role("button", name="Выделить цветом").first.click()   # снять
+    page.locator(".fmtbar.on").get_by_role("button", name="Выделить цветом").click()   # снять
     assert not marked(page)
     undo_btn(page).click()
     assert marked(page) and "Аминь" in verse(page, 1)   # вернулось выделение, остальное на месте

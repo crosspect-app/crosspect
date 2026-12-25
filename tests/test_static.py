@@ -1,5 +1,6 @@
 """Проверки исходников: синтаксис и «сырые» невидимые символы."""
 import pathlib
+import re
 import shutil
 import subprocess
 
@@ -29,3 +30,14 @@ def test_index_lists_every_script_once():
     index = (ROOT / "index.html").read_text(encoding="utf-8")
     for f in (ROOT / "js").glob("*.js"):
         assert index.count(f'src="js/{f.name}?v=') == 1, f"{f.name} должен подключаться ровно один раз"
+
+
+def test_function_names_are_unique():
+    """Модули делят одну область видимости: вторая функция с тем же именем молча заменяет первую (25 декабря 2026 так сломались часы `fmtTime`)."""
+    seen, dup = {}, []
+    for f in sorted((ROOT / "js").glob("*.js")):
+        for name in re.findall(r"^(?:async )?function (\w+)", f.read_text(encoding="utf-8"), re.M):
+            if name in seen:
+                dup.append((name, seen[name], f.name))
+            seen[name] = f.name
+    assert not dup, dup

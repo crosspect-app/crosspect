@@ -54,6 +54,7 @@ input[type=date].input{min-height:46px}
 textarea.input{resize:none;overflow:hidden;min-height:46px}
 .rich{min-height:46px;white-space:pre-wrap;word-break:break-word}
 .rich:empty::before{content:attr(data-ph);color:var(--faint);pointer-events:none}
+.side .bbody .rich:empty::before{display:block;width:0;min-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* подсказка в одну строку: с первой буквой поле не меняет высоту */
 .rich b,.vs-body b{font-weight:600}
 .rich i,.vs-body i{font-style:italic}
 .rich u,.vs-body u{text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:var(--accent)}
@@ -476,7 +477,7 @@ body.ro .st.on .st-n{color:var(--text)}
 .tv-thumb{width:112px;border:0;padding:0;background:transparent;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px var(--line-2)}
 .tv-thumb.none{display:none}
 .tv-todo{color:var(--todo);font-size:12px;font-weight:700}
-.cont{display:flex;flex-direction:column;gap:10px;min-width:0}
+.cont{display:flex;flex-direction:column;gap:16px;min-width:0}
 .tv-card{display:grid;gap:10px;padding:14px 18px;border-radius:14px;background:var(--surface);border:1px solid var(--line);font-size:calc(16px * var(--vs));line-height:1.6}
 .rich.prose{border:0;background:transparent;padding:2px 0;min-height:1.75em;font-size:calc(16px * var(--vs));line-height:1.75;color:var(--text);border-radius:6px;box-shadow:none}
 .rich.prose:focus{box-shadow:0 0 0 2px var(--line-2)}
@@ -545,6 +546,7 @@ body.ro .st.on .st-n{color:var(--text)}
 
 /* ---------- Узкие экраны ---------- */
 @media (max-width:1100px){
+  .verses > .fmtbar{top:57px}   /* здесь прокручивается вся страница: под шапкой */
   .sv{grid-template-columns:200px minmax(0,1fr);height:auto;min-height:0}
   .film{grid-row:1 / span 2;max-height:calc(100vh - 57px);max-height:calc(100dvh - 57px);position:sticky;top:57px;align-self:start}
   .stage{overflow:visible}
@@ -764,14 +766,30 @@ select.input:disabled{opacity:.5;cursor:default}
 .sheet-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 
 /* ---------- Панель оформления текста ---------- */
-/* Стоит над полем, где идёт набор (render.js, dockFmt); в «Тексте к слайду» — в строке заголовка */
+/* Стоит над полем всегда (shell.js, fmtBar), без курсора в поле — приглушена; в «Тексте к слайду» — в строке заголовка */
 .fmtbar{
-  display:none;gap:2px;padding:3px;width:max-content;max-width:100%;flex-wrap:wrap;justify-self:start;align-self:flex-start;margin:0 0 6px;
-  background:var(--surface-2);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.25);
+  display:flex;gap:2px;padding:3px;width:max-content;max-width:100%;flex-wrap:wrap;justify-self:start;align-self:flex-start;
+  background:var(--surface-2);border:1px solid var(--line-2);border-radius:12px;
 }
-.fmtbar.show{display:flex}
-.fmtbar.in-head{margin:0;box-shadow:none;background:transparent;border-color:transparent}
-body.light .fmtbar{box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.fmtbar > *{opacity:.45;transition:opacity .15s}
+.fmtbar.on > *,.fmtbar:hover > *{opacity:1}
+.item > .fmtbar{margin-bottom:-4px}
+.item.fmt-zone{grid-template-columns:minmax(0,1fr)}
+.fmtbar.lists{flex-wrap:nowrap}   /* узкая панель: кнопки уже, но в один ряд и внутри блока */
+.fmtbar.lists .fbtn{flex:0 1 auto;min-width:0;width:32px;padding:0 2px}
+/* Стихи: одна панель на отрывок, при прокрутке длинного отрывка остаётся у верхнего края */
+.verses > .fmtbar{position:sticky;top:0;z-index:4}
+.verses.manual > .fmtbar{margin-bottom:8px}
+.verses .rich{scroll-margin-top:52px}
+/* «Текст к слайду»: панель в заголовке, в узком — своей строкой; место под счётчик слов отведено сразу */
+.speech{container-type:inline-size}
+.speech-head .fmtbar{padding:0;border:0;background:transparent}
+.speech-head .count{flex:1 1 160px;min-width:0;white-space:nowrap}
+@container (max-width:640px){.speech-head .fmtbar{order:5;margin-left:-8px}.speech-head::after{content:"";order:4;flex:0 0 100%;height:0}.speech-head .count{flex-basis:0}}
+/* Вид «Текст»: панель поверх промежутка между слайдом и абзацем, текст не сдвигается */
+.prose-box{position:relative}
+.prose-box > .fmtbar{position:absolute;left:0;bottom:calc(100% + 1px);z-index:5;padding:1px;visibility:hidden;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.prose-box > .fmtbar.on{visibility:visible}
 .fbtn{display:grid;place-items:center;min-width:32px;height:30px;padding:0 8px;border-radius:9px;border:0;background:transparent;font-size:13.5px;color:var(--text)}
 .fbtn:hover,.fbtn:active{background:var(--surface-2)}
 .fbtn.b{font-weight:700}
@@ -780,9 +798,6 @@ body.light .fmtbar{box-shadow:0 4px 14px rgba(0,0,0,.08)}
 .fbtn.u{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--accent);text-decoration-thickness:2px}
 .fbtn .ic{width:16px;height:16px}
 .fsep{width:1px;background:var(--line-2);margin:5px 2px}
-.fbtn.lst,.fsep.lst{display:none}
-.fmtbar.lists .fbtn.lst{display:grid}
-.fmtbar.lists .fsep.lst{display:block}
 .fbtn.lst{font-size:13px;font-weight:600}
 .fbtn.up-btn{font-size:11px;font-weight:600;letter-spacing:.02em}
 /* Окно «Настройки слайдов» (settings.js): слева пример слайда, справа настройки */
@@ -1267,6 +1282,7 @@ body[data-screen="op"] .app-main{min-height:100vh;min-height:100dvh}
 body.light .btn.hd-done{color:#fff}   /* «Текст» светлый: --text тёмный, кнопка — тёмная со светлой надписью (этап 10.1.3) */
 body.light .btn.hd-done:hover{background:#3a3834;border-color:#3a3834}
 .hd-sub.editing{color:var(--accent)}
+.hd-sub.editing::after{content:"Правка · изменения сохранятся сами";display:block;height:0;overflow:hidden;visibility:hidden}   /* место под самую длинную строку (editSub, lock.js): статус и «Слайды / Текст» не сдвигаются при сохранении */
 /* Попытка править в просмотре: мягкая подсветка кнопки в шапке (lock.js, nudgeHead) — только opacity и transform */
 .hd-act{position:relative}
 .hd-act::after{content:"";position:absolute;inset:-5px;border-radius:999px;border:2px solid var(--accent);opacity:0;pointer-events:none}
