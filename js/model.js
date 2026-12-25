@@ -400,8 +400,8 @@ function normalize(d){
       const add = b.mode === 'send' ? ['Видео пришлю отдельно.'] : [];
       [['from', 'Показать с: '], ['to', 'Показать до: ']].forEach(([k, label]) => {
         const v = String(b[k] || '').trim(), sec = parseTime(v);
-        nb[k] = sec == null ? '' : fmtDur(sec);
-        if (v && sec == null && !/^(до\s+)?кон(ца|ец)\.?$/i.test(v)) add.push(label + v + '.');
+        nb[k] = sec == null || b.mode === 'send' ? '' : fmtDur(sec);   // у «Попросить редактора» времени нет: у старых — в описание
+        if (v && (b.mode === 'send' ? sec !== 0 : sec == null) && !/^(до\s+)?кон(ца|ец)\.?$/i.test(v)) add.push(label + v + '.');
       });
       if (add.length) nb.desc = add.concat(String(b.desc || '').trim() || []).join(' ');
     }

@@ -821,8 +821,8 @@ const BODY = {
     body.append(nameField(b, n));
     // 25 декабря: как у картинки — «Попросить редактора» (вместо «Пришлю отдельно») и «Указать ссылку»; время — часы, минуты, секунды
     body.append(toggle([['ask', 'Попросить редактора'], ['link', 'Указать ссылку']], b.mode, v => { b.mode = v; change(); rerender(b); }));
-    if (b.mode === 'link') body.append(field('Ссылка на видео', input(b, 'url', 'https://…', { type:'url', inputmode:'url' })));
-    else body.append(field('Что должно быть на слайде', descArea(b, 'Опишите видео или отправьте его редактору в\u00a0Телеграм.')));
+    if (b.mode !== 'link'){ body.append(field('Что должно быть на слайде', descArea(b, 'Опишите видео или отправьте его редактору в\u00a0Телеграм.'))); return; }   // время — только у ссылки
+    body.append(field('Ссылка на видео', input(b, 'url', 'https://…', { type:'url', inputmode:'url' })));
     const row = (label, ...kids) => h('div', { class:'field' }, h('span', { class:'lbl', text:label }), h('div', { class:'vt-row' }, ...kids));
     const till = !!b.to || videoTill.has(b.id);
     body.append(row('Показать с', timeInputs(b, 'from', 'Показать с')));
@@ -831,7 +831,7 @@ const BODY = {
       rerender(b);
       const f = v === 'time' && document.querySelector('.side .vt-to input'); if (f) f.focus();
     }), till ? timeInputs(b, 'to', 'По') : null));
-    if (b.mode === 'link') body.append(field('Комментарий', descArea(b, 'Со звуком или без, что сказать перед видео…', 2)));
+    body.append(field('Комментарий', descArea(b, 'Со звуком или без, что сказать перед видео…', 2)));
   },
   free(b, body, n){
     body.append(nameField(b, n));

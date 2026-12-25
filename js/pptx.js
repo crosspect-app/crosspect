@@ -153,7 +153,7 @@ function pptxNotes(b, n, black){
       add('Описание: ', b.desc); break;
     case 'video':
       if (b.mode === 'link') add('Ссылка: ', b.url);
-      if (b.from || b.to) out.push('Отрезок: с ' + (b.from || '0:00') + ' до ' + (b.to || 'конца'));
+      if (b.mode === 'link' && (b.from || b.to)) out.push('Отрезок: с ' + (b.from || '0:00') + ' до ' + (b.to || 'конца'));
       add(b.mode === 'link' ? 'Комментарий: ' : 'Описание: ', b.desc); break;
     case 'free':
       add('Описание: ', b.desc); break;

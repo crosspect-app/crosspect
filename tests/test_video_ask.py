@@ -13,7 +13,7 @@ def video_sermon(sermon, **kw):
 def open_video(page, sermon, **kw):
     open_sermon(page, video_sermon(sermon, **kw))
     page.evaluate("selectBlock('v1')")
-    page.wait_for_selector(".side .vt-from")
+    page.wait_for_selector(".side .toggle")
 
 
 def blk(page):
@@ -29,8 +29,8 @@ def test_old_video_normalized(page):
     a, b, c, d = r
     assert (a["mode"], a["from"], a["to"]) == ("link", "1:00", "1:02:30")
     assert (b["mode"], b["desc"], b["from"], b["to"]) == ("ask", "Видео пришлю отдельно.", "", "")
-    assert (c["from"], c["to"]) == ("5:20", "")
-    assert c["desc"] == "Видео пришлю отдельно. Показать до: после песни. со звуком"   # непонятное время не пропало
+    assert (c["from"], c["to"]) == ("", "")
+    assert c["desc"] == "Видео пришлю отдельно. Показать с: 5 мин 20 сек. Показать до: после песни. со звуком"   # время не пропало
     assert d["mode"] == "link"
     assert page.evaluate("newBlock('video').mode") == "ask"
     again = page.evaluate("bs => normalize({ app:'swp-sermon', v:2, meta:{}, blocks:bs }).blocks", r)
@@ -44,7 +44,9 @@ def test_parse_time(page):
 
 
 def test_ask_editor(page, sermon):
-    open_video(page, sermon, mode="ask", url="https://old.example")
+    open_video(page, sermon, mode="ask", url="https://old.example", **{"from": "1:30"})
+    assert page.locator(".side .vt").count() == 0 and page.locator(".side .toggle").count() == 1   # только описание
+    assert "1:30" not in page.locator(".stage").inner_text()
     assert page.locator(".side .toggle").first.locator("button").all_text_contents() == ["Попросить редактора", "Указать ссылку"]
     ta = page.locator(".side .bbody textarea").first
     assert ta.get_attribute("placeholder").replace("\u00a0", " ") == "Опишите видео или отправьте его редактору в Телеграм."
@@ -53,7 +55,8 @@ def test_ask_editor(page, sermon):
     ta.fill("Закат над морем")
     assert page.locator(".film [data-box=v1] .ph-thumb").inner_text() == "Сделает редактор"
     notes = page.evaluate("pptxNotes(blockById('v1'), 2, true)")
-    assert "Описание: Закат над морем" in notes and "old.example" not in notes
+    assert "Описание: Закат над морем" in notes and "old.example" not in notes and "1:30" not in notes
+    assert not page.evaluate("opSnapshot(state).blocks.find(b => b.t === 'video').from")
     page.locator(".side .toggle button", has_text="Указать ссылку").click()
     assert page.locator(".side input[type=url]").input_value() == "https://old.example"
     assert not page.errors, page.errors

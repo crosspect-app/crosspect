@@ -35,7 +35,7 @@ function opSlide(b, n){
       break;
     case 'video':
       card.append(h('div', { class:'op-name', text:cleanName(b.name) || 'Видео' }));
-      if (b.from || b.to) card.append(h('div', { class:'op-play', text:'▶ с ' + (b.from || '0:00') + ' до ' + (b.to || 'конца') }));
+      if (b.mode === 'link' && (b.from || b.to)) card.append(h('div', { class:'op-play', text:'▶ с ' + (b.from || '0:00') + ' до ' + (b.to || 'конца') }));
       break;
     default:   // картинка, свободный слайд
       card.append(h('div', { class:'op-name', text:cleanName(b.name) || TYPES[b.type].label }));

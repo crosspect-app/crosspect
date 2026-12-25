@@ -40,7 +40,7 @@ function opSnapshot(s){
         break;
       case 'thesis': o.html = sanitize(b.text); break;
       case 'quote': o.html = sanitize(b.text); o.author = quoteAuthor(b); o.caption = String(b.caption || ''); break;   // снимок для оператора — по-прежнему одной строкой (этап 10.5)
-      case 'video': o.name = cleanName(b.name); o.from = String(b.from || ''); o.to = String(b.to || ''); break;
+      case 'video': o.name = cleanName(b.name); if (b.mode === 'link'){ o.from = String(b.from || ''); o.to = String(b.to || ''); } break;
       case 'image': case 'free': o.name = cleanName(b.name); break;
     }
     const sp = sanitize(b.speech);
