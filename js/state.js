@@ -67,7 +67,7 @@ function blockSummary(b){
     case 'splash': t = state.meta.title ? 'Заставка «' + state.meta.title + '»' : 'Заставка'; break;
     case 'quote':  t = plain(b.text).trim() ? '«' + plain(b.text).trim() + '»' + (quoteAuthor(b) ? ' — ' + quoteAuthor(b) : '') : ''; break;
     case 'image':  { const n = picCount(b); t = b.mode === 'upload' ? (n > 1 ? 'Картинок: ' + n : n ? 'Картинка загружена' : picOn(b) ? 'Текст на слайде' : '') : b.desc || ''; break; }
-    case 'video':  t = b.url || b.desc || (b.mode === 'send' ? 'Видео пришлют отдельно' : ''); break;
+    case 'video':  t = (b.mode === 'link' && b.url) || b.desc || ''; break;
     case 'free':   t = b.desc; break;
     case 'note':   t = b.text; break;
   }

@@ -114,7 +114,7 @@ function sermonChecks(){
     if (b.type === 'image' && b.mode === 'upload' && !picOn(b)) out.push({ ok:false, text:'Слайд ' + k + ' — картинку не загрузили' });
     if (b.type === 'image' && b.mode === 'ask' && !(b.desc || '').trim()) out.push({ ok:false, text:'Слайд ' + k + ' — не описано, какая нужна картинка' });
     if (b.type === 'video' && b.mode === 'link' && !(b.url || '').trim()) out.push({ ok:false, text:'Слайд ' + k + ' — нет ссылки на видео' });
-    if (b.type === 'video' && b.mode === 'send') out.push({ ok:false, text:'Слайд ' + k + ' — видео пришлют отдельно' });
+    if (b.type === 'video' && b.mode === 'ask' && !(b.desc || '').trim()) out.push({ ok:false, text:'Слайд ' + k + ' — не описано, какое видео нужно' });
     if (b.type === 'scripture' && !b.items.some(it => it.kind === 'scripture' && (it.verses || []).some(v => plain(v.text).trim()))) out.push({ ok:false, text:'Слайд ' + k + ' — не выбрано место Писания' });
   });
   const todo = units().filter(todoOn).length;

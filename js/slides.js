@@ -64,8 +64,8 @@ function mediaInfo(b, n){
   if (b.type === 'image') return { icon:'image', name, title:'Картинку сделает редактор', lines:[d], short:d || 'Попросили редактора' };   // этап 10.9.2: «Попросить редактора»
   if (b.type === 'video'){
     const t = (b.from || b.to) ? (b.from || '0:00') + '–' + (b.to || 'до конца') : '';
-    return { icon:'video', name, title:b.mode === 'link' ? 'Видео по ссылке' : 'Видео пришлют отдельно («Слайд ' + n + '»)',
-      lines:[b.mode === 'link' ? (b.url || '').trim() : '', t && 'Показать: ' + t, d], short:'Видео' + (t ? ' · ' + t : '') };
+    return { icon:'video', name, title:b.mode === 'link' ? 'Видео по ссылке' : 'Видео сделает редактор',
+      lines:[b.mode === 'link' ? (b.url || '').trim() : '', t && 'Показать: ' + t, d], short:b.mode === 'link' ? 'Видео' + (t ? ' · ' + t : '') : 'Сделает редактор' };
   }
   return { icon:'free', name, title:'Свободный слайд', lines:[d || 'Описание не заполнено'], short:d || 'Свободный слайд' };
 }

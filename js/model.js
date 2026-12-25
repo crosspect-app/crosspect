@@ -106,6 +106,20 @@ function splashFootOn(b){
   return typeof v === 'boolean' ? v : dflt;
 }
 
+/* Время видео (25 декабря): в форме — часы, минуты, секунды; хранится строкой «м:сс» или «ч:мм:сс», как раньше писали руками.
+   parseTime — секунды или null: «1:30», «01:02:30», «5.30», «5 мин 20 сек», «1ч 2м» */
+function parseTime(v){
+  const t = String(v == null ? '' : v).trim().toLowerCase().replace(/^(с|со|от|по|до)\s+/, '');
+  let m = /^(\d{1,3}):(\d{1,2})(?::(\d{1,2}))?$/.exec(t) || /^(\d{1,3})\.(\d{2})(?:\.(\d{2}))?$/.exec(t), r = null;
+  if (m) r = m[3] == null ? +m[1] * 60 + +m[2] : +m[1] * 3600 + +m[2] * 60 + +m[3];
+  else if ((m = /^(?:(\d{1,2})\s*ч[а-я]*\.?)?\s*(?:(\d{1,3})\s*м[а-я]*\.?)?\s*(?:(\d{1,4})\s*с[а-я]*\.?)?$/.exec(t)) && (m[1] || m[2] || m[3])) r = (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
+  return r != null && r < 360000 ? r : null;
+}
+function fmtTime(sec){
+  const two = x => String(x).padStart(2, '0'), hh = Math.floor(sec / 3600), mm = Math.floor(sec / 60) % 60, ss = sec % 60;
+  return !sec ? '' : hh ? hh + ':' + two(mm) + ':' + two(ss) : mm + ':' + two(ss);
+}
+
 function newBlock(type){
   const id = uid(), T = TYPES[type];
   const slide = T && T.slide ? { speech:'', todo:!!T.todo } : {};
@@ -115,7 +129,7 @@ function newBlock(type){
     case 'thesis':     return Object.assign({ id, type, name:'', nameAuto:true, text:'', valign:'center', scale:100, parts:[newThesisPart()] }, slide);
     case 'quote':      return Object.assign({ id, type, text:'', first:'', last:'', caption:'', photo:null, scale:100, caps:false, half:'full', halfW:50, frame:false, textBox:null }, slide);   // frame — обводка текста пунктиром (этап 9.5)   // half: «Во всю ширину» / текст слева / текст справа (этап 9.3); halfW — ширина области текста при «слева / справа», % слайда (этап 9.5)
     case 'image':      return Object.assign({ id, type, name:'', mode:'ask', desc:'' }, slide);   // этап 10.9.2: «Попросить редактора»
-    case 'video':      return Object.assign({ id, type, name:'', mode:'link', url:'', from:'', to:'', desc:'' }, slide);
+    case 'video':      return Object.assign({ id, type, name:'', mode:'ask', url:'', from:'', to:'', desc:'' }, slide);   // from, to — «1:30» или «1:02:30»; пусто — с начала и до конца
     case 'free':       return Object.assign({ id, type, name:'', desc:'' }, slide);
     case 'note':       return { id, type, text:'' };
   }
@@ -379,6 +393,17 @@ function normalize(d){
       if (b.mode === 'send'){ const d = String(b.desc || '').trim(); nb.desc = d ? 'Файл пришлю отдельно. ' + d : 'Файл пришлю отдельно.'; }
       nb.layers = normPicLayers(b);
       ['imageId', 'imgW', 'imgH', 'pic', 'place'].forEach(k => delete nb[k]);   // до 10.9.2 — одна картинка прямо в блоке
+    }
+    if (b.type === 'video'){
+      // 25 декабря: «Пришлю отдельно» стало «Попросить редактора»; время, которое не разобрать, — в описание, чтобы не пропало
+      nb.mode = b.mode === 'link' || (!b.mode && b.url) ? 'link' : 'ask';
+      const add = b.mode === 'send' ? ['Видео пришлю отдельно.'] : [];
+      [['from', 'Показать с: '], ['to', 'Показать до: ']].forEach(([k, label]) => {
+        const v = String(b[k] || '').trim(), sec = parseTime(v);
+        nb[k] = sec == null ? '' : fmtTime(sec);
+        if (v && sec == null && !/^(до\s+)?кон(ца|ец)\.?$/i.test(v)) add.push(label + v + '.');
+      });
+      if (add.length) nb.desc = add.concat(String(b.desc || '').trim() || []).join(' ');
     }
     delete nb.custom;   // перенесено в state.settings.splashMode
     if (NAMED[b.type]) nb.name = cleanName(nb.name);

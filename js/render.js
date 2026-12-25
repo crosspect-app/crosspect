@@ -99,6 +99,24 @@ function toggle(opts, cur, fn){
   return h('div', { class:'toggle' }, opts.map(o => h('button', { type:'button', class:o[0] === cur ? 'on' : '', onclick:() => { if (o[0] !== cur) fn(o[0]); } }, o[1])));
 }
 
+/* Время видео: три поля — часы, минуты, секунды (25 декабря). Вставили «1:23:45» — разложится по полям; 90 минут станут 1 ч 30 мин.
+   videoTill — слайды, где в «По» выбрано «Время», но оно ещё не введено */
+const videoTill = new Set();
+function timeInputs(b, key, label){
+  const ins = [['ч', 'часы'], ['мин', 'минуты'], ['сек', 'секунды']].map(([u, full]) => [u, h('input', { class:'input', type:'text', inputmode:'numeric', autocomplete:'off', placeholder:'0', 'aria-label':label + ', ' + full })]);
+  const val = i => +ins[i][1].value || 0, total = () => val(0) * 3600 + val(1) * 60 + val(2);
+  const show = sec => [Math.floor(sec / 3600), Math.floor(sec / 60) % 60, sec % 60].forEach((v, i) => { ins[i][1].value = v ? String(v) : ''; });
+  const save = () => { b[key] = fmtTime(total()); change(); };
+  ins.forEach(([, el]) => {
+    el.addEventListener('input', () => { const v = el.value.replace(/\D/g, '').slice(0, 2); if (v !== el.value) el.value = v; save(); });
+    el.addEventListener('focus', () => el.select());
+    el.addEventListener('change', () => show(total()));
+    el.addEventListener('paste', e => { const sec = parseTime(e.clipboardData && e.clipboardData.getData('text')); if (sec == null) return; e.preventDefault(); show(sec); save(); });
+  });
+  show(parseTime(b[key]) || 0);
+  return h('div', { class:'vt vt-' + key, role:'group', 'aria-label':label }, ins.map(([u, el]) => h('label', { class:'vt-u' }, el, h('span', { text:u }))));
+}
+
 function rich(value, o){
   // этап 9.6: язык поля — по языку текста слайда (перевод у Писания, иначе язык проповеди): браузер не подчёркивает украинский и польский целиком
   const own = o.key ? blockById(String(o.key).split(':')[0]) : null;
@@ -799,11 +817,19 @@ const BODY = {
   },
   video(b, body, n){
     body.append(nameField(b, n));
-    body.append(toggle([['link', 'Ссылка'], ['send', 'Пришлю отдельно']], b.mode, v => { b.mode = v; change(); rerender(b); }));
+    // 25 декабря: как у картинки — «Попросить редактора» (вместо «Пришлю отдельно») и «Указать ссылку»; время — часы, минуты, секунды
+    body.append(toggle([['ask', 'Попросить редактора'], ['link', 'Указать ссылку']], b.mode, v => { b.mode = v; change(); rerender(b); }));
     if (b.mode === 'link') body.append(field('Ссылка на видео', input(b, 'url', 'https://…', { type:'url', inputmode:'url' })));
-    else body.append(h('div', { class:'callout' }, ic('video'), h('div', { html:'Отправьте видео отдельно с подписью <b>«Слайд ' + n + '»</b>.' })));
-    body.append(h('div', { class:'grid-2' }, field('Показать с', input(b, 'from', '0:00')), field('По', input(b, 'to', 'до конца'))));
-    body.append(field('Комментарий', area(b, 'desc', 'Со звуком или без, что сказать перед видео…', 2)));
+    else body.append(field('Что должно быть на слайде', area(b, 'desc', 'Опишите видео или отправьте его редактору в\u00a0Телеграм.')));
+    const row = (label, ...kids) => h('div', { class:'field' }, h('span', { class:'lbl', text:label }), h('div', { class:'vt-row' }, ...kids));
+    const till = !!b.to || videoTill.has(b.id);
+    body.append(row('Показать с', timeInputs(b, 'from', 'Показать с')));
+    body.append(row('По', toggle([['end', 'До конца'], ['time', 'Время']], till ? 'time' : 'end', v => {
+      if (v === 'time') videoTill.add(b.id); else { videoTill.delete(b.id); if (b.to){ b.to = ''; change(); } }
+      rerender(b);
+      const f = v === 'time' && document.querySelector('.side .vt-to input'); if (f) f.focus();
+    }), till ? timeInputs(b, 'to', 'По') : null));
+    if (b.mode === 'link') body.append(field('Комментарий', area(b, 'desc', 'Со звуком или без, что сказать перед видео…', 2)));
   },
   free(b, body, n){
     body.append(nameField(b, n));
@@ -1041,7 +1067,7 @@ function slideText(b){
     case 'thesis':     return plain(b.text).trim();
     case 'quote':      return '«' + plain(b.text).trim() + '»' + (quoteAuthor(b) || b.caption ? '\n— ' + [quoteAuthor(b), b.caption].filter(Boolean).join(', ') : '');
     case 'splash':     return state.meta.title || '';
-    case 'video':      return [b.url, b.desc].filter(Boolean).join('\n');
+    case 'video':      return [b.mode === 'link' && b.url, b.desc].filter(Boolean).join('\n');
     default:           return b.desc || '';
   }
 }

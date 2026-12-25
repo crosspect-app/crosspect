@@ -142,7 +142,7 @@ const TYPES = {
   thesis:    { label:'Тезис', icon:'thesis', slide:true, desc:'Мысль, пункт плана, пояснение слова или понятия, список' },
   quote:     { label:'Цитата', icon:'quote', slide:true, desc:'Текст, автор и подпись' },
   image:     { label:'Картинка', icon:'image', slide:true, todo:true, desc:'Найти по описанию или прислать файл' },
-  video:     { label:'Видео', icon:'video', slide:true, todo:true, desc:'Ссылка или файл отдельно' },
+  video:     { label:'Видео', icon:'video', slide:true, todo:true, desc:'Ссылка или описание для редактора' },
   free:      { label:'Свободный слайд', icon:'free', slide:true, todo:true, desc:'Всё нестандартное: опишите словами' },
   note:      { label:'Заметка оператору', icon:'note', slide:false, desc:'Что сделать: запустить видео, включить музыку…' }
 };
