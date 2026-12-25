@@ -75,7 +75,9 @@ def test_time_fields(page, sermon):
     assert t.count() == 3 and t.nth(0).evaluate("e => e === document.activeElement")
     assert blk(page)["to"] == ""   # ещё не ввели — до конца
     t.nth(0).evaluate("""e => { const d = new DataTransfer(); d.setData('text', '1:42:10');
-      e.dispatchEvent(new ClipboardEvent('paste', { clipboardData:d, bubbles:true, cancelable:true })); }""")
+      const ev = new Event('paste', { bubbles:true, cancelable:true });
+      Object.defineProperty(ev, 'clipboardData', { value:d });   // Firefox не передаёт данные через конструктор ClipboardEvent
+      e.dispatchEvent(ev); }""")
     assert blk(page)["to"] == "1:42:10"
     assert [t.nth(i).input_value() for i in range(3)] == ["1", "42", "10"]
     page.locator(".side .toggle button", has_text="До конца").click()
