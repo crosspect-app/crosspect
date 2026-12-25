@@ -55,6 +55,7 @@ def test_pipette_and_any_color_for_outline(page, sermon):
     one_pic(page, sermon)
     page.evaluate(FAKE_DROPPER)
     page.locator(".stage .pic-hit").click()
+    page.locator(".side .ly-card.on .ly-more").click()   # настройки скрыты, пока их не раскроют (25 декабря 2026)
     page.evaluate("picPanelRefresh('i1')")
     page.locator(".side .ly-card.on .pic-tab[data-tab='out']").click()
     assert page.locator(".side .ly-card.on .ph-color").count() == 1
@@ -70,6 +71,7 @@ def test_no_pipette_button_without_eyedropper_api(page, sermon):
     one_pic(page, sermon)
     page.evaluate("delete window.EyeDropper")
     page.locator(".stage .pic-hit").click()
+    page.locator(".side .ly-card.on .ly-more").click()   # настройки скрыты, пока их не раскроют (25 декабря 2026)
     page.evaluate("picPanelRefresh('i1')")
     assert page.locator(".side .ly-card.on .ph-pipette").count() == 0 and page.locator(".side .ly-card.on .ph-color").count() == 1
 

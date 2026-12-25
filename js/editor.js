@@ -11,10 +11,9 @@
       правило в cloud/firestore.rules). «Презентация готова» больше ни на что не влияет.
    2. Отметка «доработать»: ставят и снимают только редактор и админ, в любой момент (замок не нужен); с этапа 9.7 её видит
       и автор (флажок в ленте, счётчик, метка в «Тексте»), но кнопки у него нет. Лежит не в проповеди, а в документе
-      `editor/state` (пишут только редактор и админ): { flags: { <id слайда>: { t: 1 | 0, s: подпись } } }.
-      t — отметка стоит; s — подпись содержимого слайда на тот момент, когда редактор решил. Если редактор снял отметку, а автор
-      потом изменил слайд, подпись не совпадёт и отметка вернётся сама (считается при показе, отдельной записи не нужно).
-      Слайды без записи: картинка, видео и свободный слайд — «доработать» (TYPES[type].todo), остальные — нет.
+      `editor/state` (пишут только редактор и админ): { flags: { <id слайда>: { t: 1 | 0 } } }, t — отметка стоит.
+      Сама отметка не ставится никогда (25 декабря 2026): ни у новых картинок, видео и свободных слайдов, ни после правок автора.
+      В старых записях есть ещё s — подпись содержимого; она больше не читается.
       (До этапа 8 без входа отметка лежала в самой проповеди; ветки `!cloudOn()` ниже остались на этот случай.) */
 
 /* ----- Статус ----- */
@@ -76,20 +75,13 @@ function syncStatusSwitch(){
 /* Отметки ставит редактор (и админ); видят все (этап 9.7: и автор). Без входа — как раньше, все */
 const canFlag = () => !cloudOn() || cloud.role !== 'preacher';
 const todoOn = b => !!b.todo;
-const defaultTodo = b => !!(TYPES[b.type] && TYPES[b.type].todo) && !picOn(b);   // загруженная картинка (этап 10.9.1) — слайд готов
 const fl = { id:'', map:{}, loaded:false, dirty:false, busy:false, timer:null };
 
-/* Подпись содержимого слайда: те же данные дают ту же подпись, в каком бы порядке ни пришли ключи */
+/* Содержимое строкой: те же данные дают ту же строку, в каком бы порядке ни пришли ключи (versions.js) */
 function canon(v){
   if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
   if (v && typeof v === 'object') return '{' + Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
   return JSON.stringify(v);
-}
-function blockSig(b){
-  const c = Object.assign({}, b); delete c.todo; delete c.done; delete c.collapsed; delete c.custom;   // «своя заставка» — решение о выгрузке, не правка слайда: «доработать» из-за неё не ставится
-  const s = canon(c); let x = 5381;
-  for (let i = 0; i < s.length; i++) x = ((x << 5) + x + s.charCodeAt(i)) | 0;
-  return (x >>> 0).toString(36);
 }
 
 /* Открыли проповедь: прочитать отметки редактора (с этапа 9.7 — и автору: он их видит, но не пишет) */
@@ -105,8 +97,9 @@ function applyFlags(s){
   if (!s || !cloudOn() || fl.id !== s.id) return s;
   allUnits(s.blocks).forEach(b => {   // части отрывка (этап 10.4) — со своими отметками, id «блок~k»
     const e = fl.map[b.id];
-    if (!e || !TYPES[b.type] || !TYPES[b.type].slide) return;
-    const v = !!e.t || (!!e.s && e.s !== blockSig(b));
+    if (!TYPES[b.type] || !TYPES[b.type].slide) return;
+    if (!e){ if (fl.loaded && !b._src) b.todo = false; return; }   // записи нет — отметки нет (в черновиках браузера могла остаться поставленная формой)
+    const v = !!e.t;
     if (b._src) setPartTodo(b._src, b._k, v); else b.todo = v;
   });
   return s;
@@ -120,20 +113,17 @@ function toggleTodo(b){
 }
 function setFlag(b){
   if (fl.id !== state.id) Object.assign(fl, { id:state.id, map:{}, loaded:true });   // проповедь новая: прежних отметок нет
-  fl.map[b.id] = { t:b.todo ? 1 : 0, s:blockSig(b) };
+  fl.map[b.id] = { t:b.todo ? 1 : 0 };
   scheduleFlags();
 }
-/* Проповедь сохранена: у слайдов, с которых редактор снял отметку, подпись обновляется — его собственные правки отметку не возвращают.
-   Отметки, которые поставил или оставил по умолчанию автор слайда, не трогаем */
+/* Проповедь сохранена: отметка стоит, а записи о ней ещё нет (поставили до первого сохранения, части отрывка сдвинулись) — записать */
 function resyncFlags(s){
   if (!cloudOn() || !canFlag()) return;
   if (fl.id !== s.id) Object.assign(fl, { id:s.id, map:{}, loaded:true });
   let changed = false;
   allUnits(s.blocks).forEach(b => {
-    if (!TYPES[b.type] || !TYPES[b.type].slide) return;
-    const e = fl.map[b.id];
-    if (!e){ if (!!b.todo !== defaultTodo(b)){ fl.map[b.id] = { t:b.todo ? 1 : 0, s:blockSig(b) }; changed = true; } }   // отметка из старого формата
-    else if (!e.t && !b.todo){ const g = blockSig(b); if (e.s !== g){ e.s = g; changed = true; } }
+    if (!TYPES[b.type] || !TYPES[b.type].slide || !b.todo || fl.map[b.id]) return;
+    fl.map[b.id] = { t:1 }; changed = true;
   });
   if (changed) scheduleFlags();
 }

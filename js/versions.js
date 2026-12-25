@@ -113,7 +113,7 @@ function restoreVersion(v){
   const src = normalize({ id:state.id, v:v.v, meta:v.meta, settings:v.settings, blocks:v.blocks }), todo = {};
   state.blocks.forEach(b => { todo[b.id] = b.todo; });
   state.meta = src.meta; state.settings = src.settings;
-  state.blocks = src.blocks.map(b => { if (TYPES[b.type] && TYPES[b.type].slide) b.todo = b.id in todo ? !!todo[b.id] : defaultTodo(b); return b; });
+  state.blocks = src.blocks.map(b => { if (TYPES[b.type] && TYPES[b.type].slide) b.todo = !!todo[b.id]; return b; });
   applyFlags(state);
   if (!state.blocks.some(b => b.id === srcId(selId))) selId = state.blocks[0] ? state.blocks[0].id : null;
   change();

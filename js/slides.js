@@ -61,7 +61,7 @@ function mediaInfo(b, n){
     return { icon:'image', name, title:k > 1 ? 'Картинок: ' + k : k ? 'Картинка загружена' : 'Текст на слайде', lines:picItems(b).filter(l => l.kind === 'text').map(l => String(l.text || '').trim()), short:'' };
   }
   if (b.type === 'image' && b.mode === 'upload') return { icon:'image', name, title:'Картинку ещё не загрузили', lines:[], short:'Нет картинки' };   // этап 10.9.1; с картинкой — слайд
-  if (b.type === 'image') return { icon:'image', name, title:'Картинку сделает редактор', lines:[d], short:d || 'Попросили редактора' };   // этап 10.9.2: «Попросить редактора»
+  if (b.type === 'image') return { icon:'image', name, title:'Картинку сделает редактор', lines:[d], short:d || 'Сделает редактор' };   // этап 10.9.2: «Попросить редактора»
   if (b.type === 'video'){
     const t = (b.from || b.to) ? (b.from || '0:00') + '–' + (b.to || 'до конца') : '';
     return { icon:'video', name, title:b.mode === 'link' ? 'Видео по ссылке' : 'Видео сделает редактор',

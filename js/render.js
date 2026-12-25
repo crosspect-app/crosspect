@@ -89,6 +89,8 @@ function area(obj, key, ph, rows){
   t.value = obj[key] || '';
   return t;
 }
+/* Описание картинки, видео, свободного слайда: заглушка на сцене и миниатюра меняются сразу */
+function descArea(b, ph, rows){ const t = area(b, 'desc', ph, rows); t.addEventListener('input', () => updateCounter(b)); return t; }
 function input(obj, key, ph, extra){
   return h('input', Object.assign({ class:'input', placeholder:ph, value:obj[key] || '', oninput:e => { obj[key] = e.target.value; change(); } }, extra || {}));
 }
@@ -587,7 +589,7 @@ function nameField(b, n){
     cnt.classList.toggle('warn', len > cfg.maxLength);
     const miss = !cleanName(b.name);
     box.classList.toggle('missing', flagMissing && miss);
-    refreshThumb(b);
+    if (['image', 'video', 'free'].includes(b.type)) updateCounter(b); else refreshThumb(b);   // у заглушки на сцене название крупно — меняется вместе с полем
   };
   const inp = h('input', { class:'input', value:b.name || '', maxlength:String(cfg.maxLength), autocomplete:'off', spellcheck:'true', lang:textLang(b),
     'aria-label':'Название слайда', placeholder:NAME_PH[b.type] || '',
@@ -811,8 +813,7 @@ const BODY = {
     body.append(toggle([['ask', 'Попросить редактора'], ['upload', 'Загрузить']], b.mode, v => { b.mode = v; change(); rerender(b); updateCounter(b); }));
     if (b.mode === 'upload') body.append(picPanel(b));
     else {
-      body.append(field('Что должно быть на слайде', area(b, 'desc', 'Опишите картинку: что на ней, настроение. Можно дать пример или ссылку')));
-      body.append(h('p', { class:'hint', html:'Если пришлёте файл отдельно, напишите об этом здесь и подпишите файл <b>«Слайд ' + n + '»</b>.' }));
+      body.append(field('Требования к картинке', descArea(b, 'Опишите картинку или отправьте её редактору в\u00a0Телеграм.')));
     }
   },
   video(b, body, n){
@@ -820,7 +821,7 @@ const BODY = {
     // 25 декабря: как у картинки — «Попросить редактора» (вместо «Пришлю отдельно») и «Указать ссылку»; время — часы, минуты, секунды
     body.append(toggle([['ask', 'Попросить редактора'], ['link', 'Указать ссылку']], b.mode, v => { b.mode = v; change(); rerender(b); }));
     if (b.mode === 'link') body.append(field('Ссылка на видео', input(b, 'url', 'https://…', { type:'url', inputmode:'url' })));
-    else body.append(field('Что должно быть на слайде', area(b, 'desc', 'Опишите видео или отправьте его редактору в\u00a0Телеграм.')));
+    else body.append(field('Что должно быть на слайде', descArea(b, 'Опишите видео или отправьте его редактору в\u00a0Телеграм.')));
     const row = (label, ...kids) => h('div', { class:'field' }, h('span', { class:'lbl', text:label }), h('div', { class:'vt-row' }, ...kids));
     const till = !!b.to || videoTill.has(b.id);
     body.append(row('Показать с', timeInputs(b, 'from', 'Показать с')));
@@ -829,11 +830,11 @@ const BODY = {
       rerender(b);
       const f = v === 'time' && document.querySelector('.side .vt-to input'); if (f) f.focus();
     }), till ? timeInputs(b, 'to', 'По') : null));
-    if (b.mode === 'link') body.append(field('Комментарий', area(b, 'desc', 'Со звуком или без, что сказать перед видео…', 2)));
+    if (b.mode === 'link') body.append(field('Комментарий', descArea(b, 'Со звуком или без, что сказать перед видео…', 2)));
   },
   free(b, body, n){
     body.append(nameField(b, n));
-    body.append(field('Что должно быть на слайде', area(b, 'desc', 'Опишите словами: три перевода рядом, схема, особая вёрстка… Можно вставить тексты и ссылки', 4)));
+    body.append(field('Что должно быть на слайде', descArea(b, 'Опишите словами: три перевода рядом, схема, особая вёрстка… Можно вставить тексты и ссылки', 4)));
   },
   note(b, body){
     const t = area(b, 'text', 'Например: после слов «…и Он сказал им» запустить видео', 2);

@@ -8,6 +8,7 @@ def one_pic(page, sermon):
     open_img(page, sermon, todo=False, layers=[{"kind": "pic", "id": "a", "imageId": "p63", "imgW": 800, "imgH": 600, "place": {"x": 0.5, "y": 0.5, "w": 0.3}}])
     page.wait_for_function("document.querySelectorAll('.stage .sl-pic img[src]').length === 1")
     page.locator(".stage .pic-hit").click()
+    page.locator(".side .ly-card.on .ly-more").click()   # настройки скрыты, пока их не раскроют (25 декабря 2026)
 
 def set_range(page, sel, v):
     page.evaluate("([s, v]) => { const r = document.querySelector(s); r.value = v; r.dispatchEvent(new Event('input', { bubbles:true })); }", [sel, v])
@@ -76,7 +77,7 @@ def test_quote_settings_in_groups(page, sermon):
 
 
 def test_filter_grid_thumbnails(page, sermon):
-    """Этап 10.9.6.5: 9 фильтров сеткой 3×3, миниатюры — сама картинка с фильтром; щелчок выбирает фильтр."""
+    """Этап 10.9.6.5: 9 фильтров сеткой, миниатюры — сама картинка с фильтром; щелчок выбирает фильтр."""
     one_pic(page, sermon)
     c = card(page)
     page.locator(c + ".pic-tab[data-tab='filter']").click()

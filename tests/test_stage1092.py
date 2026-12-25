@@ -64,7 +64,6 @@ def test_mode_switch_has_two_options(page, sermon):
     page.wait_for_selector(".side .toggle")
     assert page.locator(".side .toggle").first.locator("button").all_text_contents() == ["Попросить редактора", "Загрузить"]
     assert page.locator(".side textarea").first.is_visible()
-    assert "Слайд 1" in page.locator(".side .hint", has_text="отдельно").inner_text()
     assert not page.errors, page.errors
 
 
@@ -192,6 +191,7 @@ def test_shadow_slider_from_zero(page, sermon):
     put_image(page, "fixture-0001", "psh", 800, 600)
     open_img(page, sermon, imageId="psh", imgW=800, imgH=600, todo=False)
     page.wait_for_function("!!document.querySelector('.stage .sl-pic img[src]')")
+    page.locator(".side .ly-card.on .ly-more").click()   # настройки скрыты, пока их не раскроют (25 декабря 2026)
     assert page.locator(".side .sh-on").count() == 0   # этап 10.9.6.3: без галочки
     rng = ".side .sh-range"
     assert page.eval_on_selector(rng, "r => [r.min, r.value, r.disabled]") == ["0", "0", False]

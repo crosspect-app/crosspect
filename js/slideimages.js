@@ -165,7 +165,8 @@ async function picReady(b){
    Пока картинка готовится — прежняя в новой рамке или ничего. Пока картинку тянут мышью (picUI.drag), новая не готовится:
    прежняя растягивается, новая — когда отпустили */
 const picLast = new Map();   // id блока:id слоя → { url, imageId }
-const picUI = { drag:null, sel:new Map() };   // drag — id слоя, который тянут; sel — id блока → id выбранного слоя
+const picUI = { drag:null, sel:new Map(), open:new Set(), back:new Map() };   // drag — id слоя, который тянут; sel — id блока → id выбранного слоя;
+   // open — «id блока:id слоя» с раскрытыми настройками (по умолчанию скрыты); back — положение картинки до «На весь слайд»
 const picPx = (el, R, k) => Object.assign(el.style, { display:'block', left:R.left * k + 'px', top:R.top * k + 'px', width:R.width * k + 'px', height:R.height * k + 'px' });
 function picPaint(sl, b){
   const box = sl.querySelector('.sl-pic'); if (!box) return;
@@ -229,7 +230,7 @@ function picRepaintAll(id){
 /* ----- Двигать и менять размер мышью (этапы 10.9.1.2, 10.9.2) -----
    Слой на большом слайде в правке (.pic-layer в .stage-slide, в JPEG не попадает): полупрозрачные части картинок за краем слайда и
    по рамке на каждый слой (.pic-hit, в порядке слоёв) с ручками: у картинки — углы и края (пропорции сохраняются), у текста — левый и правый край.
-   Нажали на слой — он выбран (picUI.sel), его настройки раскрыты в «Редакторе». Привязки (порог TB_SNAP, textframe.js): края — к краям слайда,
+   Нажали на слой — он выбран (picUI.sel); настройки раскрывают и скрывают на его карточке (picUI.open). Привязки (порог TB_SNAP, textframe.js): края — к краям слайда,
    внутреннему краю его рамки, полям и краям других слоёв; середина — к середине слайда и других слоёв. Зажатый Alt (Option) — без привязок */
 const PIC_HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 const picSelId = b => { const items = picLayers(b), s = picUI.sel.get(b.id); if (s === '') return null; return items.some(l => l.id === s) ? s : items.length ? items[items.length - 1].id : null; };   // '' — ничего не выбрано (этап Б)
@@ -258,11 +259,11 @@ function picPaintLayer(holder, sl, b, items){
   const pics = items.filter(l => l.kind === 'pic');
   // полупрозрачные части за краем: по картинке на слой, в том же порядке
   [...ghost.children].forEach(c => { if (!pics.some(l => l.id === c.dataset.l)) c.remove(); });
-  pics.forEach((l, i) => {
+  pics.forEach((l, i) => {   // «На весь слайд» — без полупрозрачных частей: они закрывали бы кнопки над слайдом и «Текст к слайду»
     let g = ghost.querySelector('[data-l="' + l.id + '"]'); if (!g) g = h('img', { alt:'', 'data-l':l.id });
     if (ghost.children[i] !== g) ghost.insertBefore(g, ghost.children[i] || null);
     const url = (sl.querySelector('.sl-pic img[data-l="' + l.id + '"]') || {})._url;
-    if (url){ const bx = (sl.querySelector('.sl-pic img[data-l="' + l.id + '"]') || {})._box;
+    if (url && !(l.place && l.place.cover)){ const bx = (sl.querySelector('.sl-pic img[data-l="' + l.id + '"]') || {})._box;
       if (g.getAttribute('src') !== url) g.src = url; picPx(g, bx ? bx.R : picGeom(l).rect, k); g.style.transform = bx && bx.turn ? 'rotate(' + bx.turn + 'rad)' : ''; } else g.style.display = 'none';
   });
   [...hits.children].forEach(c => { const l = items.find(x => x.id === c.dataset.l); if (!l || c.dataset.kind !== l.kind) c.remove(); });
@@ -272,7 +273,8 @@ function picPaintLayer(holder, sl, b, items){
       const hs = l.kind === 'pic' ? PIC_HANDLES : ['w', 'e'];
       hit = h('div', { class:'pic-hit ' + (l.kind === 'pic' ? 'pic-hit-pic' : 'pic-hit-text'), 'data-l':l.id, 'data-kind':l.kind,
         title:l.kind === 'pic' ? 'Перетащите картинку. Размер — за края и углы. Alt — без привязок' : 'Перетащите текст. Ширина — за края. Двойной щелчок — править текст. Alt — без привязок' },
-        hs.concat(['rot']).map(c => h('span', { class:'pic-h c-' + c, 'data-c':c, title:c === 'rot' ? 'Повернуть. Alt — без привязки к 45°' : null }, c === 'rot' ? ic('rotate') : null)));
+        hs.concat(['rot']).map(c => h('span', { class:'pic-h c-' + c, 'data-c':c, title:c === 'rot' ? 'Повернуть. Alt — без привязки к 45°' : null }, c === 'rot' ? ic('rotate') : null)),
+        l.kind === 'pic' ? h('span', { class:'pic-h c-full', onclick:() => picFull(b.id, l.id) }) : null);
       hit.addEventListener('pointerdown', e => layerDrag(e, b.id, l.id));
       if (l.kind === 'text') hit.addEventListener('dblclick', () => ptFocus(b.id, l.id));
     }
@@ -280,6 +282,10 @@ function picPaintLayer(holder, sl, b, items){
     hit.classList.toggle('sel', l.id === sel);
     hit.classList.toggle('empty', l.kind === 'text' && !l.text.trim());
     if (l.kind === 'pic'){
+      const full = !!(l.place && l.place.cover), fb = hit.querySelector('.c-full');
+      if (fb._full !== full){ fb._full = full; fb.title = full ? 'Вернуть прежний размер' : 'На весь слайд'; fb.replaceChildren(ic(full ? 'unfull' : 'fullslide')); }
+      hit.classList.toggle('full', full);   // рамка — по слайду, кнопки — внутри него: сама картинка может быть намного выше
+      if (full){ Object.assign(hit.style, { left:0, top:0, width:SL.W * k + 'px', height:SL.H * k + 'px', transform:'' }); return; }
       const G = picGeom(l), vw = G.iw + 2 * G.ow, vh = G.ih + 2 * G.ow;
       Object.assign(hit.style, { left:(G.cx - vw / 2) * k + 'px', top:(G.cy - vh / 2) * k + 'px', width:vw * k + 'px', height:vh * k + 'px', transform:G.th ? 'rotate(' + G.th + 'rad)' : '' });
     } else {
@@ -300,7 +306,7 @@ function picTargets(b, lid, sl){
   });
   return T;
 }
-/* Выбрать слой: рамка на слайде и раскрытые настройки в «Редакторе» */
+/* Выбрать слой: рамка на слайде и выделенная карточка в «Редакторе» */
 function picSelect(id, lid){
   if (picUI.sel.get(id) === lid) return;
   picUI.sel.set(id, lid); picRepaintAll(id); picPanelRefresh(id);
@@ -310,6 +316,7 @@ function layerDrag(e, id, lid){
   const was = picSelId(b);
   picUI.sel.set(id, lid);
   if (was !== lid){ picPanelRefresh(id); e.currentTarget.parentNode.querySelectorAll('.pic-hit').forEach(x => x.classList.toggle('sel', x.dataset.l === lid)); }
+  if (e.target.closest && e.target.closest('.c-full')){ e.stopPropagation(); return; }   // кнопка: сработает щелчок (picFull)
   (e.target.closest && e.target.closest('.c-rot') ? picRotate : l.kind === 'pic' ? picDrag : ptDrag)(e, b, l);
 }
 /* Общая часть: захват мыши, перерисовка раз в кадр, по отпускании — запись. step(dx, dy, snap) → линии привязки */
@@ -424,9 +431,23 @@ function ptDrag(e, b, l){
 }
 /* Двойной щелчок по тексту на слайде — к его полю в «Редакторе» */
 function ptFocus(id, lid){
-  picSelect(id, lid);
+  picSelect(id, lid); layerOpen(id, lid, true);
   const el = typeof sideEl !== 'undefined' && sideEl ? sideEl.querySelector('.pic-panel textarea.pt-text') : null;
   if (el){ el.focus(); el.scrollIntoView({ block:'nearest' }); }
+}
+/* Настройки слоя: раскрыть (слой заодно выбирается) или скрыть. Видны настройки только выбранного слоя */
+const layerKey = (id, lid) => id + ':' + lid;
+function layerOpen(id, lid, on){
+  if (picUI.open.has(layerKey(id, lid)) === on && picUI.sel.get(id) === lid) return;
+  if (on) picUI.open.add(layerKey(id, lid)); else picUI.open.delete(layerKey(id, lid));
+  if (picUI.sel.get(id) !== lid){ picUI.sel.set(id, lid); picRepaintAll(id); }
+  picPanelRefresh(id);
+}
+/* Кнопка рядом с поворотом: картинка закрывает весь слайд (пропорции те же, лишнее за краем срезается), ещё раз — прежнее место и размер */
+function picFull(id, lid){
+  const l = picItem(blockById(id), lid), key = layerKey(id, lid); if (!l || l.kind !== 'pic') return;
+  if (l.place && l.place.cover){ picPlaceSet(id, lid, picUI.back.get(key) || null); picUI.back.delete(key); }
+  else { picUI.back.set(key, l.place || null); picPlaceSet(id, lid, { cover:true }); }
 }
 /* «На весь слайд» (cover) и «Вписать в поля» (null — как в 10.9.1) */
 function picPlaceSet(id, lid, place){
@@ -482,8 +503,6 @@ async function picUpload(b, files, replace){
         if (pl) l.place = pl;
         cur.layers.push(l); picUI.sel.set(id, l.id);
       }
-      // картинку загрузили — слайд готов, как у Писания; если редактор уже решал про этот слайд, его отметка вернётся сама (editor.js)
-      if (cur.todo && !(typeof fl !== 'undefined' && fl.map && fl.map[cur.id])) cur.todo = false;
       change(); if (drawn) picRepaintAll(id); else rerender(cur); updateCounter(cur);
     }
   } catch(e){
@@ -509,7 +528,7 @@ function ptAdd(id){
   picLayersSet(id, (L, b) => {
     const n = L.filter(l => l.kind === 'text').length, l = { kind:'text', id:picNewId(b), text:'', x:0.5, y:+(0.5 + 0.08 * (n % 4)).toFixed(4), w:0.6,
       size:PIC_TEXT.size, color:PIC_TEXT.color, align:'center' };
-    b.mode = 'upload'; L.push(l); picUI.sel.set(id, l.id);
+    b.mode = 'upload'; L.push(l); picUI.sel.set(id, l.id); picUI.open.add(layerKey(id, l.id));   // новый текст сразу пишут — поле раскрыто
   });
   setTimeout(() => { const el = sideEl && sideEl.querySelector('.pic-panel textarea.pt-text'); if (el) el.focus(); }, 0);
 }
@@ -586,20 +605,22 @@ function picPanelFill(el, b){
   const sel = picSelId(b);
   // слои сверху вниз, как их видно на слайде
   [...L].reverse().forEach(l => {
-    const i = L.indexOf(l), on = l.id === sel;
-    const head = h('div', { class:'ly-head', onclick:e => { if (!e.target.closest('button, .ly-grip')) picSelect(id, l.id); } },
+    const i = L.indexOf(l), on = l.id === sel, open = on && !ro && picUI.open.has(layerKey(id, l.id));
+    const head = h('div', { class:'ly-head', onclick:e => { if (e.target.closest('button, .ly-grip')) return; if (ro) picSelect(id, l.id); else layerOpen(id, l.id, !open); } },
       !ro && L.length > 1 ? h('span', { class:'ly-grip', title:'Перетащите, чтобы поставить выше или ниже', onpointerdown:e => lyDrag(e, id, l.id) }, ic('grip')) : null,
       h('span', { class:'ly-kind ly-kind-' + l.kind, 'aria-hidden':'true' }, ic(l.kind === 'pic' ? 'image' : 'text')),
       h('span', { class:'ly-name', text:layerName(b, l) }),
-      l.kind === 'text' && !on ? h('span', { class:'ly-sub hint', text:l.text.trim().split('\n')[0].slice(0, 40) }) : null,
+      l.kind === 'text' && !open ? h('span', { class:'ly-sub hint', text:l.text.trim().split('\n')[0].slice(0, 40) }) : null,
       // этап 10.9.6.3: одна плашка из трёх значков — выше, ниже, удалить
       !ro && h('span', { class:'ly-tools' },
         h('button', { type:'button', class:'ly-up', disabled:i === L.length - 1 ? true : null, title:'Выше', 'aria-label':'Выше', onclick:() => layerMove(id, l.id, 1) }, ic('layup')),
         h('button', { type:'button', class:'ly-down', disabled:i === 0 ? true : null, title:'Ниже', 'aria-label':'Ниже', onclick:() => layerMove(id, l.id, -1) }, ic('laydown')),
-        h('button', { type:'button', class:'ly-del', title:'Убрать со слайда', 'aria-label':'Удалить', onclick:() => layerRemove(id, l.id) }, ic('trash'))));
+        h('button', { type:'button', class:'ly-del', title:'Убрать со слайда', 'aria-label':'Удалить', onclick:() => layerRemove(id, l.id) }, ic('trash'))),
+      !ro && h('button', { type:'button', class:'ly-more', title:open ? 'Скрыть настройки' : 'Раскрыть настройки', 'aria-label':'Настройки', 'aria-expanded':String(open),
+        onclick:() => { layerOpen(id, l.id, !open); const x = el.querySelector('.ly-card[data-l="' + l.id + '"] .ly-more'); if (x) x.focus(); } }, ic(open ? 'up' : 'down')));
     const card = h('div', { class:'ly-card' + (on ? ' on' : ''), 'data-l':l.id }, head);
-    if (on && !ro) card.append(h('div', { class:'ly-body' }, ...(l.kind === 'pic' ? picLayerBody(b, l) : ptLayerBody(b, l))));
-    else if (on && ro && l.kind === 'pic' && picErr.get(l.imageId)) card.append(h('p', { class:'pic-err', role:'alert', text:picErr.get(l.imageId) }));
+    if (open) card.append(h('div', { class:'ly-body' }, ...(l.kind === 'pic' ? picLayerBody(b, l) : ptLayerBody(b, l))));
+    if (on && l.kind === 'pic' && picErr.get(l.imageId)) card.append(h('p', { class:'pic-err', role:'alert', text:picErr.get(l.imageId) }));
     list.append(card);
   });
   el.innerHTML = ''; el.append(...kids);
@@ -625,8 +646,7 @@ async function picThumb(imageId, f){
 }
 function picLayerBody(b, l){
   const id = b.id, lid = l.id, p = l.pic || {}, kids = [], cur = () => picItem(blockById(id), lid) || {}, cp = () => cur().pic || {};
-  const err = picErr.get(l.imageId);
-  if (err) kids.push(h('p', { class:'pic-err', role:'alert', text:err }));
+  const err = picErr.get(l.imageId);   // сам текст ошибки — на карточке (picPanelFill), виден и при скрытых настройках
   /* Фильтр */
   const fbtn = ([v, t]) => {
     const im = h('span', { class:'pic-flt-img' }), on = (p.filter || 'none') === v;

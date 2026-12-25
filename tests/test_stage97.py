@@ -19,13 +19,13 @@ def test_author_sees_editor_flag_in_film_counter_and_text(browser, base_url):
     page.evaluate("""() => { const db = fakeCloud.db(); db.flags = { s1: { b2: { t:1, s:'x' } } }; fakeCloud.put(db); }""")
     wait_home(page)
     open_sermon(page, "s1")
-    assert page.evaluate("state.blocks.map(b => b.todo)") == [False, True, True]
-    assert page.locator(".film .st.todo").count() == 2
-    assert "2 доработать" in page.inner_text("#film-count")
+    assert page.evaluate("state.blocks.map(b => b.todo)") == [False, True, False]
+    assert page.locator(".film .st.todo").count() == 1
+    assert "1 доработать" in page.inner_text("#film-count")
     assert not page.locator(".stage-bar .btn.todo").count()   # ставить и снимать автор не может
     page.evaluate("navigate(sermonHash('s1', 'text'))")
     page.wait_for_selector(".tv-todo")
-    assert page.locator(".tv-todo").count() == 2
+    assert page.locator(".tv-todo").count() == 1
     assert not page.errors, page.errors
     ctx.close()
 

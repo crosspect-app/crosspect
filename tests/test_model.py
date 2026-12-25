@@ -19,7 +19,7 @@ def test_old_file_migrates_text_to_slides(page, sermon):
     assert bs[0]["speech"] == "Полный текст проповеди для проповедника."   # текст в начале — заставка
     assert bs[2]["speech"] == "После тезиса.<br>Вторая строка."            # текст после слайда — к нему
     assert bs[4]["speech"] == "История<br><br>Продолжение истории"          # «вывести заставку» — новая заставка
-    assert [b["todo"] for b in bs] == [False, False, False, False, False, True, True, True, False]
+    assert not any(b["todo"] for b in bs)   # «доработать» сама не ставится (25 декабря 2026)
     assert page.evaluate("state.v") == 2
     assert page.locator(".block.t-text").count() == 0
     assert page.errors == []
@@ -67,12 +67,12 @@ def test_cloud_roundtrip_keeps_model(page, sermon):
     assert page.evaluate("state.blocks.filter(b => b.type === 'splash').length") == 1   # заставка не задвоилась
 
 
-def test_new_blocks_get_todo_and_speech(page):
+def test_new_blocks_have_speech_and_no_todo(page):
     start_blank(page)
     page.evaluate("['splash', 'scripture', 'image', 'video', 'free', 'note'].forEach((t, i) => addBlock(t, i))")
     bs = page.evaluate("state.blocks.map(b => [b.type, b.todo, b.speech])")
-    assert bs == [["splash", False, ""], ["scripture", False, ""], ["image", True, ""], ["video", True, ""], ["free", True, ""], ["note", None, None]]
-    assert page.locator(".film .st.todo").count() == 3
+    assert bs == [["splash", False, ""], ["scripture", False, ""], ["image", False, ""], ["video", False, ""], ["free", False, ""], ["note", None, None]]
+    assert page.locator(".film .st.todo").count() == 0
     has = []
     for i in range(6):   # «Текст к слайду» есть у каждого слайда, у заметки нет
         page.locator(".film .st").nth(i).click()
@@ -94,17 +94,17 @@ def test_speech_typing_counts_words(page):
 def test_todo_toggle(page):
     start_blank(page)
     page.evaluate("addBlock('image', 0)")
-    assert page.locator(".film .st.todo").count() == 1
-    page.locator(".stage-bar .btn.todo").click()
-    assert page.evaluate("state.blocks[0].todo") is False
     assert page.locator(".film .st.todo").count() == 0
     page.locator(".stage-bar .btn.todo").click()
     assert page.evaluate("state.blocks[0].todo") is True
     assert page.locator(".film .st.todo").count() == 1
+    page.locator(".stage-bar .btn.todo").click()
+    assert page.evaluate("state.blocks[0].todo") is False
+    assert page.locator(".film .st.todo").count() == 0
 
 
 def test_no_done_mark_any_more(page):
-    """Этап 7: отметки «готово» у слайдов нет ни в ленте, ни на сцене, ни на карточке; старая «готово» только снимает «доработать»"""
+    """Этап 7: отметки «готово» у слайдов нет ни в ленте, ни на сцене, ни на карточке"""
     start_blank(page)
     page.evaluate("addBlock('thesis', 0); addBlock('thesis', 1)")
     page.locator(".film .st").first.click()
@@ -115,11 +115,11 @@ def test_no_done_mark_any_more(page):
     assert "Готово" not in page.inner_text(".scard") and not page.locator(".scard .prog").count()
     assert page.inner_text(".scard .c-slides .c-n") == "2"
     assert not page.evaluate("state.blocks.some(b => 'done' in b)")
-    # старый файл: картинка с «готово» не просит доработки, а самой отметки в модели уже нет
+    # старый файл: отметки «готово» в модели уже нет, «доработать» сама не появляется
     r = page.evaluate("""(() => { const s = normalize({ app:'swp-sermon', v:2, id:'x', meta:{}, settings:{}, blocks:[
       { id:'a', type:'image', done:true }, { id:'b', type:'image' }, { id:'c', type:'thesis', done:true }] });
       return s.blocks.map(b => [b.todo, 'done' in b]); })()""")
-    assert r == [[False, False], [True, False], [False, False]]
+    assert r == [[False, False], [False, False], [False, False]]
 
 
 def test_delete_slide_keeps_its_speech(page, sermon):

@@ -47,16 +47,16 @@ def test_background_click_and_escape_clear_selection(page, sermon):
     assert sel(page) is None
     assert page.locator(".side .ly-card.on").count() == 0 and page.locator(".side .ly-body").count() == 0
     assert page.locator(".stage .pic-hit.sel").count() == 0
-    # щелчок по картинке — снова выбрана и раскрыта
+    # щелчок по картинке — снова выбрана; настройки скрыты, пока их не раскроют
     page.locator(".stage .pic-hit[data-l='b']").click()
     page.wait_for_function("picSelId(blockById('i1')) === 'b'")
-    assert page.locator(".side .ly-card.on").get_attribute("data-l") == "b" and page.locator(".side .ly-body").count() == 1
+    assert page.locator(".side .ly-card.on").get_attribute("data-l") == "b" and page.locator(".side .ly-body").count() == 0
     # Esc — тоже снимает
     page.keyboard.press("Escape")
     assert sel(page) is None and page.locator(".side .ly-card.on").count() == 0 and page.locator(".stage .pic-hit.sel").count() == 0
     # щелчок по карточке слоя слева раскрывает её
     page.locator(".side .ly-card[data-l='a'] .ly-head").click()
-    assert sel(page) == "a" and page.locator(".side .ly-card.on").count() == 1
+    assert sel(page) == "a" and page.locator(".side .ly-card.on").count() == 1 and page.locator(".side .ly-body").count() == 1
     assert not page.errors, page.errors
 
 

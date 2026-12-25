@@ -44,7 +44,7 @@ function newThesisPart(){ return { kind:'text', html:'', align:'center', scale:1
 /* Текст всех частей тезиса одной строкой с переносами — для названия, счётчика, просмотра и PDF */
 function syncThesisText(b){ b.text = b.parts.filter(p => p.kind === 'text' && plain(p.html).trim()).map(p => p.html).join('<br>'); }
 /* У каждого слайда есть «Текст к слайду» (speech, HTML): что проповедник говорит, пока слайд на экране.
-   todo — отметка «доработать» для того, кто готовит слайды; картинка, видео и свободный слайд получают её сами */
+   todo — отметка «доработать» для того, кто готовит слайды; ставит только редактор, сама не появляется */
 /* Ширина области текста у цитаты «слева / справа», % ширины слайда (этап 9.5): 30–80, по умолчанию 50 */
 const HALF_W = { min:30, max:80, step:5, dflt:50 };
 function clampHalfW(v){ v = v == null || v === '' ? NaN : Math.round(+v); return isFinite(v) ? Math.min(HALF_W.max, Math.max(HALF_W.min, v)) : HALF_W.dflt; }
@@ -122,7 +122,7 @@ function fmtTime(sec){
 
 function newBlock(type){
   const id = uid(), T = TYPES[type];
-  const slide = T && T.slide ? { speech:'', todo:!!T.todo } : {};
+  const slide = T && T.slide ? { speech:'', todo:false } : {};
   switch (type){
     case 'splash':     return Object.assign({ id, type }, slide);   // настройки заставки (размер, «своя», нижняя строка) — общие на проповедь, в state.settings
     case 'scripture':  return Object.assign({ id, type, items:[newScripture()] }, slide);   // вид стихов — общий для всех слайдов (настройки слайдов, verses)
@@ -342,10 +342,10 @@ function normalize(d){
     const nb = Object.assign(newBlock(b.type), b);
     if (!nb.id) nb.id = uid();
     nb.collapsed = !!b.collapsed;
-    delete nb.done;   // отметки «готово» у слайдов больше нет (этап 7): у старых файлов она только решает, нужна ли «доработать»
+    delete nb.done;   // отметки «готово» у слайдов больше нет (этап 7)
     if (T.slide){
       nb.speech = sanitize(b.speech);
-      nb.todo = b.todo == null ? !!T.todo && !b.done : !!b.todo;   // старые картинки, видео, свободные: «доработать», если ещё не готовы
+      nb.todo = !!b.todo;   // с 25 декабря 2026 форма сама отметку не ставит
     } else { delete nb.speech; delete nb.todo; }
     if (b.type === 'scripture'){
       let items = b.items;

@@ -112,6 +112,7 @@ def test_edits_rotate_outline_filter_crop(page, sermon):
     put_image(page, "fixture-0001", "pedit", 1600, 900, "#dc1e1e")
     open_img(page, sermon, imageId="pedit", imgW=1600, imgH=900)
     page.wait_for_function("!!document.querySelector('.stage .sl-pic img[src]')")
+    page.locator(".side .ly-card.on .ly-more").click()   # настройки скрыты, пока их не раскроют (25 декабря 2026)
     page.locator(".side .pic-tab[data-tab='filter']").click()   # этап 10.9.6.5: вкладки
     page.evaluate("picFxSet('i1', picLayers(blockById('i1'))[0].id, q => { q.rot = 90; })")   # этап 10.9.6.4: кнопок ↺ ↻ нет, поворот — ручкой
     assert blk(page)["pic"] == {"rot": 90}

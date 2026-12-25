@@ -12,6 +12,7 @@ def pic(page, sermon, **extra):
     open_img(page, sermon, todo=False, layers=[L])
     page.wait_for_function("document.querySelectorAll('.stage .sl-pic img[src]').length === 1")
     page.locator(".stage .pic-hit").click()
+    page.locator(".side .ly-card.on .ly-more").click()   # настройки скрыты, пока их не раскроют (25 декабря 2026)
 
 
 def test_no_black_strip_with_long_settings(page, sermon):

@@ -1646,12 +1646,12 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
 .pic-tab .ic svg{width:18px;height:18px}
 .pic-tab:hover{color:var(--text)}
 .pic-tab.on{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
-.pic-panes{background:color-mix(in srgb,var(--text) 4%,transparent);border-radius:10px;padding:10px}
-.pic-pane{display:grid;gap:12px}
-.pic-pane[hidden]{display:none}
+.pic-panes{display:grid;background:color-mix(in srgb,var(--text) 4%,transparent);border-radius:10px;padding:10px}
+.pic-pane{grid-area:1/1;display:grid;gap:12px;align-content:start;min-width:0}   /* все вкладки в одной ячейке: высота — по самой высокой, при переключении карточка не меняет размер */
+.pic-pane[hidden]{visibility:hidden}
 .pic-pane .ph-range{min-width:0;width:100%}
 .pic-pane .ph-val{text-align:right;white-space:nowrap}
-.pic-flts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px}   /* 9 фильтров — ровно 3×3 */
+.pic-flts{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(76px,(100% - 32px) / 5),1fr));gap:10px 8px}   /* 9 фильтров — в два ряда (5 + 4), в узкой панели — по сколько помещается */
 .pic-flt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:11px;line-height:1.15;cursor:pointer;min-width:0}
 .pic-flt-img{display:block;width:100%;aspect-ratio:16/9;border-radius:6px;border:1px solid var(--line-2);background:var(--line) center/cover no-repeat}
 .pic-flt-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1721,6 +1721,9 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
 .ly-tools button:disabled{opacity:.28;cursor:default}
 .ly-tools .ly-del:hover{color:#ef6b6b}
 .ly-tools svg{width:16px;height:16px}
+.ly-more{flex:none;width:32px;height:32px;display:grid;place-items:center;padding:0;border:0;border-radius:10px;background:none;color:var(--muted);cursor:pointer}   /* раскрыть или скрыть настройки элемента */
+.ly-more:hover{color:var(--text);background:rgba(255,255,255,.08)}
+.ly-more svg{width:18px;height:18px}
 .pt-style{display:flex;gap:18px;flex-wrap:wrap}   /* «Жирный» и «Курсив» рядом */
 /* Этап 10.9.6.6: строка текста как в редакторе — размер, Ж К, выравнивание, цвет */
 .pt-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -1769,6 +1772,9 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
 .pic-h.c-ne{right:-8px;top:-8px;cursor:nesw-resize}.pic-h.c-sw{left:-8px;bottom:-8px;cursor:nesw-resize}
 .pic-h.c-n{left:calc(50% - 7px);top:-8px;cursor:ns-resize}.pic-h.c-s{left:calc(50% - 7px);bottom:-8px;cursor:ns-resize}
 .pic-h.c-rot{left:calc(50% - 14px);bottom:-46px;width:28px;height:28px;border-radius:50%;cursor:grab;display:grid;place-items:center;padding:0;color:var(--accent)}   /* круглая ручка поворота под рамкой, как в Canva */
+.pic-h.c-full{left:calc(50% + 22px);bottom:-46px;width:28px;height:28px;border-radius:50%;cursor:pointer;display:grid;place-items:center;padding:0;color:var(--accent)}   /* «На весь слайд» — справа от поворота */
+.pic-hit.full .c-rot,.pic-hit.full .c-full{bottom:16px}.pic-hit.full .c-rot::before{display:none}
+.pic-h.c-full .ic{width:15px;height:15px;display:flex}
 .pic-h.c-rot .ic{width:15px;height:15px;display:flex}   /* 26.11: span значка по размеру svg — значок по центру кружка */
 .pic-h.c-rot::before{content:'';position:absolute;left:calc(50% - 1px);top:-18px;width:0;height:16px;border-left:1px dashed rgba(255,214,102,.8)}
 .pic-h.c-rot[data-deg]::after{content:attr(data-deg);position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);padding:2px 7px;border-radius:8px;background:#151612;border:1px solid var(--accent);color:#fff;font-size:12px;white-space:nowrap}

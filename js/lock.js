@@ -244,7 +244,7 @@ async function cloudWrite(s, o){
     const r = await sending;
     Object.assign(s, cloudMarks(r)); s.savedAt = Math.max(sent, s.savedAt || 0);
     if (shareSnap && r.cloudShare) opSync(r.cloudShare, shareSnap);   // отдельная запись; без ожидания и без влияния на сохранение
-    resyncFlags(s);   // у слайдов без отметки редактора подпись содержимого — по сохранённому
+    resyncFlags(s);
     if (here()){
       ed.remote = r; ed.offline = false; ed.quota = false; ed.lastBeat = Date.now();
       lg(4);   // клин: сервер подтвердил

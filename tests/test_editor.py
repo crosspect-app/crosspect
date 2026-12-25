@@ -198,6 +198,7 @@ def test_new_sermon_is_draft_and_old_done_counts_as_at_editor(browser, base_url)
 def test_speaker_sees_todo_but_cannot_set_it(browser, base_url):
     """Этап 9.7: отметки «доработать» автор видит (лента, счётчик), но кнопки у него нет."""
     ctx, page = cloud_page(browser, base_url, user=IVAN, members=MEMBERS, sermons={"s1": full()})
+    page.evaluate("() => { const db = fakeCloud.db(); db.flags = { s1:{ b3:{ t:1 } } }; fakeCloud.put(db); }")
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
     start_edit(page)
@@ -205,7 +206,7 @@ def test_speaker_sees_todo_but_cannot_set_it(browser, base_url):
         page.locator(".film .st").nth(i).click()
         assert not page.locator(".stage-bar .btn.todo").count()
         assert not page.locator(".editor-box").count()
-    assert page.locator(".film .st.todo").count() == 1   # картинка просит доработки сама
+    assert page.locator(".film .st.todo").count() == 1
     assert "1 доработать" in page.inner_text("#film-count")
     assert not page.errors, page.errors
     ctx.close()
@@ -216,11 +217,11 @@ def test_editor_sets_todo_outside_lock(browser, base_url):
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
     assert page.evaluate("readOnly()")
-    assert todo(page) == [False, False, True]   # картинка просит доработки сама
-    assert "1 доработать" in page.inner_text("#film-count")
+    assert todo(page) == [False, False, False]   # сама отметка не ставится, и у картинки тоже
+    assert "доработать" not in page.inner_text("#film-count")
     page.locator(".film .st").nth(1).click()
     page.locator(".stage-bar .btn.todo").click()   # в просмотре, замок не нужен
-    assert todo(page) == [False, True, True]
+    assert todo(page) == [False, True, False]
     assert page.evaluate("fakeCloud.db().sermons.s1.lock") is None
     page.wait_for_function("fakeCloud.db().flags && fakeCloud.db().flags.s1 && fakeCloud.db().flags.s1.b2")
     assert flags(page)["b2"]["t"] == 1
@@ -229,8 +230,8 @@ def test_editor_sets_todo_outside_lock(browser, base_url):
     page.evaluate("navigate('#list')")
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
-    assert todo(page) == [False, True, True]
-    assert page.locator(".film .st.todo").count() == 2
+    assert todo(page) == [False, True, False]
+    assert page.locator(".film .st.todo").count() == 1
     page.locator(".film .st").nth(1).click()
     assert page.locator(".stage-bar .btn.todo.on").is_visible()
     assert page.locator(".side .editor-box").count() == 0
@@ -242,6 +243,8 @@ def test_todo_is_not_stored_in_the_sermon(browser, base_url):
     ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": full()})
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
+    page.locator(".film .st").nth(2).click()
+    page.locator(".stage-bar .btn.todo").click()
     start_edit(page)
     page.evaluate("state.blocks[1].speech = 'x'; change()")
     page.keyboard.press("Control+s")
@@ -251,23 +254,26 @@ def test_todo_is_not_stored_in_the_sermon(browser, base_url):
     ctx.close()
 
 
-def test_speaker_change_brings_todo_back(browser, base_url):
+def test_todo_never_comes_back_by_itself(browser, base_url):
+    """25 декабря 2026: отметку ставит только редактор. Снял — правки автора и свои её не возвращают, старая подпись (s) не читается."""
     ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": full()})
+    page.evaluate("() => { const db = fakeCloud.db(); db.flags = { s1:{ b2:{ t:0, s:'старая' }, b3:{ t:1, s:'старая' } } }; fakeCloud.put(db); }")
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
-    page.locator(".film .st").nth(2).click()
-    page.locator(".stage-bar .btn.todo").click()   # картинку сделали: отметка снята
-    assert todo(page) == [False, False, False]
-    page.wait_for_function("fakeCloud.db().flags && fakeCloud.db().flags.s1 && fakeCloud.db().flags.s1.b3")
-    assert flags(page)["b3"]["t"] == 0
-    # спикер дописал описание картинки: у редактора отметка вернулась сама (живое обновление, без перезагрузки)
-    db_eval(page, "r.blocks[2].desc = 'Другое фото'; r.updatedAt += 5000")
-    page.wait_for_function("state.blocks[2].todo === true", timeout=10000)
-    assert page.locator(".film .st.todo").count() == 1
-    # а если спикер ничего не менял, отметка не возвращается
+    assert todo(page) == [False, False, True]
     page.locator(".film .st").nth(2).click()
     page.locator(".stage-bar .btn.todo").click()
     assert todo(page) == [False, False, False]
+    page.wait_for_function("fakeCloud.db().flags.s1.b3.t === 0")
+    db_eval(page, "r.blocks[2].desc = 'Другое фото'; r.updatedAt += 5000")   # правка автора
+    page.wait_for_function("state.blocks[2].desc === 'Другое фото'", timeout=10000)
+    assert todo(page) == [False, False, False]
+    start_edit(page)
+    page.evaluate("state.blocks[2].desc = 'Поправил сам'; change()")
+    page.keyboard.press("Control+s")
+    page.wait_for_function("fakeCloud.db().sermons.s1.blocks[2].desc === 'Поправил сам'")
+    page.get_by_role("button", name="Готово", exact=True).click()
+    page.wait_for_function("ed.mode === 'view'")
     page.reload()   # адрес #s=s1 открывает проповедь сам
     page.wait_for_function("state && state.id === 's1' && screen === 'sermon' && ed.id === 's1' && !ed.busy")
     assert todo(page) == [False, False, False]
@@ -275,29 +281,9 @@ def test_speaker_change_brings_todo_back(browser, base_url):
     ctx.close()
 
 
-def test_editors_own_edit_does_not_bring_todo_back(browser, base_url):
-    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": full()})
-    page.wait_for_selector(".scard")
-    open_sermon(page, "s1")
-    page.locator(".film .st").nth(2).click()
-    page.locator(".stage-bar .btn.todo").click()
-    page.wait_for_function("fakeCloud.db().flags && fakeCloud.db().flags.s1")
-    start_edit(page)
-    page.evaluate("state.blocks[2].desc = 'Поправил сам'; change()")
-    page.keyboard.press("Control+s")
-    page.wait_for_function("fakeCloud.db().sermons.s1.blocks[2].desc === 'Поправил сам'")
-    page.get_by_role("button", name="Готово", exact=True).click()
-    page.wait_for_function("ed.mode === 'view'")
-    page.wait_for_timeout(2500)   # отметки уходят с небольшой паузой
-    page.evaluate("navigate('#list')")
-    page.wait_for_selector(".scard")
-    open_sermon(page, "s1")
-    assert todo(page) == [False, False, False]
-    ctx.close()
-
-
 def test_only_todo_filter(browser, base_url):
     ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": full()})
+    page.evaluate("() => { const db = fakeCloud.db(); db.flags = { s1:{ b3:{ t:1 } } }; fakeCloud.put(db); }")
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
     assert page.locator(".film .st").count() == 3

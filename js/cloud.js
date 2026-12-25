@@ -237,7 +237,7 @@ function takeRemote(remote){
 }
 /* Копия получает новый номер и уходит в облако как отдельная проповедь: черновик того, кто копирует (этап 9.7 — «Сделать копию»
    у всех, кто видит конспект). keep — оригинал сохраняется как обычно (меню «⋯»); без него — оригинал не сохраняется,
-   его несохранённые правки уходят только в копию (окно «Конспект уже изменили»). Отметки «доработать» у копии — как у нового */
+   его несохранённые правки уходят только в копию (окно «Конспект уже изменили»). Отметок «доработать» у копии нет */
 function copyOf(src, space){
   const c = JSON.parse(JSON.stringify(src));
   c.id = uid();
@@ -245,7 +245,7 @@ function copyOf(src, space){
   delete c.lock; delete c.deletedAt; delete c.deletedBy;
   c.cloudSpace = space;
   c.savedAt = 0; c.updatedAt = Date.now();
-  c.blocks.forEach(b => { if (TYPES[b.type] && TYPES[b.type].slide) b.todo = defaultTodo(b); });
+  c.blocks.forEach(b => { if (TYPES[b.type] && TYPES[b.type].slide) b.todo = false; });
   return c;
 }
 function saveAsCopy(o){

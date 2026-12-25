@@ -501,7 +501,7 @@ export function createCloudAPI(fb){
 
     /* Отметки редактора («доработать»): документ editor/state, пишет только редактор (и админ), замок не нужен;
        с этапа 9.7 читают все, кто видит проповедь (автор тоже видит отметки).
-       flags = { <id слайда>: { t: 1 | 0, s: подпись } }. Нет документа или нет прав — пустой набор */
+       flags = { <id слайда>: { t: 1 | 0 } }. Нет документа или нет прав — пустой набор */
     async getFlags(space, id){
       try {
         const snap = await F.getDoc(F.doc(db, 'spaces', space, 'sermons', id, 'editor', 'state'));

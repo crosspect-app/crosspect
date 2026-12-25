@@ -60,7 +60,7 @@ function histApply(e){
   const d = JSON.parse(e.snap), todo = {};
   state.blocks.forEach(b => { todo[b.id] = b.todo; });
   state.meta = d.meta; state.settings = d.settings;
-  state.blocks = d.blocks.map(b => { if (TYPES[b.type] && TYPES[b.type].slide) b.todo = b.id in todo ? !!todo[b.id] : (cloudOn() ? defaultTodo(b) : !!b.todo); return b; });
+  state.blocks = d.blocks.map(b => { if (TYPES[b.type] && TYPES[b.type].slide) b.todo = b.id in todo ? !!todo[b.id] : !cloudOn() && !!b.todo; return b; });
   if (cloudOn()) applyFlags(state);   // отметки редактора — поверх, как при открытии
   selId = state.blocks.some(b => b.id === srcId(e.sel)) ? e.sel : (state.blocks[0] ? state.blocks[0].id : null);
   hist.applying = true;
