@@ -116,6 +116,28 @@ def test_split_disabled_for_complex_slide(page, sermon):
     assert not page.errors, page.errors
 
 
+def test_split_hides_add_buttons(page, sermon):
+    """«По стихам» и «Вручную»: добавить на слайд нечего — «Текст», «Линия» и второе место склеили бы части; «Целиком» возвращает кнопки"""
+    open_sermon(page, sermon)
+    put_blocks(page, "P => [P(4)]")
+    chips = page.locator(".bbody > .chips .chip")
+    mode = page.locator(".split-sec")
+    names = ["Место Писания", "Текст", "Линия", "Продолжить на новом слайде"]
+    assert [t.strip() for t in chips.all_inner_texts()] == names
+    for m in ("По стихам", "Вручную"):
+        mode.get_by_text(m, exact=True).click()
+        page.wait_for_function("!document.querySelector('.bbody > .chips')")
+    mode.get_by_text("Целиком", exact=True).click()
+    page.wait_for_function("!!document.querySelector('.bbody > .chips')")
+    assert chips.count() == 4
+    # остался один стих — разбивать нечего, кнопки на месте; старый конспект с «Текстом» при включённой разбивке — тоже
+    put_blocks(page, "P => [P(1, { split:{ mode:'manual', breaks:[] } })]")
+    assert chips.count() == 4
+    put_blocks(page, "P => { const b = P(4, { split:{ mode:'manual', breaks:[5] } }); b.items.push(newTextItem()); return [b]; }")
+    assert chips.count() == 4
+    assert not page.errors, page.errors
+
+
 def test_squeezed_scripture_has_split_button(page, sermon):
     open_sermon(page, sermon)
     put_blocks(page, "P => [P(12, { long:12 })]")

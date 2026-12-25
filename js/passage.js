@@ -28,6 +28,11 @@ function splitItem(b){
   const it = b.items[0];
   return it && it.kind === 'scripture' && !it.manual && it.book && it.chapter ? it : null;
 }
+/* Включено «По стихам» или «Вручную» (и разбивать есть что). Тогда на слайд ничего не добавляют: второе место, «Текст» или «Линия» склеили бы части обратно */
+function isSplit(b){
+  const it = splitItem(b);
+  return !!(it && (it.verses || []).length > 1 && b.split && b.split.mode !== 'whole');
+}
 const SPLIT_OFF_TIP = 'Разбить на слайды можно, когда на слайде одно место Писания из Библии и нет карточек «Текст» и «Линия»';
 
 /* С каких стихов (по порядку в it.verses) начинаются части: [0] — слайд целиком */

@@ -673,7 +673,7 @@ const BODY = {
       body.append(box);
     });
     const hasScr = b.items.some(it => it.kind === 'scripture');
-    body.append(h('div', { class:'chips' },
+    if (!isSplit(b)) body.append(h('div', { class:'chips' },   // отрывок разбит на слайды — добавлять нечего (passage.js, isSplit)
       chip('plus', 'Место Писания', () => addItem(b, newScripture())),
       chip('plus', 'Текст', () => addItem(b, newTextItem())),
       chip('plus', 'Линия', () => addItem(b, newLineItem())),
