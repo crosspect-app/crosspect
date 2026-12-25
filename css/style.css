@@ -607,7 +607,7 @@ body.ro .st.on .st-n{color:var(--text)}
   --u:1;font-family:var(--f-main,'Unbounded'),'Inter',sans-serif;color:#ecdfcf;letter-spacing:-0.035em;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;
   box-shadow:0 10px 30px rgba(0,0,0,.25);contain:layout paint}
 .sl-frame{position:absolute;inset:calc(var(--u) * 14px);border-radius:calc(var(--u) * 34px);background:#ecdfcf;overflow:hidden}
-.sl-frame::after{content:"";position:absolute;inset:0;background-image:var(--noise);background-size:128px 128px;mix-blend-mode:multiply;opacity:.22}
+.sl-frame::after{content:"";position:absolute;inset:0;background-image:var(--noise);background-size:512px 512px;mix-blend-mode:multiply;opacity:.22}
 .sl-panel{position:absolute;inset:calc(var(--u) * 44px);border-radius:calc(var(--u) * 8px);overflow:hidden;background:#151612;isolation:isolate}
 .sl-glow{position:absolute;inset:-12%;display:var(--sl-glow,block);filter:blur(calc(var(--u) * 60px));background:
   radial-gradient(circle at 100% 6%, #c9702a 0, transparent 34%),
@@ -617,7 +617,7 @@ body.ro .st.on .st-n{color:var(--text)}
 /* Фон (этап 7.3): без настройки — прежний «Ember» (.sl-glow, зерно .6, затемнение краёв .35); с генератором — картинка .sl-bg
    поверх (.sl-glow скрыт), своё зерно и затемнение. Переменные ставит slideVars → bgVars (background.js) */
 .sl-bg{position:absolute;inset:0;background-image:var(--sl-bg,none);background-size:100% 100%;background-repeat:no-repeat}
-.sl-grain{position:absolute;inset:0;background-image:var(--sl-grain,var(--noise));background-size:var(--sl-gsz,128px) var(--sl-gsz,128px);mix-blend-mode:overlay;opacity:var(--sl-go,.6)}
+.sl-grain{position:absolute;inset:0;background-image:var(--sl-grain,none);background-size:1920px 1080px;mix-blend-mode:overlay;opacity:var(--sl-go,.6)}
 .sl-vig{position:absolute;inset:0;background:radial-gradient(ellipse 75% 70% at 45% 45%, transparent 40%, rgba(0,0,0,var(--sl-va,.35)) 100%)}
 .sl-content{position:absolute;left:var(--sl-x);right:var(--sl-x);top:var(--sl-t);text-align:center;display:flex;flex-direction:column;gap:var(--sc-gap,.85em);--track:var(--sc-track,-0.04em);--lead:var(--sc-lead,1.05)}
 .sl-ref{font-weight:700;font-size:1.2083em;line-height:1.1;text-transform:uppercase;letter-spacing:-0.035em;margin:0}
@@ -984,7 +984,7 @@ body.light .size button:hover{background:var(--surface-3)}
 @keyframes lg-in{from{opacity:0;transform:translate(var(--fx),var(--fy))}to{opacity:1;transform:none}}
 .gate{position:relative;z-index:1}
 .gate-fx{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
-.gate-grain{position:absolute;inset:-140px;background:var(--noise);background-size:128px;opacity:.07;
+.gate-grain{position:absolute;inset:-140px;background:var(--noise);background-size:512px;opacity:.07;
   animation:grain 1s steps(1,end) infinite}
 @keyframes grain{
   0%{transform:translate(0,0)}12.5%{transform:translate(-37px,29px)}25%{transform:translate(52px,-61px)}37.5%{transform:translate(-90px,-18px)}
@@ -999,7 +999,7 @@ body.wall-on .home-bg .hb-haze{animation-play-state:running}
 .hb-cell .sl{width:340px}
 .hb-wall{opacity:0;transition:opacity .6s ease-out}
 .hb-wall.ready{opacity:1}
-.hb-grain{position:absolute;inset:0;background:var(--noise);background-size:128px;mix-blend-mode:overlay;opacity:.1}
+.hb-grain{position:absolute;inset:0;background:var(--noise);background-size:512px;mix-blend-mode:overlay;opacity:.1}
 .hb-haze{position:absolute;left:-100vw;top:-100vh;width:300vw;height:300vh;
   background:radial-gradient(ellipse 21% 25% at 50% 50%, rgba(14,14,14,0) 0%, rgba(14,14,14,.55) 45%, rgba(14,14,14,.93) 75%, #0e0e0e 100%);
   transform:translate(35vw,-25vh);animation:home-haze 70s ease-in-out infinite alternate}

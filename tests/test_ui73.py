@@ -127,7 +127,7 @@ def test_background_is_repeatable(browser, base_url):
     for _ in range(2):
         ctx, page = cloud_page(browser, base_url, user=ED, members=MEMBERS_ED)
         page.wait_for_selector(".home-top")
-        shots.append(page.evaluate("d => [bgImage(normBg(d)), NOISE, grainTile('coarse').url, grainTile('color').url]", TEST_BG))
+        shots.append(page.evaluate("d => [bgImage(normBg(d)), NOISE, ...BG_GRAIN_KINDS.map(k => grainTile(k).data)]", TEST_BG))
         other = page.evaluate("d => bgImage(normBg(Object.assign({}, d, { seed:d.seed + 1 })))", TEST_BG)
         ctx.close()
     if ENGINE == "firefox":   # Firefox подмешивает шум в чтение холста (защита от слежки): байты разные, на глаз то же

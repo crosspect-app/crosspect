@@ -124,37 +124,111 @@ function bgImage(bg){
   return u;
 }
 
-/* ----- Зерно ----- */
-/* Плитка шума: мелкое — точка в пиксель (как прежнее зерно), крупное — в 3 пикселя, цветное — каналы независимо. Повторяемо */
+/* ----- Зерно -----
+   Как в фоторедакторах (слой 50% серого с гауссовым шумом в Photoshop; «Размер» и «Неровность» в Camera Raw и Lightroom):
+   - шум с нормальным распределением вокруг серого: в наложении overlay серый ничего не меняет, поэтому цвета фона не сдвигаются,
+     а чёрное и белое остаются почти чистыми, зерно видно в средних тонах;
+   - у зёрен есть свой размер: шум чуть размыт, а не «точка в пиксель»; к нему подмешаны зёрна крупнее — сгустки;
+   - сила зерна по кадру немного гуляет (неровность);
+   - текстура размером с весь кадр: на панели слайда ничего не повторяется. Края сходятся: где поверхность больше, шва нет.
+   Повторяемо: последовательность только от номера (seed). */
+const GRAIN_W = 1920, GRAIN_H = 1080;
+/* size — размытие зёрен, px кадра; clump — доля сгустков (они в 2–4 раза крупнее зерна); rough — неровность силы; sigma — контраст (0–255);
+   chroma — доля своего шума у каждого канала */
+const GRAIN_LOOK = {
+  fine:   { seed:1729,  size:0.55, clump:0.24, rough:0.06, sigma:50, chroma:0 },
+  coarse: { seed:4104,  size:1.15, clump:0.30, rough:0.08, sigma:56, chroma:0 },
+  color:  { seed:13832, size:0.70, clump:0.24, rough:0.06, sigma:50, chroma:0.75 }
+};
+/* Нормальный шум: сумма четырёх байтов одного случайного числа (среднее 0, разброс 1) */
+function gaussField(n, seed){
+  const out = new Float32Array(n), k = 1 / 147.8;
+  let a = seed | 0;
+  for (let i = 0; i < n; i++){
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    t ^= t >>> 14;
+    out[i] = ((t & 255) + (t >>> 8 & 255) + (t >>> 16 & 255) + (t >>> 24) - 510) * k;
+  }
+  return out;
+}
+/* Гауссово размытие по кругу (правый край переходит в левый) и возврат прежнего разброса */
+function softField(f, w, hh, sigma){
+  const r = Math.max(1, Math.ceil(sigma * 2.5)), k = [];
+  let sum = 0, sq = 0;
+  for (let i = -r; i <= r; i++){ const v = Math.exp(-i * i / (2 * sigma * sigma)); k.push(v); sum += v; sq += v * v; }
+  const g = Math.sqrt(sq);   // разброс после прохода — корень из суммы квадратов весов; делим сразу на него
+  for (let i = 0; i < k.length; i++) k[i] /= g;
+  const row = new Float32Array(w + 2 * r), mid = new Float32Array(f.length), out = new Float32Array(f.length);
+  for (let y = 0; y < hh; y++){
+    const o = y * w;
+    for (let x = 0; x < w + 2 * r; x++) row[x] = f[o + (x - r + w) % w];
+    for (let x = 0; x < w; x++){ let v = 0; for (let i = 0; i < k.length; i++) v += row[x + i] * k[i]; mid[o + x] = v; }
+  }
+  for (let y = 0; y < hh; y++){
+    const o = y * w;
+    for (let i = 0; i < k.length; i++){
+      const q = ((y + i - r + hh) % hh) * w, c = k[i];
+      for (let x = 0; x < w; x++) out[o + x] += mid[q + x] * c;
+    }
+  }
+  return out;
+}
+/* Поле в step раз мельче размером, растянутое до w × hh плавно и по кругу */
+function wideField(w, hh, step, soft, seed){
+  const sw = Math.round(w / step), sh = Math.round(hh / step), f = softField(gaussField(sw * sh, seed), sw, sh, soft), out = new Float32Array(w * hh);
+  const x0 = new Int32Array(w), x1 = new Int32Array(w), fx = new Float32Array(w);
+  for (let x = 0; x < w; x++){ const u = x * sw / w; x0[x] = u | 0; x1[x] = ((u | 0) + 1) % sw; fx[x] = u - (u | 0); }
+  for (let y = 0; y < hh; y++){
+    const v = y * sh / hh, a = (v | 0) * sw, b = (((v | 0) + 1) % sh) * sw, t = v - (v | 0), o = y * w;
+    for (let x = 0; x < w; x++){
+      const p = f[a + x0[x]] * (1 - fx[x]) + f[a + x1[x]] * fx[x], q = f[b + x0[x]] * (1 - fx[x]) + f[b + x1[x]] * fx[x];
+      out[o + x] = p * (1 - t) + q * t;
+    }
+  }
+  return out;
+}
+/* Текстура зерна w × hh на холсте */
+function paintGrain(L, w, hh){
+  const n = w * hh, fine = softField(gaussField(n, L.seed), w, hh, L.size), big = wideField(w, hh, 2, 0.8 + L.size * 0.7, L.seed + 1), rough = wideField(w, hh, 24, 1.2, L.seed + 2);
+  const tone = L.chroma ? [3, 4, 5].map(i => softField(gaussField(n, L.seed + i), w, hh, L.size * 1.4)) : null;
+  const c = canvasOf(w, hh), x = c.getContext('2d'), d = x.createImageData(w, hh), px = d.data;   // значения вне 0–255 массив обрежет сам
+  const ka = Math.sqrt(1 - L.clump * L.clump), kc = L.chroma, kl = Math.sqrt(1 - kc * kc);
+  for (let i = 0, j = 0; i < n; i++, j += 4){
+    const amp = L.sigma * (1 + L.rough * rough[i]), g = fine[i] * ka + big[i] * L.clump;
+    if (tone){ for (let m = 0; m < 3; m++) px[j + m] = 128 + amp * (g * kl + tone[m][i] * kc); }
+    else px[j] = px[j + 1] = px[j + 2] = 128 + amp * g;
+    px[j + 3] = 255;
+  }
+  x.putImageData(d, 0, 0);
+  return c;
+}
+/* Зерно слайда: одна текстура на вид зерна, рисуется при первом показе. url — короткая ссылка blob: для страницы (слайдов в ленте
+   десятки, а текстура — больше мегабайта), data — сама картинка: для JPEG, где blob: не открывается (export.js) */
 const grainCache = {};
 function grainTile(kind){
   if (grainCache[kind]) return grainCache[kind];
-  let out = { url:'none', size:128 };
+  let out = { url:'none', data:'none' };
   try {
-    const cell = kind === 'coarse' ? 3 : 1, n = kind === 'coarse' ? 64 : 128, rnd = seededRandom(kind === 'fine' ? 1729 : kind === 'coarse' ? 4104 : 13832);
-    const c = canvasOf(n, n), x = c.getContext('2d'), d = x.createImageData(n, n);
-    for (let i = 0; i < d.data.length; i += 4){
-      const v = rnd() * 255;
-      if (kind === 'color'){ d.data[i] = rnd() * 255; d.data[i + 1] = rnd() * 255; d.data[i + 2] = rnd() * 255; }
-      else { d.data[i] = Math.min(255, v + (rnd() - .5) * 40); d.data[i + 1] = v; d.data[i + 2] = Math.min(255, v + (rnd() - .5) * 40); }
-      d.data[i + 3] = 255;
-    }
-    x.putImageData(d, 0, 0);
-    let src = c;
-    if (cell > 1){ src = canvasOf(n * cell, n * cell); const y = src.getContext('2d'); y.imageSmoothingEnabled = false; y.drawImage(c, 0, 0, n * cell, n * cell); }
-    out = { url:'url(' + src.toDataURL('image/png') + ')', size:n * cell };
+    const data = paintGrain(GRAIN_LOOK[kind], GRAIN_W, GRAIN_H).toDataURL('image/jpeg', 0.92), bin = atob(data.slice(data.indexOf(',') + 1)), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < u8.length; i++) u8[i] = bin.charCodeAt(i);
+    out = { url:'url(' + URL.createObjectURL(new Blob([u8], { type:'image/jpeg' })) + ')', data:'url(' + data + ')' };
   } catch(e){}
   return (grainCache[kind] = out);
 }
-/* Прежний шум (рамка и зерно прежнего фона) — теперь тоже одинаковый при каждом открытии */
-const NOISE = grainTile('fine').url;
+/* Зерно слайда для JPEG: вместо ссылки blob: — сама картинка */
+const grainForExport = url => { const g = Object.values(grainCache).find(x => x.url === url.trim()); return g ? g.data : url; };
+/* Небольшая плитка того же мелкого зерна — рамка слайда, экран входа, фон главной (--noise, 512 px) */
+const NOISE = (() => { try { return 'url(' + paintGrain(GRAIN_LOOK.fine, 512, 512).toDataURL('image/png') + ')'; } catch(e){ return 'none'; } })();
 document.documentElement.style.setProperty('--noise', NOISE);
 
-/* CSS-переменные фона для slideVars (model.js): ставятся на сам слайд, поэтому попадают и в JPEG */
-function bgVars(bg){
-  if (!bg) return { '--sl-bg':'none', '--sl-glow':'block', '--sl-grain':NOISE, '--sl-gsz':'128px', '--sl-go':'0.6', '--sl-va':'0.35' };
-  const g = grainTile(bg.grainKind);
-  return { '--sl-bg':bgImage(bg), '--sl-glow':'none', '--sl-grain':g.url, '--sl-gsz':g.size + 'px', '--sl-go':String(bg.grain / 100), '--sl-va':String(bg.vignette / 100) };
+/* CSS-переменные фона для slideVars (model.js): ставятся на сам слайд, поэтому попадают и в JPEG.
+   root — переменные для корня страницы: без зерна, чтобы не рисовать текстуру, пока нет ни одного слайда */
+function bgVars(bg, root){
+  const grain = k => root ? 'none' : grainTile(k).url;
+  if (!bg) return { '--sl-bg':'none', '--sl-glow':'block', '--sl-grain':grain('fine'), '--sl-go':'0.6', '--sl-va':'0.35' };
+  return { '--sl-bg':bgImage(bg), '--sl-glow':'none', '--sl-grain':bg.grain ? grain(bg.grainKind) : 'none', '--sl-go':String(bg.grain / 100), '--sl-va':String(bg.vignette / 100) };
 }
 
 /* ========= Форматы фона (этап 7.5) =========

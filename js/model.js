@@ -486,7 +486,7 @@ function setSlidesBase(over){
   return !same;
 }
 /* CSS-переменные слайда: поля, шрифты, расстояния между символами и строками по видам слайдов, фон (bg — из curBg) */
-function slideVars(c, bg){
+function slideVars(c, bg, root){
   const m = c.margins, K = c.kinds, F = c.fonts;
   return { '--sl-x':(PANEL_INSET + m.side) + 'px', '--sl-t':(PANEL_INSET + m.top) + 'px', '--sl-b':(PANEL_INSET + m.bottom) + 'px',
     '--f-main':SLIDE_FONTS.main[F.main].css, '--f-greek':SLIDE_FONTS.greek[F.greek].css, '--f-hebrew':SLIDE_FONTS.hebrew[F.hebrew].css,
@@ -497,11 +497,11 @@ function slideVars(c, bg){
     '--sc-gap':c.verses.refGap + 'em', '--sc-vgap':c.verses.gap + 'em',
     '--sp-track':K.splash.track + 'em', '--sp-lead':String(K.splash.lead),
     '--sp-foot':K.splash.foot + 'px', '--sp-ftrack':K.splash.footTrack + 'em', '--sp-flead':String(K.splash.footLead),
-    ...bgVars(bg === undefined ? curBg(undefined, c) : bg) };   // фон слайда (background.js)
+    ...bgVars(bg === undefined ? curBg(undefined, c) : bg, root) };   // фон слайда (background.js)
 }
 function marginVars(m){ return { '--sl-x':(PANEL_INSET + m.side) + 'px', '--sl-t':(PANEL_INSET + m.top) + 'px', '--sl-b':(PANEL_INSET + m.bottom) + 'px' }; }
 function applySlides(){
-  const v = slideVars(SLIDES_BASE);
+  const v = slideVars(SLIDES_BASE, undefined, true);
   Object.keys(v).forEach(k => document.documentElement.style.setProperty(k, v[k]));
 }
 /* Слайды, у которых обязательное название не заполнено */

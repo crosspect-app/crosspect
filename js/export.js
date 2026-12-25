@@ -52,6 +52,7 @@ async function renderJPEG(b, layer){
     const stage = sl.querySelector('.sl-stage').cloneNode(true);
     const root = getComputedStyle(document.documentElement);
     stage.style.setProperty('--noise', root.getPropertyValue('--noise').trim());   // поля и расстояния уже стоят на самом слайде (slideEl)
+    stage.style.setProperty('--sl-grain', grainForExport(stage.style.getPropertyValue('--sl-grain')));   // текстура зерна — ссылка blob:, в картинке-SVG она не открывается
     stage.style.transform = 'none'; stage.style.boxShadow = 'none';
     // фото автора: в картинке-SVG ссылки blob: не открываются — подставляем саму картинку (data:)
     const pim = stage.querySelector('.sl-photo img');

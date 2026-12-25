@@ -203,7 +203,7 @@ VERSE_SCRIPT = """mode => {
   b.items = [{ kind:'scripture', manual:true, mBook:'1 Коринфянам', mChapter:'13', mVerses:'6-7', translation:'', ref:'1 Коринфянам 13:6-7',
     verses:[{ num:'6', text:'не радуется неправде, а сорадуется истине;' }, { num:'7', text:'все покрывает, всему верит, всего надеется, все переносит.' }] }];
   SLIDES_TRY = mergeSlides(SLIDES_BASE, { verses:Object.assign({}, SLIDES_BASE.verses, mode) });   // как пример в окне настроек: облако не перезапишет
-  renderMain(); selectBlock(b.id);
+  renderMain(); selectBlock(b.id); refreshSlides();   // как в форме при смене настроек: иначе сцена обновится, только если ещё не сработал таймер предпросмотра
 }"""
 NUM_VS_TEXT = """sel => {
   const sl = document.querySelector('.stage .sl');
