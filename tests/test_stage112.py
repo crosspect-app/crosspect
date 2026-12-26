@@ -45,8 +45,14 @@ def fits(pg):
     assert not bad, bad
 
 
+def clean(pg):
+    """Ошибок скриптов нет. Не в счёт: WebKit не знает interactive-widget (нужен Android), Firefox жалуется на шрифты, не успевшие загрузиться до ухода со страницы."""
+    bad = [e for e in pg.errors if "interactive-widget" not in e and "downloadable font" not in e]
+    assert not bad, bad
+
+
 def done(ctx, pg):
-    assert not pg.errors, pg.errors
+    clean(pg)
     ctx.close()
 
 

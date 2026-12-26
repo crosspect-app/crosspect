@@ -1,12 +1,11 @@
 """Этап 11.3: редактор «Конспектов» — лист, место Писания, сохранение без сети и на двух устройствах. Компьютер, iPhone и Android."""
-import json
-import re
+import base64
 
 import pytest
 
-from conftest import ENGINE, FIXTURES, only_chromium
+from conftest import ME, only_chromium
 from test_bible import built  # noqa: F401  (тексты переводов: data/bible)
-from test_stage112 import WEB, done, outline, start, texts
+from test_stage112 import WEB, clean, done, outline, start, texts
 
 IPHONE = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True, "device_scale_factor": 2}
 ANDROID = {"viewport": {"width": 412, "height": 915}, "is_mobile": True, "has_touch": True, "device_scale_factor": 2}
@@ -79,7 +78,7 @@ def add(pg, kind):
 
 def paste(pg, text, html=""):
     pg.evaluate("""([t, h]) => { const d = new DataTransfer(); d.setData('text/plain', t); if (h) d.setData('text/html', h);
-      document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData:d, bubbles:true, cancelable:true })); }""", [text, html])
+      document.activeElement.dispatchEvent(Object.defineProperty(new Event('paste', { bubbles:true, cancelable:true }), 'clipboardData', { value:d })); }""", [text, html])
 
 
 def saved(pg):
@@ -109,7 +108,6 @@ def png(browser, w=900, h=500):
     pg = browser.new_page()
     data = pg.evaluate("([w, h]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#7a9a55'; g.fillRect(0, 0, w, h); return c.toDataURL('image/png').split(',')[1]; }", [w, h])
     pg.close()
-    import base64
     return dict(JPG, buffer=base64.b64decode(data))
 
 
@@ -381,10 +379,10 @@ def test_mouse_selects_through_rows(browser, base_url):
 def test_copy_and_paste_rows(browser, base_url, size):
     ctx, pg = sheet(browser, base_url, size, "Первая", {"type": "quote", "text": "Мысль", "first": "Чарльз", "last": "Сперджен"}, "Вторая", "")
     pick(pg, 1, 0, 3, 6)
-    copied = pg.evaluate("""() => { const d = new DataTransfer(); document.querySelector('.rows').dispatchEvent(new ClipboardEvent('copy', { clipboardData:d, bubbles:true, cancelable:true })); window.D = d; return d.getData('text/plain'); }""")
+    copied = pg.evaluate("""() => { const d = new DataTransfer(); document.querySelector('.rows').dispatchEvent(Object.defineProperty(new Event('copy', { bubbles:true, cancelable:true }), 'clipboardData', { value:d })); window.D = d; return d.getData('text/plain'); }""")
     assert copied == "Первая\nМысль\nЧарльз Сперджен\nВторая"
     put(pg, 4, 0)
-    pg.evaluate("document.querySelector('.rows').dispatchEvent(new ClipboardEvent('paste', { clipboardData:D, bubbles:true, cancelable:true }))")
+    pg.evaluate("document.querySelector('.rows').dispatchEvent(Object.defineProperty(new Event('paste', { bubbles:true, cancelable:true }), 'clipboardData', { value:D }))")
     assert kinds(pg) == ["splash", "text", "quote", "text", "text", "quote", "text"] and len({r["id"] for r in rows(pg)}) == 7
     dom_ok(pg)
     done(ctx, pg)
@@ -405,7 +403,7 @@ def test_paste_is_plain_paragraphs(browser, base_url, size):
     put(pg, 1, 0)
     paste(pg, "одно слово ")
     assert lines(pg) == ["одно словоНачало конец"]
-    pg.evaluate("""() => { const d = new DataTransfer(); d.setData('text/html', '<p>Из <i>HTML</i></p><p>два</p>'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData:d, bubbles:true, cancelable:true })); }""")
+    pg.evaluate("""() => { const d = new DataTransfer(); d.setData('text/html', '<p>Из <i>HTML</i></p><p>два</p>'); document.activeElement.dispatchEvent(Object.defineProperty(new Event('paste', { bubbles:true, cancelable:true }), 'clipboardData', { value:d })); }""")
     assert lines(pg) == ["одно словоИз HTML", "дваНачало конец"]
     dom_ok(pg)
     done(ctx, pg)
@@ -720,7 +718,8 @@ def test_two_tabs_conflict_keeps_both(browser, base_url, size):
     assert sorted(all_) == [["Сеятель и почва", "Общая строка — первая вкладка"], ["Сеятель и почва (вторая версия)", "Общая строка — вторая вкладка"]]
     b.wait_for_function("OL_EDITOR.doc().rows[1].text.includes('первая')")   # вторая вкладка увидела выбор
     assert b.locator("dialog").count() == 0
-    assert not a.errors and not b.errors
+    clean(a)
+    clean(b)
     ctx.close()
 
 
@@ -854,7 +853,6 @@ def test_long_sermon(browser, base_url):
 
 
 def test_foreign_outline_is_read_only(browser, base_url):
-    from conftest import ME
     ctx, pg = start(browser, base_url, WEB, user=ME, members={}, outlines=[outline("a", status="ready", rows=T("Текст", {"type": "quote", "text": "Мысль", "first": "Чарльз", "last": "Сперджен"},
                     {"type": "image", "text": "Поле"}, {"type": "video", "text": "", "url": "https://youtu.be/abc"}, {"type": "новое", "text": "Что-то"}))], hash=OPEN)
     ready(pg)
