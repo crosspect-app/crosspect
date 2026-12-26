@@ -267,18 +267,19 @@ def test_logo_in_headers_gate_and_favicon(browser, base_url):
     fills = page.evaluate("[...document.querySelectorAll('.topbar .logo-mark path')].map(p => getComputedStyle(p).fill)")
     assert fills == ["rgb(236, 223, 207)", "rgb(236, 223, 207)", "rgb(255, 222, 89)"]   # крем, крем, жёлтый клин
     open_sermon(page, "s1")
-    assert page.locator(".topbar .logo-only .logo-mark").count() == 1   # в шапке проповеди — знак без надписи
-    # светлый вид «Текст»: одноцветный тёмный, клин тёмно-жёлтый
-    page.evaluate("setView('text')")
-    page.wait_for_selector("body.light")
-    fills = page.evaluate("[...document.querySelectorAll('.topbar .logo-mark path')].map(p => getComputedStyle(p).fill)")
-    assert fills == ["rgb(29, 28, 26)", "rgb(29, 28, 26)", "rgb(224, 168, 0)"]
+    assert page.locator(".topbar .logo-mark").count() == 0 and page.locator(".topbar .hd-back").is_visible()   # в шапке проповеди — «назад» и название (этап 11.6)
     assert not page.errors, page.errors
     ctx.close()
 
 
+def home_page(browser, base_url):
+    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": three_slides()})
+    page.wait_for_selector(".scard")
+    return ctx, page
+
+
 def test_logo_animation_steps_and_colors(browser, base_url):
-    ctx, page = editor_page(browser, base_url)
+    ctx, page = home_page(browser, base_url)
     fill = "i => getComputedStyle(document.querySelectorAll('.topbar .logo-mark path')[i]).fill"
     page.evaluate("logoTo(4)")
     seen = []
@@ -302,32 +303,31 @@ def test_logo_animation_steps_and_colors(browser, base_url):
     ctx.close()
 
 
-def test_logo_follows_real_save_stages(browser, base_url):
+def test_header_follows_real_save_stages(browser, base_url):
+    """Ход сохранения — словами рядом с кнопкой: знака в шапке проповеди больше нет (этап 11.6)"""
     ctx, page = editor_page(browser, base_url)
     start_edit(page)
-    page.evaluate("window.__lv = []; setInterval(() => { const v = LG.level; const a = window.__lv; if (a[a.length - 1] !== v) a.push(v); }, 20)")
+    sub = "document.getElementById('hd-sub').textContent"
+    page.evaluate("window.__s = []; setInterval(() => { const v = %s, a = window.__s; if (a[a.length - 1] !== v) a.push(v); }, 5)" % sub)
     page.evaluate("state.meta.title = 'Новое'; change(); saveNow()")
-    page.wait_for_function("window.__lv.includes(4) && window.__lv[window.__lv.length - 1] === 0", timeout=8000)
-    lv = [x for x in page.evaluate("window.__lv") if x]
-    assert lv == [1, 2, 3, 4], lv   # погасли → левая → верхняя правая → клин
-    # нет сети: записано в браузере (левая горит), до облака не дошло (остальные серые, клин не загорается)
-    page.evaluate("localStorage.setItem('fake-offline', '1'); window.__lv = []; state.meta.title = 'Без сети'; change(); saveNow()")
-    page.wait_for_function("LG.level === 2 && LG.want === 2", timeout=6000)
+    page.wait_for_function(sub + " === 'Сохранено'", timeout=8000)
+    assert page.evaluate("fakeCloud.db().sermons.s1.meta.title") == "Новое"
+    # нет сети: до облака не дошло
+    page.evaluate("localStorage.setItem('fake-offline', '1'); state.meta.title = 'Без сети'; change(); saveNow()")
+    page.wait_for_function(sub + " === 'Не сохранено'", timeout=6000)
     page.wait_for_timeout(700)
-    assert page.evaluate("LG.level") == 2
-    assert page.evaluate("getComputedStyle(document.querySelectorAll('.topbar .logo-mark path')[0]).fill") == "rgb(90, 209, 122)"
-    assert page.evaluate("getComputedStyle(document.querySelectorAll('.topbar .logo-mark path')[2]).fill") == "rgb(46, 46, 46)"
-    # сеть вернулась — запись прошла, знак доигрывает и возвращает цвета
+    assert page.evaluate(sub) == "Не сохранено"
+    # сеть вернулась — запись прошла
     page.evaluate("localStorage.removeItem('fake-offline'); window.dispatchEvent(new Event('online'))")
-    page.wait_for_function("LG.level === 4 || window.__lv.includes(4)", timeout=20000)
-    page.wait_for_function("LG.level === 0", timeout=4000)
+    page.wait_for_function(sub + " === 'Сохранено'", timeout=20000)
+    assert page.evaluate("fakeCloud.db().sermons.s1.meta.title") == "Без сети"
     assert not page.errors, page.errors
     ctx.close()
 
 
 def test_logo_animation_ignores_reduced_motion(browser, base_url):
     """Решение Виталия: анимация идёт всегда, даже если в системе включено «уменьшить анимацию»"""
-    ctx, page = editor_page(browser, base_url)
+    ctx, page = home_page(browser, base_url)
     page.emulate_media(reduced_motion="reduce")
     page.evaluate("logoTo(4)")
     page.wait_for_function("LG.level >= 2", timeout=3000)

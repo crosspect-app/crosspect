@@ -178,7 +178,7 @@ def test_sermon_header_two_rows_and_film_in_place(browser, base_url, sermon):
     title, seg, edit = rect(page, ".hd-title"), rect(page, ".topbar .seg"), rect(page, ".hd-act")
     assert seg["top"] >= title["bottom"] - 1 and edit["top"] >= title["bottom"] - 1   # «Слайды / Текст» и кнопка — на второй строке
     assert abs(seg["top"] - edit["top"]) < 20
-    for hidden in (".hd-back", ".jpg-btn", ".stage-info", ".hist"):
+    for hidden in (".jpg-btn", ".stage-info", ".hist"):
         assert page.locator(hidden).count() == 0 or not page.locator(hidden).first.is_visible(), hidden
     film, stage = rect(page, ".film"), rect(page, ".stage")
     assert film["bottom"] <= stage["top"] + 1
@@ -187,11 +187,14 @@ def test_sermon_header_two_rows_and_film_in_place(browser, base_url, sermon):
     ctx.close()
 
 
-def test_show_button_has_icon(browser, base_url, sermon):
-    """«Показ» в шапке на телефоне — значком, а не пустой кнопкой"""
+def test_show_and_share_are_in_menu(browser, base_url, sermon):
+    """На телефоне в шапке только название, статус, вкладки и правка; остальное — в «⋯» (этап 11.6)"""
     ctx, page = phone_page(browser, base_url)
     open_sermon(page, sermon)
-    assert page.locator(".hd-show .ic svg").is_visible() and not page.locator(".hd-show", has_text="Показ").locator("span:not(.ic)").is_visible()
+    assert not page.locator(".hd-share").is_visible()
+    page.locator(".hd-more").tap()
+    for name in ("Показ", "Поделиться", "Экспорт"):
+        assert page.locator("#menu button", has_text=name).first.is_visible(), name
     ctx.close()
 
 
@@ -229,7 +232,7 @@ def test_status_and_view_switch_work_on_phone(browser, base_url, sermon):
     page.locator(".topbar .seg button", has_text="Слайды").tap()
     page.wait_for_function("view === 'slides'")
     page.locator(".stdrop").tap()
-    page.get_by_role("option", name="В работе").is_visible()
+    assert page.locator(".dd-list button", has_text="В работе").is_visible()
     page.keyboard.press("Escape")
     ctx.close()
 
@@ -327,29 +330,20 @@ def test_speech_in_slides_tap_type_grows(browser, base_url, sermon):
 
 def test_speech_in_text_view_tap_type_grows(browser, base_url, sermon):
     ctx, page = phone_page(browser, base_url)
-    open_sermon(page, sermon, edit=True)
-    page.evaluate("setView('text')")
-    page.wait_for_function("view === 'text'")
-    prose = page.locator(".tv .rich.prose")
-    n = prose.count()
-    assert n >= 3
-    idx = 2                                                           # слайд без текста: пустое поле открывается касанием
-    f = prose.nth(idx)
-    assert rect(page, ".tv .rich.prose:nth-of-type(1)") is not None
+    open_sermon(page, sermon, edit=True, view="text")
+    page.wait_for_selector(".paper .rows")
+    assert not page.locator(".rail").is_visible()                     # на телефоне — только лист
+    n = page.evaluate("OL_EDITOR.doc().rows.findIndex(r => r.type === 'text')")
+    f = page.locator(".paper .ln").nth(n)
     h0 = f.bounding_box()["height"]
-    assert h0 >= 40                                                   # цель касания крупнее одной строки
     f.tap()
-    assert page.evaluate("document.activeElement.classList.contains('prose')")
-    page.keyboard.type("Слово для телефона")
-    key = f.get_attribute("data-key").split(":")[0]
-    page.wait_for_function("k => (blockById(k).speech || '').includes('Слово для телефона')", arg=key)
+    page.keyboard.press("End")
+    page.keyboard.type(" Слово для телефона")
+    page.wait_for_function("JSON.stringify(state.blocks).includes('Слово для телефона')")
     assert page.evaluate("isDirty()")
-    for _ in range(10):
-        page.keyboard.press("Enter")
-        page.keyboard.type("ещё строка")
-    box = f.bounding_box()
-    assert box["height"] > h0 + 100
-    assert page.evaluate("k => { const e = document.querySelector('[data-key=\"' + k + ':tv\"]'); return e.scrollHeight <= e.clientHeight + 1; }", key)
+    for _ in range(4):
+        page.keyboard.type(" и ещё несколько слов, чтобы строка стала выше")
+    assert f.bounding_box()["height"] > h0 + 40 and no_hscroll(page)
     ctx.close()
 
 
@@ -357,10 +351,8 @@ def test_caret_is_kept_above_keyboard_and_below_header(browser, base_url, sermon
     """Клавиатуру в тесте не нажать: подставляем высоту видимой части (как после появления клавиатуры) и проверяем, куда прокрутило."""
     ctx, page = phone_page(browser, base_url)
     open_sermon(page, sermon, edit=True)
-    page.evaluate("setView('text')")
-    page.wait_for_function("view === 'text'")
-    prose = page.locator(".tv .rich.prose")
-    last = prose.nth(prose.count() - 1)
+    last = page.locator(".speech .rich")
+    page.evaluate("document.querySelector('.speech').style.marginTop = '700px'")   # поле внизу страницы
     last.scroll_into_view_if_needed()
     page.evaluate("window.scrollTo(0, 0)")
     last.tap()                                                        # поле внизу списка, а окно «стало» 420 px (клавиатура)

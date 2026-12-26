@@ -92,8 +92,8 @@ def test_save_new_sermon_to_cloud(browser, base_url):
     page.fill("input[aria-label='Название проповеди']", "Благодать")
     page.evaluate("closeSettings(true)")   # этап 10.1.3: без автора окно не закрыть — закрываем без проверки
     page.evaluate("addBlock('splash', 0)")
-    assert page.inner_text("#hd-sub") == "Правка · изменения сохранятся сами"
-    page.wait_for_function("document.getElementById('hd-sub').textContent.startsWith('Правка · сохранено в ')", timeout=10000)   # само, без кнопки
+    assert page.inner_text("#hd-sub") == ""
+    page.wait_for_function("document.getElementById('hd-sub').textContent === 'Сохранено'", timeout=10000)   # само, без кнопки
     db = page.evaluate("fakeCloud.db()")
     assert len(db["sermons"]) == 1
     r = next(iter(db["sermons"].values()))
@@ -101,7 +101,7 @@ def test_save_new_sermon_to_cloud(browser, base_url):
     assert r["lock"]["email"] == "admin@x.pl"   # новая проповедь сразу под замком автора
     # правка после сохранения снова помечается
     page.evaluate("state.meta.title = 'Благодать 2'; change()")
-    assert page.inner_text("#hd-sub") == "Правка · изменения сохранятся сами"
+    assert page.inner_text("#hd-sub") == ""
     ctx.close()
 
 

@@ -222,8 +222,8 @@ def test_full_sermon(browser, base_url, size):
     assert "На весь экран" in pg.evaluate("[...document.querySelectorAll('.side textarea')].map(x => x.value)")
     pg.wait_for_function("id => { const i = document.querySelector('.film .st[data-id=\"' + id + '\"] .sl-pic img'); return i && i.src.startsWith('blob:'); }", arg=pic["id"])
     pg.evaluate("setView('text')")
-    pg.wait_for_selector(".tv-doc")
-    t = pg.locator(".tv-doc").inner_text()
+    pg.wait_for_selector(".paper .rows")
+    t = pg.locator(".paper .rows").inner_text()
     for x in ("Доброе утро, <друзья>!", "Он сеял щедро.", "СВЕТ УБАВИТЬ", "МУЗЫКУ ТИШЕ", "На весь экран", "После чтения.", "Из новой версии", "https://youtu.be/abc", "Со звуком"):
         assert x.lower() in t.lower(), x
     # конспект не изменился; правка презентации его не трогает, и наоборот

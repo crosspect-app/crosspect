@@ -37,13 +37,13 @@ def make(browser, base_url, user=ADMIN, sermon=RICH, **kw):
 
 
 def to_text_view(page, id="r1"):
-    page.evaluate("id => navigate(sermonHash(id, 'text'))", id)
-    page.wait_for_selector(".tv-doc")
+    page.evaluate("id => navigate(sermonHash(id))", id)
+    page.wait_for_selector(".paper .rows")
 
 
 def press_link(page):
     """Этап 10.1.3: «Ссылка для оператора» стала разделом «Ссылка на презентацию» в окне «Поделиться»"""
-    page.locator(".tv-side button:has-text('Поделиться')").click()
+    page.locator(".topbar .hd-share").click()
     page.wait_for_selector(".oplink-url")
     return page.locator(".oplink-url").input_value()
 
@@ -274,12 +274,12 @@ def test_button_visibility_by_role(browser, base_url):
     sermons = {"m1": mine, "o1": other, "e1": atEd}
 
     def items(page, id):
-        page.evaluate("id => navigate(sermonHash(id, 'text'))", id)
-        page.wait_for_selector(".tv-doc")
+        page.evaluate("id => navigate(sermonHash(id))", id)
+        page.wait_for_function("id => state.id === id && !ed.busy && document.querySelector('.paper .rows')", arg=id)
         page.evaluate("fillMenu()")
         menu = page.evaluate("[...document.querySelectorAll('#menu button')].map(b => b.textContent.trim())")
-        assert "Поделиться" in menu and page.locator(".tv-side button:has-text('Поделиться')").count() == 1   # этап 10.1.3: «Поделиться» видят все
-        page.locator(".tv-side button:has-text('Поделиться')").click()
+        assert "Поделиться" in menu and page.locator(".topbar .hd-share").is_visible()   # этап 10.1.3: «Поделиться» видят все
+        page.locator(".topbar .hd-share").click()
         page.wait_for_selector(".sheet.share")
         has = page.locator(".share .share-sec > .lbl", has_text="Ссылка на презентацию").count() == 1
         page.evaluate("closeSettings()")
@@ -289,7 +289,7 @@ def test_button_visibility_by_role(browser, base_url):
     wait_home(page)
     assert items(page, "m1") == (True, True)     # автор — свой конспект
     assert items(page, "o1") == (False, False)   # чужой конспект автор только читает
-    assert items(page, "e1") == (False, False)   # свой, но «У редактора»
+    assert items(page, "e1") == (True, True)     # свой, и прежнее «У редактора» его не закрывает (этап 11.6)
     ctx.close()
     ctx, page = cloud_page(browser, base_url, user=ED, members=MEMBERS, sermons=sermons)
     wait_home(page)
@@ -303,7 +303,7 @@ def test_busy_by_someone_else_gives_message_and_no_link(browser, base_url):
     page.evaluate("id => navigate(sermonHash(id))", "r1")
     page.wait_for_function("state && state.id === 'r1' && ed.id === 'r1' && !ed.busy")
     to_text_view(page)
-    page.locator(".tv-side button:has-text('Поделиться')").click()
+    page.locator(".topbar .hd-share").click()
     page.wait_for_selector(".oplink .share-sec:first-of-type .hint:has-text('Сейчас презентацию правит Ред Акторов')")   # этап 10.1.3: сообщение — в разделе ссылки, PDF остаётся
     assert db(page).get("shares", {}) == {}
     ctx.close()

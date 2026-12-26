@@ -143,6 +143,17 @@ def download_file(page):
     return dl.value
 
 
+def st_label(page):
+    """Статус в шапке презентации (этап 11.6: «В работе» или «Готов»)"""
+    return page.locator(".topbar .stdrop, .topbar .stchip").first.inner_text().strip()
+
+
+def set_status(page, label):
+    """Выбрать статус в списке из шапки"""
+    page.locator(".topbar .stdrop").click()
+    page.locator(".dd-list button").filter(has_text=label).click()
+
+
 def start_blank(page):
     """Новая пустая проповедь, как по кнопке «Новая проповедь»; окно «О проповеди» закрыто без проверки обязательных полей
     (этап 10.1.3: closeSettings(true) — конспект остаётся и уходит в облако, как после «Готово»)."""

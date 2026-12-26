@@ -200,6 +200,7 @@ function txLay(){
     let c = TX.cards.get(u.id); if (!c){ c = txCard(u.id); TX.cards.set(u.id, c); }
     seen.add(u.id); if (c === ref) ref = ref.nextSibling; else TX.stk.insertBefore(c, ref);
     const y = kn.length > 1 ? pr + Math.max(hh, tops[i] - pt) : tops[i], n = String(nums[u.id]);
+    c.classList.toggle('todo', !!todoOn(u));   // «доработать» — номер цветом, как в ленте «Слайдов»
     if (c._y !== y){ c._y = y; c.style.top = y + 'px'; }
     if (c.firstChild.textContent !== n){ c.firstChild.textContent = n; c.children[1].setAttribute('aria-label', 'Слайд ' + n); }
     kn.push([tops[i], y]); pt = tops[i]; pr = y;
@@ -255,7 +256,7 @@ const TX_DESK = {
     return a.sort(homeOrder).map(d => { const s = sermonStatus(d); return { k:d.id, href:sermonHash(d.id), title:d.meta.title || 'Без названия', day:rowDate(d.meta.date), st:s.key, stText:s.label, on:d.id === state.id }; });
   },
   num:r => slideNums()[r.id],
-  item(n, x){ if (!n.querySelector('.edit')) n.append(h('span', { class:'edit' }, h('b', { text:'Редактировать' }))); n.classList.toggle('on', x.k === TX.mark); },
+  item(n, x){ if (!n.querySelector('.edit')) n.append(h('span', { class:'edit' }, h('b', { text:'Редактировать' }))); n.classList.toggle('on', x.k === TX.mark); const u = unitById(x.k); n.classList.toggle('todo', !!u && !!todoOn(u)); },
   mark:id => { if (id !== TX.mark) txMark(id); },
   go:txPick, spy:false,
   get slides(){ return TX.list; }

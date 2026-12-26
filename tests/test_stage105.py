@@ -112,9 +112,9 @@ def test_text_view_and_pdf_show_full_name(page, sermon):
     open_sermon(page, quote_sermon(sermon, first="Клайв", last="Льюис", caption="Просто христианство", half="full"))
     page.evaluate("buildOperatorPrint && buildOperatorPrint()")
     assert "— Клайв Льюис, Просто христианство" in page.inner_text("#print-op")
-    page.evaluate("navigate(sermonHash(state.id, 'text'))")
-    page.wait_for_selector(".vs-author")
-    assert page.inner_text(".vs-author") == "— Клайв Льюис, Просто христианство"
+    page.evaluate("setView('text')")
+    page.wait_for_selector(".paper .ln")
+    assert "Клайв Льюис, Просто христианство" in page.inner_text(".paper .rows")
     assert not page.errors, page.errors
 
 

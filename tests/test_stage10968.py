@@ -24,8 +24,10 @@ def test_text_view_says_what_is_on_picture_slide(page, sermon):
     s["blocks"] = [pic("i1", "p1"), pic("i2", "p1", layers=[txt]), two, pic("i4", "p1", layers=[])]
     id = open_sermon(page, s, edit=False)
     to_text_view(page, id)
-    assert page.locator(".vs-mtitle").all_inner_texts() == ["Картинка загружена", "Текст на слайде", "Картинок: 2", "Картинку ещё не загрузили"]
-    assert page.locator(".vs-mdesc").all_inner_texts() == ["Надпись на слайде"]
+    line = lambda i: page.locator(".paper .ln[data-id='%s']" % i)
+    assert [line(i).locator(".x").inner_text() for i in ("i1", "i2", "i3", "i4")] == ["Слайд i1", "Слайд i2", "Слайд i3", "Слайд i4"]
+    assert "Надпись на слайде" in line("i2").inner_text()
+    assert line("i1").locator(".clip.on").count() == 1 and line("i4").locator(".clip.on").count() == 0   # картинка есть и картинки ещё нет
     assert not page.errors, page.errors
 
 
@@ -157,7 +159,7 @@ def test_no_author_is_not_printed_anywhere(page, sermon):
     assert page.locator(".stage .sl-sp-name").inner_text() == ""
     d, f = page.locator(".stage .sl-sp-date").bounding_box(), page.locator(".stage .sl-sp-foot").bounding_box()
     assert abs(d["x"] + d["width"] - f["x"] - f["width"]) < 3   # дата на своём месте, справа
-    assert "·" not in page.locator("#hd-sub").get_attribute("data-meta")
+    assert "·" not in page.locator(".topbar").inner_text()
     assert page.evaluate("opShareLines('u')[3]") == "Объявления"
     assert page.evaluate("opSnapshot(state).author") == ""
     page.evaluate("buildOperatorPrint()")

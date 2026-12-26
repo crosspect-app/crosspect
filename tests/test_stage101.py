@@ -296,8 +296,8 @@ LONG = "Очень длинное название конспекта про в�
 def header(page, w):
     page.set_viewport_size({"width": w, "height": 800})
     page.wait_for_timeout(100)
-    return page.evaluate("""() => { const t = document.querySelector('.topbar'); return { h:t.getBoundingClientRect().height, sw:t.scrollWidth, cw:t.clientWidth,
-      full:getComputedStyle(document.querySelector('.stswitch')).display !== 'none', drop:getComputedStyle(document.querySelector('.stdrop')).display !== 'none' } }""")
+    return page.evaluate("""() => { const t = document.querySelector('.topbar'), n = document.querySelector('.hd-name'); return { h:t.getBoundingClientRect().height, sw:t.scrollWidth, cw:t.clientWidth,
+      cut:n.scrollWidth > n.clientWidth, out:[...t.querySelectorAll('button, a')].filter(b => b.offsetWidth && (b.getBoundingClientRect().right > innerWidth || b.getBoundingClientRect().left < 0)).length } }""")
 
 
 @pytest.mark.parametrize("edit", [False, True])
@@ -307,12 +307,11 @@ def test_header_one_line_from_1024(browser, base_url, sermon, edit):
     wait_home(page)
     open_sermon(page, sermon, edit=edit)
     base = header(page, 1920)
-    assert base["full"] and not base["drop"]
     for w in (1024, 1100, 1280, 1440):
         r = header(page, w)
         assert r["h"] == base["h"], (w, r)            # высота как на 1920: шапка не переносится
         assert r["sw"] <= r["cw"], (w, r)             # и не вылезает вбок
-        assert r["drop"] == (w <= 1400) and r["full"] == (w > 1400), (w, r)
+        assert r["cut"] and not r["out"], (w, r)     # длинное название — с многоточием, кнопки все в окне
     assert not page.errors, page.errors
     ctx.close()
 
@@ -321,40 +320,28 @@ def test_status_changes_through_list(browser, base_url, sermon):
     ctx, page = cloud_page(browser, base_url, user=ADMIN, members={"admin@x.pl": {"role": "admin"}})
     wait_home(page)
     open_sermon(page, sermon, edit=True)
-    page.set_viewport_size({"width": 1280, "height": 800})
     drop = page.locator(".topbar .stdrop")
-    assert drop.inner_text().strip() == "Черновик"
+    assert drop.inner_text().strip() == "В работе"
     drop.click()
-    assert [b.strip() for b in page.locator(".dd-list button").all_inner_texts()] == ["Черновик", "Готова к вёрстке", "У редактора", "Готова"]
-    page.locator(".dd-list button", has_text="Готова к вёрстке").click()
+    assert [b.strip() for b in page.locator(".dd-list button").all_inner_texts()] == ["В работе", "Готов"]
+    page.locator(".dd-list button", has_text="Готов").click()
     page.wait_for_function("state.cloudStatus === 'submitted'")
-    assert page.locator(".topbar .stdrop").inner_text().strip() == "Готова к вёрстке"
+    assert page.locator(".topbar .stdrop").inner_text().strip() == "Готов"
     assert "st-submitted" in page.locator(".topbar .stdrop").get_attribute("class")
-    # на широком экране тот же статус — в переключателе
-    page.set_viewport_size({"width": 1920, "height": 800})
-    assert "on" in page.locator(".topbar .stswitch .sw-opt.st-submitted").get_attribute("class")
     assert not page.errors, page.errors
     ctx.close()
 
 
-def test_status_list_keeps_rules(browser, base_url, sermon):
-    """Что недоступно, в списке серое с подсказкой: автору «У редактора» и «Презентация готова»; в просмотре выбор даёт подсказку, статус не меняется"""
+def test_author_picks_any_status_and_in_view_too(browser, base_url, sermon):
+    """Статус — сигнал редактору (этап 11.6): автору доступны оба, правку включать не нужно"""
     s = dict(sermon, id="mine")
     ctx, page = cloud_page(browser, base_url, user=IVAN, members=PEOPLE)
     wait_home(page)
-    open_sermon(page, s, edit=True)
-    page.set_viewport_size({"width": 1280, "height": 800})
+    open_sermon(page, s, edit=False)
     page.locator(".topbar .stdrop").click()
-    for name, off in (("Черновик", False), ("Готова к вёрстке", False), ("У редактора", True), ("Готова", True)):
-        b = page.locator(".dd-list button").filter(has_text=re.compile("^" + re.escape(name) + "$"))
-        assert b.is_disabled() is off, name
-        if off:
-            assert b.get_attribute("title") == "Этот статус ставит и снимает редактор"
-    page.keyboard.press("Escape")
-    page.mouse.click(5, 400)
-    page.evaluate("closeEdit('button')")
-    page.wait_for_function("ed.mode !== 'edit' && !ed.busy")
-    page.locator(".topbar .stdrop").click()
-    page.locator(".dd-list button", has_text="Готова к вёрстке").click()
-    assert page.evaluate("statusKey(state.cloudStatus)") == "draft"
+    assert not page.locator(".dd-list button:disabled").count()
+    page.locator(".dd-list button", has_text="Готов").click()
+    page.wait_for_function("fakeCloud.db().sermons.mine.status === 'submitted'")
+    assert page.evaluate("ed.mode") == "view" and page.evaluate("fakeCloud.db().sermons.mine.lock") is None
+    assert page.locator(".topbar .hd-act.nudge").count() == 0
     ctx.close()

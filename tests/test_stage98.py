@@ -1,5 +1,5 @@
 """Этап 9.8: правка через «Редактировать / Готово» без «Сохранить», вид полей по режиму, подсветка кнопки вместо
-сообщения, копии в историю при «Готово», Ctrl+S и раз в 10 минут. Облако подменено: tests/fixtures/fake_cloud.js."""
+сообщения, копии в историю при «Сохранить», Ctrl+S и раз в 10 минут. Облако подменено: tests/fixtures/fake_cloud.js."""
 from conftest import cloud_page
 from test_cloud import ADMIN, IVAN, MEMBERS, rec, wait_home
 from test_lock import open_sermon, start_edit
@@ -65,27 +65,26 @@ def test_done_button_and_status_under_title(browser, base_url):
     open_sermon(page, "s1")
     head = page.locator(".topbar .hd-act")
     assert head.inner_text().strip() == "Редактировать" and "primary" in head.get_attribute("class")
-    assert page.inner_text("#hd-sub") != "" and "Правка" not in page.inner_text("#hd-sub")   # дата и автор
+    assert page.inner_text("#hd-sub") == ""   # в просмотре сохранять нечего
     assert page.inner_text("#hd-save") == ""
     start_edit(page)
-    assert head.inner_text().strip() == "Готово" and "hd-done" in head.get_attribute("class")
-    assert not page.locator(".topbar").get_by_role("button", name="Сохранить").count()
-    assert page.inner_text("#hd-sub").startswith("Правка · ")
+    assert head.inner_text().strip() == "Сохранить" and "hd-done" in head.get_attribute("class")
+    assert page.locator(".topbar").get_by_role("button", name="Сохранить").count() == 1
     page.evaluate("state.meta.title = 'Новое'; change()")
-    assert page.inner_text("#hd-sub") == "Правка · изменения сохранятся сами"
-    page.wait_for_function("document.getElementById('hd-sub').textContent.startsWith('Правка · сохранено в ')", timeout=10000)
+    assert page.inner_text("#hd-sub") == ""
+    page.wait_for_function("document.getElementById('hd-sub').textContent === 'Сохранено'", timeout=10000)
     # Ctrl+S — сохранить сразу, из правки не выходить
     page.evaluate("state.meta.title = 'Сразу'; change()")
     page.keyboard.press("Control+s")
     page.wait_for_function("fakeCloud.db().sermons.s1.meta.title === 'Сразу'", timeout=1500)
     assert page.evaluate("ed.mode") == "edit" and page.evaluate("fakeCloud.db().sermons.s1.lock.email") == "admin@x.pl"
-    # «Готово» — сохранить и отпустить
+    # «Сохранить» — сохранить и отпустить
     page.evaluate("state.meta.title = 'Готово'; change()")
     head.click()
     page.wait_for_function("ed.mode === 'view'")
     r = page.evaluate("fakeCloud.db().sermons.s1")
     assert r["meta"]["title"] == "Готово" and r["lock"] is None
-    assert head.inner_text().strip() == "Редактировать" and "Правка" not in page.inner_text("#hd-sub")
+    assert head.inner_text().strip() == "Редактировать" and page.inner_text("#hd-sub") == ""
     assert not page.errors, page.errors
     ctx.close()
 
@@ -143,9 +142,9 @@ def test_versions_on_ctrl_s_done_and_every_ten_minutes(browser, base_url):
     page.evaluate("ed.verAt = Date.now() - 600001; state.meta.title = 'Через 10 минут'; change()")
     page.wait_for_function("((fakeCloud.db().versions || {}).s1 || []).length === 2", timeout=10000)
     assert versions(page)[0] == "Через 10 минут"
-    # «Готово» — копия
+    # «Сохранить» — копия
     page.evaluate("state.meta.title = 'В конце'; change()")
-    page.locator("#app").get_by_role("button", name="Готово").click()
+    page.locator("#app").get_by_role("button", name="Сохранить", exact=True).click()
     page.wait_for_function("((fakeCloud.db().versions || {}).s1 || []).length === 3")
     assert versions(page)[0] == "В конце"
     assert not page.errors, page.errors
@@ -157,10 +156,10 @@ def test_leaving_edit_keeps_copy_too(browser, base_url):
     wait_home(page)
     open_sermon(page, "s1")
     start_edit(page)
-    page.evaluate("state.meta.title = 'Ушёл без «Готово»'; change(); navigate('#list')")
+    page.evaluate("state.meta.title = 'Ушёл без «Сохранить»'; change(); navigate('#list')")
     wait_home(page)
     page.wait_for_function("((fakeCloud.db().versions || {}).s1 || []).length === 1")
-    assert versions(page) == ["Ушёл без «Готово»"]
+    assert versions(page) == ["Ушёл без «Сохранить»"]
     assert page.evaluate("fakeCloud.db().sermons.s1.lock") is None
     ctx.close()
 
@@ -178,7 +177,7 @@ def test_add_sheet_title_is_new_slide_number(browser, base_url):
     page.locator(".film .film-gap[data-at='1'] .film-ins").click()
     assert page.inner_text(".overlay.open .sheet-title") == "Слайд 2"
     page.keyboard.press("Escape")
-    page.locator(".topbar .hd-act").click()   # «Готово»: в просмотре ни «+», ни плашки
+    page.locator(".topbar .hd-act").click()   # «Сохранить»: в просмотре ни «+», ни плашки
     page.wait_for_function("ed.mode === 'view'")
     assert page.locator(".film-gap").count() == 0 and page.locator(".film-end").count() == 0
     ctx.close()

@@ -89,15 +89,14 @@ def test_text_view(page, sermon):
     open_sermon(page, sermon)
     page.locator(".seg button", has_text="Текст").click()
     page.wait_for_function("view === 'text'")
-    assert page.evaluate("location.hash").endswith("v=text")
+    assert "v=" not in page.evaluate("location.hash")   # «Текст» — вкладка по умолчанию (этап 11.6)
     body = page.inner_text("main").lower()
     assert "включить свет в зале" in body      # заметка оператору
     assert "иоанна 3:16" in body               # место Писания
     assert page.locator(".film").count() == 0   # в «Тексте» ленты слайдов нет
-    assert page.evaluate("document.body.classList.contains('light')")   # «Текст» светлый
     page.locator(".seg button", has_text="Слайды").click()
     page.wait_for_function("view === 'slides'")
-    assert not page.evaluate("document.body.classList.contains('light')")
+    assert page.evaluate("location.hash").endswith("v=slides") and page.locator(".film").count() == 1
     assert page.errors == []
 
 

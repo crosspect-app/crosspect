@@ -283,7 +283,7 @@ function renderTopbar(){
       headAction(),   // «Редактировать» / «Сохранить» (lock.js)
       more));
   updateStatus();
-  motionAfterTopbar();   // замок, вспышка клина, галочка (motion.js)
+  motionAfterTopbar();   // замок (motion.js)
 }
 
 /* Пространство в шапке главной: название, а у кого их несколько (и у админа) — выбор. Смена — сразу на главную нового */

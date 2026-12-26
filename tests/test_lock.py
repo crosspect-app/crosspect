@@ -14,8 +14,8 @@ def lock_of(email, name, minutes_ago=0):
     return {"email": email, "name": name, "at": t, "beat": t}
 
 
-def open_sermon(page, id):
-    page.evaluate("id => navigate(sermonHash(id))", id)
+def open_sermon(page, id, view="slides"):
+    page.evaluate("([id, view]) => navigate(sermonHash(id, view))", [id, view])   # сама форма открывает «Текст» (этап 11.6)
     page.wait_for_function("id => state && state.id === id && screen === 'sermon' && ed.id === id && !ed.busy", arg=id)
 
 
@@ -34,7 +34,7 @@ def status(page):
 
 
 def sub(page):
-    """Под названием в шапке: в правке — «Правка · сохранено в 15:20» (этап 9.8)"""
+    """Ход сохранения в шапке: «Сохраняю…», «Сохранено», «Не сохранено»; пока есть несохранённое и всё в порядке — пусто (этап 11.6)"""
     return page.inner_text("#hd-sub")
 
 
@@ -60,7 +60,7 @@ def test_opens_read_only_and_edit_takes_lock(browser, base_url):
     start_edit(page)
     lock = page.evaluate("fakeCloud.db().sermons.s1.lock")
     assert lock["email"] == "admin@x.pl" and lock["name"] == "Админ"
-    assert page.get_by_role("button", name="Готово", exact=True).is_visible()
+    assert page.get_by_role("button", name="Сохранить", exact=True).is_visible()
     assert not page.evaluate("document.querySelector('.side .bbody').inert")
     assert page.locator(".film-end").count() == 1
     assert not page.errors, page.errors
@@ -73,12 +73,12 @@ def test_autosave_then_save_and_close_releases(browser, base_url):
     open_sermon(page, "s1")
     start_edit(page)
     page.evaluate("state.meta.title = 'Вера и дела'; change()")
-    assert sub(page) == "Правка · изменения сохранятся сами" and status(page) == ""
+    assert sub(page) == "" and status(page) == ""
     page.wait_for_function("fakeCloud.db().sermons.s1.meta.title === 'Вера и дела'", timeout=10000)   # само, без кнопки
-    page.wait_for_function("document.getElementById('hd-sub').textContent.startsWith('Правка · сохранено в ')")
+    page.wait_for_function("document.getElementById('hd-sub').textContent === 'Сохранено'")
     assert page.evaluate("fakeCloud.db().sermons.s1.lock.email") == "admin@x.pl"   # запись под замком его продлевает
     page.evaluate("state.meta.title = 'Вера, надежда'; change()")
-    page.get_by_role("button", name="Готово", exact=True).click()
+    page.get_by_role("button", name="Сохранить", exact=True).click()
     page.wait_for_function("ed.mode === 'view'")
     r = page.evaluate("fakeCloud.db().sermons.s1")
     assert r["meta"]["title"] == "Вера, надежда" and r["lock"] is None
@@ -368,14 +368,13 @@ def test_deleted_while_viewing(browser, base_url):
 def test_text_view_read_only(browser, base_url):
     ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": rec("s1", "Вера")})
     wait_home(page)
-    open_sermon(page, "s1")
-    page.evaluate("navigate(sermonHash('s1', 'text'))")
-    page.wait_for_selector(".tv .prose")
-    assert page.evaluate("document.querySelector('.tv .prose').inert")
-    page.locator(".tv .cont").first.click()
+    open_sermon(page, "s1", view="text")
+    page.wait_for_selector(".paper .rows")
+    assert page.get_attribute(".paper .rows", "contenteditable") != "true"
+    page.locator(".paper .ln").first.click()
     assert page.locator(".topbar .hd-act.nudge").count() == 1 and page.locator(".toast").count() == 0   # подсветка вместо сообщения (этап 9.8)
     page.locator("#app").get_by_role("button", name="Редактировать").click()
-    page.wait_for_function("ed.mode === 'edit' && !document.querySelector('.tv .prose').inert")
+    page.wait_for_function("ed.mode === 'edit' && document.querySelector('.paper .rows').isContentEditable")
     assert not page.errors, page.errors
     ctx.close()
 
@@ -398,7 +397,7 @@ def stays_editing(page):
     page.wait_for_timeout(500)
     assert page.evaluate("ed.mode") == "edit"
     assert not page.evaluate("settingsOverlay.classList.contains('open')"), page.inner_text("#app")
-    assert page.get_by_role("button", name="Готово", exact=True).is_visible()
+    assert page.get_by_role("button", name="Сохранить", exact=True).is_visible()
 
 
 def test_edit_when_cloud_reads_back_old_lock(browser, base_url):

@@ -4,7 +4,7 @@ from conftest import cloud_page
 from test_cloud import ADMIN, IVAN, MEMBERS, rec, wait_home
 from test_lock import open_sermon, start_edit
 from test_ui71 import menu_items
-from test_editor import full, opt
+from test_editor import full
 from test_stage8 import space
 
 
@@ -23,9 +23,9 @@ def test_author_sees_editor_flag_in_film_counter_and_text(browser, base_url):
     assert page.locator(".film .st.todo").count() == 1
     assert "1 доработать" in page.inner_text("#film-count")
     assert not page.locator(".stage-bar .btn.todo").count()   # ставить и снимать автор не может
-    page.evaluate("navigate(sermonHash('s1', 'text'))")
-    page.wait_for_selector(".tv-todo")
-    assert page.locator(".tv-todo").count() == 1
+    page.evaluate("setView('text')")
+    page.wait_for_selector(".rail .todo")
+    assert page.locator(".rail .todo").count() == 1
     assert not page.errors, page.errors
     ctx.close()
 
@@ -39,55 +39,29 @@ def test_editor_flag_button_says_author_sees_it(browser, base_url):
     ctx.close()
 
 
-# ---------- «Презентация готова» ----------
-
-def test_editor_sets_ready_and_author_is_locked_out(browser, base_url):
-    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": full(st="work")})
-    page.set_viewport_size({"width": 1920, "height": 900})   # здесь проверяется широкий переключатель статуса; на 1280 px он свёрнут в кнопку (этап 10.1)
-    wait_home(page)
-    open_sermon(page, "s1")
-    start_edit(page)
-    assert page.locator(".topbar .stswitch .sw-opt").all_inner_texts() == ["Черновик", "Готова к вёрстке", "У редактора", "Готова"]
-    opt(page, "Готова").click()
-    page.locator("#app").get_by_role("button", name="Готово").click()
-    page.wait_for_function("fakeCloud.db().sermons.s1.status === 'ready' && ed.mode === 'view'")
-    ctx.close()
-    ctx, page = cloud_page(browser, base_url, user=IVAN, members=MEMBERS, sermons={"s1": full(st="ready")})
-    wait_home(page)
-    open_sermon(page, "s1")
-    assert page.locator(".topbar .hd-edit").is_disabled()
-    assert opt(page, "Готова").is_disabled() and opt(page, "Черновик").count()
-    assert "Презентация уже готова" in page.locator(".topbar .hd-edit").get_attribute("title")
-    assert not page.errors, page.errors
-    ctx.close()
-
+# ---------- «Готов» в списке ----------
 
 def test_ready_in_list_card_filter_and_trash(browser, base_url):
-    sermons = {"a": full("a", "Первая", st="ready"), "b": full("b", "Вторая", st="work"), "c": full("c", "Третья", st="draft")}
+    """Прежние статусы «У редактора» и «Готова» — в той же группе «Готов» (этап 11.6)"""
+    sermons = {"a": full("a", "Первая", st="ready"), "b": full("b", "Вторая", st="work"), "c": full("c", "Третья", st="draft"), "d": full("d", "Четвёртая", st="submitted")}
     ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons=sermons)
     wait_home(page)
-    chips = page.locator(".home-filters .hf-chip")
-    assert chips.all_inner_texts() == ["Черновик", "Готова к вёрстке", "У редактора", "Готова"]
-    assert page.locator(".srow.st-ready .stchip.st-ready").inner_text() == "Готова"
-    page.locator(".home-filters .hf-chip.st-ready").click()
-    page.locator(".home-filters .hf-chip.st-work").click()   # несколько статусов сразу
-    page.wait_for_function("document.querySelectorAll('.scard').length === 2")
-    assert page.evaluate("homeView.f.status") == ["work", "ready"]
-    color = page.evaluate("getComputedStyle(document.querySelector('.srow.st-ready .stchip')).color")
-    assert color != page.evaluate("getComputedStyle(document.querySelector('.srow.st-work .stchip')).color")   # свой цвет
+    assert page.locator(".home-filters .hf-chip").all_inner_texts() == ["В работе", "Готов"]
+    assert page.locator(".srow .stchip.st-submitted").all_inner_texts() == ["Готов"] * 3
+    page.locator(".home-filters .hf-chip.st-submitted").click()
+    page.wait_for_function("document.querySelectorAll('.scard').length === 3")
+    page.locator(".home-filters .hf-chip.st-draft").click()   # несколько статусов сразу
+    page.wait_for_function("document.querySelectorAll('.scard').length === 4")
+    assert page.evaluate("homeView.f.status") == ["submitted", "draft"]
+    color = page.evaluate("getComputedStyle(document.querySelector('.srow .stchip.st-submitted')).color")
+    assert color != page.evaluate("getComputedStyle(document.querySelector('.srow .stchip.st-draft')).color")   # свой цвет
     # окно корзины тоже показывает статус
     page.evaluate("""() => { const db = fakeCloud.db(); db.sermons.a.deletedAt = Date.now(); db.sermons.a.deletedBy = 'admin@x.pl'; fakeCloud.put(db); }""")
     page.wait_for_selector(".home-trash")
     page.locator(".home-trash").click()
-    assert page.locator(".trash-row .stchip.st-ready").inner_text() == "Готова"
+    assert page.locator(".trash-row .stchip").inner_text() == "Готов"
     assert not page.errors, page.errors
     ctx.close()
-
-
-def test_ready_needs_slides(page):
-    from conftest import start_blank
-    start_blank(page)
-    assert page.locator(".stswitch .sw-opt.st-ready").get_attribute("title") == "Сначала добавьте слайды"
 
 
 # ---------- Копии ----------
@@ -149,7 +123,7 @@ def test_copy_to_other_space(browser, base_url):
 def save_with_title(page, title):
     start_edit(page)
     page.evaluate("t => { state.meta.title = t; change(); }", title)
-    page.locator("#app").get_by_role("button", name="Готово").click()
+    page.locator("#app").get_by_role("button", name="Сохранить", exact=True).click()
     page.wait_for_function("t => ed.mode === 'view' && fakeCloud.db().sermons.s1.meta.title === t", arg=title)
 
 
@@ -165,7 +139,7 @@ def test_save_keeps_copy_autosave_does_not(browser, base_url):
     page.evaluate("state.meta.title = 'Автосохранение'; change()")
     page.wait_for_function("fakeCloud.db().sermons.s1.meta.title === 'Автосохранение'")   # ушло само
     assert versions(page) == []
-    page.locator("#app").get_by_role("button", name="Готово").click()   # правки уже в облаке, а копия — по «Готово»
+    page.locator("#app").get_by_role("button", name="Сохранить", exact=True).click()   # правки уже в облаке, а копия — по «Сохранить»
     page.wait_for_function("((fakeCloud.db().versions || {}).s1 || []).length === 1")
     save_with_title(page, "Второе")
     page.wait_for_function("((fakeCloud.db().versions || {}).s1 || []).length === 2")

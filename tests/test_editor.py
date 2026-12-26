@@ -1,7 +1,8 @@
-"""Работа редактора (этапы 7, 7.2 и 7.3): статусы «Черновик / Готова к вёрстке / У редактора», «доработать» только у редактора
+"""Работа редактора (этапы 7, 7.2 и 7.3): статусы «В работе» и «Готов», «доработать» только у редактора
 (editor/state, вне замка), автосохранение, «автор», исчерпанный запас базы. Облако подменено: tests/fixtures/fake_cloud.js."""
-import re
-from conftest import cloud_page
+import pytest
+
+from conftest import cloud_page, set_status, st_label
 from test_cloud import ADMIN, IVAN, MEMBERS, rec
 from test_lock import open_sermon, start_edit, db_eval, status
 from test_ui71 import menu_items
@@ -24,112 +25,70 @@ def todo(page):
     return page.evaluate("state.blocks.map(b => b.todo)")
 
 
-# ---------- статус (этап 7.3: «Черновик» / «Готова к вёрстке» / «У редактора») ----------
+# ---------- статус (этап 11.6: «В работе» и «Готов» — только сигнал редактору, прав не меняет) ----------
 
-def st_label(page):
-    """Статус в шапке: включённое положение переключателя или метка"""
-    sw = page.locator(".topbar .stswitch .sw-opt.on")
-    return sw.inner_text() if sw.count() else page.locator(".topbar .stchip").inner_text()
-
-
-def opt(page, label):
-    return page.locator(".topbar .stswitch .sw-opt").filter(has_text=re.compile("^" + re.escape(label) + "$"))
-
-
-def test_author_switches_draft_and_ready_while_editing(browser, base_url):
+def test_author_switches_status_while_editing(browser, base_url):
     ctx, page = cloud_page(browser, base_url, user=IVAN, members=MEMBERS, sermons={"s1": full()})
-    page.set_viewport_size({"width": 1920, "height": 900})   # здесь проверяется широкий переключатель статуса; на 1280 px он свёрнут в кнопку (этап 10.1)
     page.wait_for_selector(".scard")
-    assert "Черновик" in page.inner_text(".scard")
+    assert "В работе" in page.inner_text(".scard")
     open_sermon(page, "s1")
-    assert page.locator(".topbar .stswitch .sw-opt").count() == 4   # переключатель виден и в просмотре (четвёртый статус — этап 9.7)
-    assert st_label(page) == "Черновик"
-    assert "null" not in page.inner_text(".topbar")
-    assert opt(page, "У редактора").is_disabled()   # этот статус ставит редактор
-    assert opt(page, "Готова").is_disabled()
-    # в просмотре статус не меняется: подсвечивается «Редактировать» (этап 9.8)
-    opt(page, "Готова к вёрстке").click()
-    assert page.locator(".topbar .hd-act.nudge", has_text="Редактировать").count() == 1
-    assert st_label(page) == "Черновик" and page.evaluate("ed.mode") == "view"
+    assert st_label(page) == "В работе" and "null" not in page.inner_text(".topbar")
+    page.locator(".topbar .stdrop").click()
+    assert [b.strip() for b in page.locator(".dd-list button").all_inner_texts()] == ["В работе", "Готов"]
+    page.keyboard.press("Escape")
     start_edit(page)
     page.evaluate("state.blocks[1].speech = 'дописал'; change()")
-    # «Готова к вёрстке» — обычная правка: правка не закрывается, статус уходит в облако вместе с текстом
+    # статус — обычная правка: режим не меняется, в облако он уходит вместе с текстом
     saves = page.evaluate("fakeCloud.calls.save")
-    opt(page, "Готова к вёрстке").click()
-    assert st_label(page) == "Готова к вёрстке"
+    set_status(page, "Готов")
+    assert st_label(page) == "Готов"
     assert page.evaluate("ed.mode") == "edit" and page.evaluate("fakeCloud.calls.save") == saves, "отдельной записи нет"
     page.wait_for_function("fakeCloud.db().sermons.s1.status === 'submitted'", timeout=10000)
     assert page.evaluate("fakeCloud.db().sermons.s1.blocks[1].speech") == "дописал"
     assert page.evaluate("fakeCloud.db().sermons.s1.lock.email") == "ivan@x.pl"   # правка не закрылась
-    # правка готового конспекта статус не сбрасывает
+    # правка готовой презентации статус не сбрасывает
     page.evaluate("state.blocks[1].speech = 'другое'; change()")
     page.keyboard.press("Control+s")
     page.wait_for_function("fakeCloud.db().sermons.s1.blocks[1].speech === 'другое'")
-    assert page.evaluate("fakeCloud.db().sermons.s1.status") == "submitted" and st_label(page) == "Готова к вёрстке"
-    # и обратно в «Черновик» — тоже без ограничений
-    opt(page, "Черновик").click()
-    page.get_by_role("button", name="Готово").click()
+    assert page.evaluate("fakeCloud.db().sermons.s1.status") == "submitted" and st_label(page) == "Готов"
+    # и обратно — тоже без ограничений
+    set_status(page, "В работе")
+    page.get_by_role("button", name="Сохранить", exact=True).click()
     page.wait_for_function("ed.mode === 'view' && fakeCloud.db().sermons.s1.status === 'draft'")
-    assert not page.evaluate("fakeCloud.calls.status"), "отдельная запись статуса больше не нужна"
-    # смена статуса в отмену не входит
-    assert st_label(page) == "Черновик"
+    assert not page.evaluate("fakeCloud.calls.status"), "отдельная запись статуса в правке не нужна"
+    assert st_label(page) == "В работе"
     assert not page.errors, page.errors
     ctx.close()
 
 
 def test_status_is_not_undone(browser, base_url):
     ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": full()})
-    page.set_viewport_size({"width": 1920, "height": 900})   # здесь проверяется широкий переключатель статуса; на 1280 px он свёрнут в кнопку (этап 10.1)
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
     start_edit(page)
     page.evaluate("state.blocks[1].speech = 'раз'; change()")
-    opt(page, "У редактора").click()
+    set_status(page, "Готов")
     page.keyboard.press("Control+z")
     assert page.evaluate("state.blocks[1].speech") != "раз"
-    assert st_label(page) == "У редактора"
+    assert st_label(page) == "Готов"
     ctx.close()
 
 
-def test_editor_takes_sermon_and_author_cannot_edit(browser, base_url):
-    # редактор: «У редактора» в правке, вместе с содержимым
-    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": full(st="submitted")})
-    page.set_viewport_size({"width": 1920, "height": 900})   # здесь проверяется широкий переключатель статуса; на 1280 px он свёрнут в кнопку (этап 10.1)
+@pytest.mark.parametrize("st", ["submitted", "work", "done", "ready"])
+def test_ready_locks_nothing_for_the_author(browser, base_url, st):
+    """Статусы, которые раньше закрывали автору правку, видны как «Готов»; править, убирать и копировать можно. В базе они остаются как были."""
+    ctx, page = cloud_page(browser, base_url, user=IVAN, members=MEMBERS, sermons={"s1": full(st=st)})
     page.wait_for_selector(".scard")
-    assert "Готова к вёрстке" in page.inner_text(".scard")
+    assert "Готов" in page.inner_text(".scard") and page.evaluate("fakeCloud.db().sermons.s1.status") == st
     open_sermon(page, "s1")
-    start_edit(page)
-    assert opt(page, "У редактора").is_enabled()
-    opt(page, "У редактора").click()
-    page.keyboard.press("Control+s")
-    page.wait_for_function("fakeCloud.db().sermons.s1.status === 'work'")
-    assert page.evaluate("ed.mode") == "edit"
-    ctx.close()
-    # автор: смотреть можно, править — нет
-    ctx, page = cloud_page(browser, base_url, user=IVAN, members=MEMBERS, sermons={"s1": full(st="work")})
-    page.wait_for_selector(".scard")
-    assert "У редактора" in page.inner_text(".scard")
-    open_sermon(page, "s1")
-    assert st_label(page) == "У редактора"
-    btn = page.locator("#app").get_by_role("button", name="Редактировать")
-    assert btn.is_disabled()
-    assert "у редактора" in btn.get_attribute("title").lower()
-    assert "Презентация у редактора: если нужны правки, напишите ему" in status(page)
-    page.locator(".side").click()
-    assert page.locator("#hd-save.nudge").count() == 1 and page.locator(".toast").count() == 0   # подсвечивается строка «Конспект у редактора» (этап 9.8)
-    assert page.evaluate("ed.mode") == "view" and page.evaluate("fakeCloud.calls.lock") == 0
-    # копию сделать можно: она — новый черновик автора
+    assert st_label(page) == "Готов"
+    assert status(page) == "" and page.locator(".topbar .lockbadge").count() == 0
     assert "Сделать копию" in menu_items(page)
-    # удалить (в корзину) нельзя
-    page.evaluate("trashCloudSermon(state)")
-    assert not page.evaluate("fakeCloud.calls.trash") and not page.evaluate("fakeCloud.db().sermons.s1.deletedAt")
-    # редактор вернул «Черновик» — автор снова правит (живое обновление, без перезагрузки)
-    db_eval(page, "r.status = 'draft'; r.updatedAt += 1000; r.updatedBy = 'admin@x.pl'")
-    page.wait_for_function("(() => { const b = [...document.querySelectorAll('#app button')].find(x => x.textContent.includes('Редактировать')); return b && !b.disabled; })()")
     start_edit(page)
     page.evaluate("state.blocks[1].speech = 'снова правлю'; change()")
     page.keyboard.press("Control+s")
     page.wait_for_function("fakeCloud.db().sermons.s1.blocks[1].speech === 'снова правлю'")
+    assert page.evaluate("fakeCloud.db().sermons.s1.status") == st   # правка статус не переписывает
     assert not page.errors, page.errors
     ctx.close()
 
@@ -140,32 +99,14 @@ def test_editor_takes_while_author_edits_rescues_copy(browser, base_url):
     open_sermon(page, "s1")
     start_edit(page)
     page.evaluate("state.meta.title = 'Мои правки'; change()")   # ещё не ушло в облако
-    # редактор забирает правку и ставит «У редактора»
-    db_eval(page, "r.lock = { email:'admin@x.pl', name:'Админ', at:Date.now() + 999999, beat:Date.now() + 999999 }; r.status = 'work'")
+    # редактор забирает правку и ставит «Готов»
+    db_eval(page, "r.lock = { email:'admin@x.pl', name:'Админ', at:Date.now() + 999999, beat:Date.now() + 999999 }; r.status = 'submitted'")
     page.wait_for_selector(".sheet[aria-label='Правку забрали']")
     copy = [r for k, r in page.evaluate("fakeCloud.db().sermons").items() if k != "s1"]
     assert len(copy) == 1 and copy[0]["meta"]["title"] == "Мои правки (копия)" and copy[0]["status"] == "draft"
     page.get_by_role("button", name="Понятно").click()
-    assert st_label(page) == "У редактора"
-    assert page.locator("#app").get_by_role("button", name="Редактировать").is_disabled()
-    ctx.close()
-
-
-def test_author_reopens_with_unsaved_draft_while_at_editor(browser, base_url):
-    """В браузере остались несохранённые правки, а конспект уже у редактора: правки уходят копией"""
-    r = full(st="work")
-    ctx, page = cloud_page(browser, base_url, user=IVAN, members=MEMBERS, sermons={"s1": r})
-    page.wait_for_selector(".scard")
-    # черновик в браузере основан на версии до того, как редактор взял конспект; человек решает оставить свои правки
-    local = dict(full(), cloudSpace="sp1", cloudAt=r["updatedAt"] - 1000, cloudOwner="ivan@x.pl", cloudStatus="draft", cloudBy="ivan@x.pl",
-                 app="swp-sermon", savedAt=r["updatedAt"] - 1000, updatedAt=r["updatedAt"] + 50000)
-    local["meta"] = dict(local["meta"], title="Несохранённое")
-    page.evaluate("d => localStorage.setItem('swp-sermon:s1', JSON.stringify(d))", local)
-    page.on("dialog", lambda d: d.accept())
-    page.evaluate("navigate(sermonHash('s1'))")
-    page.wait_for_selector(".sheet[aria-label='Правку забрали']")
-    assert "Презентация у редактора" in page.inner_text(".sheet[aria-label='Правку забрали']")
-    assert any(x["meta"]["title"] == "Несохранённое (копия)" for x in page.evaluate("Object.values(fakeCloud.db().sermons)"))
+    assert st_label(page) == "Готов"
+    assert page.locator("#app").get_by_role("button", name="Редактировать").is_disabled()   # сейчас правит другой
     ctx.close()
 
 
@@ -173,21 +114,18 @@ def test_other_authors_sermon_shows_status_only(browser, base_url):
     ctx, page = cloud_page(browser, base_url, user=IVAN, members=MEMBERS, sermons={"s1": full(owner="petr@x.pl", st="submitted")})
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
-    assert not page.locator(".topbar .stswitch").count()
-    assert page.locator(".topbar .stchip").inner_text() == "Готова к вёрстке"
+    assert not page.locator(".topbar .stdrop").count()
+    assert page.locator(".topbar .stchip").inner_text() == "Готов"
     ctx.close()
 
 
-def test_new_sermon_is_draft_and_old_done_counts_as_at_editor(browser, base_url):
-    ctx, page = cloud_page(browser, base_url, user=IVAN, members=MEMBERS, sermons={"s2": full("s2", "Старая", "ivan@x.pl", "done")})
-    page.wait_for_selector(".scard")
-    assert "У редактора" in page.inner_text(".scard")
-    open_sermon(page, "s2")
-    assert page.locator("#app").get_by_role("button", name="Редактировать").is_disabled()
+def test_new_sermon_is_in_work(browser, base_url):
+    ctx, page = cloud_page(browser, base_url, user=IVAN, members=MEMBERS)
+    page.wait_for_selector(".home-top")
     page.evaluate("newSermon()")
     page.wait_for_selector(".sheet[aria-label='О проповеди']")
     page.evaluate("closeSettings(true)")   # этап 10.1.3: без автора окно не закрыть — закрываем без проверки
-    assert st_label(page) == "Черновик"
+    assert st_label(page) == "В работе"
     page.evaluate("state.meta.title = 'Новая'; change()")
     page.keyboard.press("Control+s")
     page.wait_for_function("Object.values(fakeCloud.db().sermons).some(r => r.meta.title === 'Новая' && r.status === 'draft')")
@@ -273,7 +211,7 @@ def test_todo_never_comes_back_by_itself(browser, base_url):
     page.evaluate("state.blocks[2].desc = 'Поправил сам'; change()")
     page.keyboard.press("Control+s")
     page.wait_for_function("fakeCloud.db().sermons.s1.blocks[2].desc === 'Поправил сам'")
-    page.get_by_role("button", name="Готово", exact=True).click()
+    page.get_by_role("button", name="Сохранить", exact=True).click()
     page.wait_for_function("ed.mode === 'view'")
     page.reload()   # адрес #s=s1 открывает проповедь сам
     page.wait_for_function("state && state.id === 's1' && screen === 'sermon' && ed.id === 's1' && !ed.busy")

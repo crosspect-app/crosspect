@@ -161,15 +161,15 @@ def test_drag_whole_passage_and_delete_copy_from_label(page, sermon):
     assert not page.errors, page.errors
 
 
-def test_text_view_plate_and_strip(page, sermon):
+def test_text_view_plate_and_parts(page, sermon):
     open_sermon(page, sermon)
     put_blocks(page, "P => [P(7, { split:{ mode:'verses', per:4 } })]")
     page.evaluate("setView('text')")
-    page.wait_for_selector(".tv-passage")
-    assert "Отрывок · " in page.inner_text(".tv-pcap") and "2 слайда" in page.inner_text(".tv-pcap")
-    plates = page.locator(".tv-passage .vs-part").all_inner_texts()
-    assert plates[0].startswith("Слайд 1 из 2 · на экране 4:3–6") and plates[1].endswith("4:7–9")
-    assert page.locator(".tv-passage .vs-ref").first.inner_text().startswith(page.evaluate("state.blocks[0].items[0].ref"))
+    page.wait_for_selector(".paper .ln")
+    ref = page.evaluate("state.blocks[0].items[0].ref")
+    texts = page.locator(".paper .ln .ref").all_inner_texts()   # части — одна плашка, у каждой своё место
+    assert ref.split(":")[0] in texts[0]
+    assert page.evaluate("txSlides().map(u => u.id)") == page.evaluate("units().map(u => u.id)") and page.evaluate("txSlides().length") == 2
     assert not page.errors, page.errors
 
 

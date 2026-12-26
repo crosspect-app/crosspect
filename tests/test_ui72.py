@@ -310,7 +310,7 @@ def test_undo_redo_slide_actions(browser, base_url):
     page.evaluate("toggleTodo(state.blocks[0])")
     assert page.evaluate("hist.undo.length") == n
     # «Готово» закрывает правку — история сбрасывается
-    page.get_by_role("button", name="Готово", exact=True).click()
+    page.get_by_role("button", name="Сохранить", exact=True).click()
     page.wait_for_function("ed.mode === 'view'")
     assert not page.locator(".hist").count()
     start_edit(page)
@@ -354,8 +354,7 @@ def test_save_button_label_and_icon(browser, base_url):
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
     start_edit(page)
-    btn = page.locator(".topbar").get_by_role("button", name="Готово", exact=True)   # кнопки «Сохранить» нет (этап 9.8)
+    btn = page.locator(".topbar").get_by_role("button", name="Сохранить", exact=True)   # кнопка конца правки (этап 11.6; раньше «Готово»)
     assert btn.is_visible()
-    assert not page.locator(".topbar").get_by_role("button", name="Сохранить").count()
     assert "M12 4v11" not in btn.inner_html()   # без стрелки вниз
     ctx.close()

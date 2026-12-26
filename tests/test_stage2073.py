@@ -45,7 +45,7 @@ def test_sermon_link_opens_at_once_and_leads_to_list(browser, base_url, sermon):
     ctx, pg = start(browser, base_url, sermons={"s1": s}, hash="#s=s1&sp=sp1")
     pg.wait_for_selector(".topbar .hd-title")
     assert pg.locator(".pk-wins").count() == 0
-    pg.locator(".topbar a.logo-only").click()   # значок и «Конспекты» — к списку, как раньше
+    pg.locator(".topbar .hd-back").click()   # стрелка «назад» — к списку
     pg.wait_for_selector(".home-top")
     assert pg.evaluate("location.hash") == "#list"
     assert not pg.errors, pg.errors

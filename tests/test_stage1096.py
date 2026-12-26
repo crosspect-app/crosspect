@@ -82,7 +82,8 @@ def test_phone_show_has_close_button(browser, base_url, sermon):
         wait_home(page)
         open_sermon(page, show_sermon(sermon), edit=False)
         page.wait_for_selector(".stage .sl")
-        page.locator("#app .hd-show").tap()
+        page.locator(".topbar .hd-more").tap()
+        page.locator("#menu button", has_text="Показ").first.tap()
         page.wait_for_selector(".slideshow .show-slide.on")
         x = page.locator(".slideshow .show-x")
         assert x.is_visible() and x.get_attribute("aria-label") == "Закончить показ"

@@ -1,6 +1,6 @@
 """Этап 10.1.3: обязательные поля «О проповеди», окно в просмотре, статус и рамка слайда в просмотре, «Экспорт» и «Поделиться»,
 кто выбирает фон вручную и подписи источника фона, своя заставка — серая заглушка, надстрочный номер стиха, «Добавить»,
-никаких «null» на экранах, «Готово» видно в «Тексте»."""
+никаких «null» на экранах, «Сохранить» видно в «Тексте»."""
 import pathlib
 import re
 
@@ -93,19 +93,16 @@ def test_view_mode_meta_read_only_neutral_status_gray_frame(page, sermon):
     assert sheet.get_by_role("button", name="Готово").count() == 0
     sheet.get_by_role("button", name="Закрыть").last.click()
     assert not sheet.is_visible()
-    on = "getComputedStyle(document.querySelector('.topbar .stswitch .sw-opt.on')).backgroundColor"
-    assert page.evaluate(on) == "rgb(38, 38, 38)"   # без цвета: нейтральная подложка
     page.evaluate("selectBlock(state.blocks[1].id)")
     frame = "getComputedStyle(document.querySelector('.film .st.on')).boxShadow"
     assert "143, 138, 128" in page.evaluate(frame)   # серая рамка
     page.locator("#app").get_by_role("button", name="Редактировать").click()
     page.wait_for_function("ed.mode === 'edit' && !ed.busy")
-    assert page.evaluate(on) == "rgb(58, 44, 8)"   # в правке — цвет статуса
     assert "255, 222, 89" in page.evaluate(frame)   # жёлтая рамка
     assert not page.errors, page.errors
 
 
-# ---------- 7. «null», «Добавить», «Готово» в «Тексте», заглушки, номер стиха ----------
+# ---------- 7. «null», «Добавить», «Сохранить» в «Тексте», заглушки, номер стиха ----------
 
 NATIVE = re.compile(r"\.(append|prepend|before|after|replaceWith|replaceChildren)\(")
 
@@ -155,7 +152,8 @@ def test_no_null_text_on_main_screens(page, sermon):
     page.evaluate("openMeta()")
     assert page.evaluate(NULL_NODES) == []
     page.evaluate("closeSettings(true); setView('text')")
-    page.wait_for_selector(".tv")
+    page.wait_for_selector(".paper .rows")
+    page.wait_for_function("document.querySelector('.rs-b .sl')")
     assert page.evaluate(NULL_NODES) == []
     assert not page.errors, page.errors
 
@@ -177,7 +175,7 @@ def test_add_plate_and_plus_say_add(page, sermon):
 def test_done_button_readable_in_text_view(page, sermon):
     open_sermon(page, sermon)
     page.evaluate("setView('text')")
-    page.wait_for_selector(".tv")
+    page.wait_for_selector(".paper .rows")
     done = page.locator(".topbar .hd-done")
     done.wait_for()
     fg, bg = page.evaluate("""(() => { const s = getComputedStyle(document.querySelector('.topbar .hd-done')); return [s.color, s.backgroundColor]; })()""")
@@ -352,8 +350,9 @@ def test_menu_has_export_and_share_instead_of_old_items(page, sermon):
     assert [t.strip() for t in sheet.locator(".dl-opt-title").all_inner_texts()] == ["JPEG (архив ZIP)", "PowerPoint", "PDF"]
     sheet.locator(".icon-btn[aria-label='Закрыть']").click()
     page.evaluate("setView('text')")
-    page.wait_for_selector(".tv-side")
-    assert [t.strip() for t in page.locator(".tv-side button").all_inner_texts()][:2] == ["Экспорт", "Поделиться"]
+    page.wait_for_selector(".paper .rows")
+    items = menu_items(page)
+    assert "Экспорт" in items and page.locator(".topbar .hd-share").inner_text().strip() == "Поделиться"   # на обеих вкладках одно и то же (этап 11.6)
 
 
 def test_export_pdf_is_a_real_file(page, sermon):

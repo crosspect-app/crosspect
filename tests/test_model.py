@@ -52,7 +52,7 @@ def test_cloud_roundtrip_keeps_model(page, sermon):
     }""")
     # в облако и обратно: сохранить, уйти на главную, забыть черновик браузера, открыть снова из облака
     page.evaluate("change()")
-    page.get_by_role("button", name="Готово", exact=True).click()
+    page.get_by_role("button", name="Сохранить", exact=True).click()
     page.wait_for_function("ed.mode === 'view' && !isDirty()")
     id = page.evaluate("state.id")
     page.evaluate("id => { navigate('#list'); localStorage.removeItem('swp-sermon:' + id); state = blank(); }", id)
@@ -289,10 +289,8 @@ def test_view_and_pdf_show_speech(page, sermon):
     open_sermon(page, sermon)
     page.evaluate("state.blocks.find(b => b.type === 'quote').speech = 'Слова после цитаты'")
     page.evaluate("setView('text')")
-    page.wait_for_selector(".tv-doc")
-    assert "Слова после цитаты" in page.inner_text("main")
-    page.locator(".tv-side .toggle button", has_text="Только слайды").click()
-    assert "Слова после цитаты" not in page.inner_text("main")
+    page.wait_for_selector(".paper .rows")
+    assert "Слова после цитаты" in page.inner_text(".paper .rows")
     page.evaluate("buildOperatorPrint()")
     pdf_text = page.evaluate("document.getElementById('print-op').textContent")
     assert "Слова после цитаты" in pdf_text

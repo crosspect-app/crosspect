@@ -5,7 +5,7 @@ import base64
 
 from conftest import cloud_page
 from test_cloud import ADMIN, IVAN, MEMBERS
-from test_editor import full, opt
+from test_editor import full
 from test_lock import open_sermon, start_edit
 from test_ui71 import ED, MEMBERS_ED, three_slides
 
@@ -174,66 +174,16 @@ def test_jpeg_during_animation_matches_static(browser, base_url):
 
 # ---------- статус, замок, клин ----------
 
-def test_status_pill_moves_and_wedge_flashes(browser, base_url):
+def test_status_from_cloud_changes_header_quietly(browser, base_url):
+    """Статус поставил другой человек: в шапке он меняется сам, кнопка правки остаётся рабочей и без замка (этап 11.6)"""
     ctx, page = cloud_page(browser, base_url, user=IVAN, members=MEMBERS, sermons={"s1": full()}, **MOVE)
-    page.set_viewport_size({"width": 1920, "height": 900})   # здесь проверяется широкий переключатель статуса; на 1280 px он свёрнут в кнопку (этап 10.1)
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
-    assert not anim_on(page, ".topbar .lg-c")   # при открытии клин не вспыхивает
-    start_edit(page)
-    opt(page, "Готова к вёрстке").click()
-    page.wait_for_selector(".stswitch .sw-pill")   # подложка переезжает на новое место
-    assert anim_on(page, ".topbar .lg-c")   # клин вспыхивает
-    page.wait_for_function("!document.querySelector('.stswitch .sw-pill') && !document.querySelector('.pill-wait')", timeout=3000)
-    assert page.locator(".stswitch .sw-opt.on").inner_text() == "Готова к вёрстке"
-    # обратно на «Черновик»: подложка переезжает, клин не вспыхивает
-    page.wait_for_function("!document.querySelector('.topbar .lg-c').getAnimations().length")
-    opt(page, "Черновик").click()
-    page.wait_for_selector(".stswitch .sw-pill")
-    assert not anim_on(page, ".topbar .lg-c")
-    assert not page.errors, page.errors
-    ctx.close()
-
-
-def test_wedge_does_not_flash_on_cloud_update(browser, base_url):
-    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": full()}, **MOVE)
-    page.wait_for_selector(".scard")
-    open_sermon(page, "s1")
-    page.evaluate("(() => { const d = fakeCloud.db(); d.sermons.s1.status = 'submitted'; d.sermons.s1.updatedAt += 1000; fakeCloud.put(d); })()")
-    page.wait_for_function("document.querySelector('.stswitch .sw-opt.on, .stchip') && /Готов/.test(document.querySelector('.stswitch .sw-opt.on, .stchip').textContent)", timeout=8000)
-    assert not anim_on(page, ".topbar .lg-c")
-    assert not page.errors, page.errors
-    ctx.close()
-
-
-def test_lock_on_edit_button_for_author_at_editor_only(browser, base_url):
-    ctx, page = cloud_page(browser, base_url, user=IVAN, members=MEMBERS, sermons={"s1": full(st="work")}, **MOVE)
-    page.wait_for_selector(".scard")
-    open_sermon(page, "s1")
-    btn = page.locator(".topbar .hd-edit")
-    assert btn.is_disabled() and btn.locator(".lockbadge").count() == 1   # у автора при «У редактора» на кнопке замок
-    ctx.close()
-    # у редактора и админа замка нет: кнопка работает
-    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": full(st="work")}, **MOVE)
-    page.wait_for_selector(".scard")
-    open_sermon(page, "s1")
-    btn = page.locator(".topbar .hd-edit")
-    assert btn.is_enabled() and btn.locator(".lockbadge").count() == 0
-    ctx.close()
-
-
-def test_lock_appears_and_disappears_with_status(browser, base_url):
-    ctx, page = cloud_page(browser, base_url, user=IVAN, members=MEMBERS, sermons={"s1": full(st="draft")}, **MOVE)
-    page.wait_for_selector(".scard")
-    open_sermon(page, "s1")
-    assert page.locator(".topbar .lockbadge").count() == 0
+    at = page.evaluate("JSON.stringify(document.querySelector('.topbar .hd-act').getBoundingClientRect())")
     page.evaluate("(() => { const d = fakeCloud.db(); d.sermons.s1.status = 'work'; d.sermons.s1.updatedAt += 1000; fakeCloud.put(d); })()")
-    page.wait_for_selector(".topbar .hd-edit .lockbadge:not(.gone)", timeout=8000)   # статус поставили — замок проявляется
-    assert anim_on(page, ".topbar .lockbadge")
-    page.evaluate("(() => { const d = fakeCloud.db(); d.sermons.s1.status = 'draft'; d.sermons.s1.updatedAt += 1000; fakeCloud.put(d); })()")
-    page.wait_for_function("!document.querySelector('.topbar .lockbadge:not(.gone)')", timeout=8000)   # снят — исчезает
-    page.wait_for_function("!document.querySelector('.topbar .lockbadge')", timeout=3000)
-    assert page.locator(".topbar .hd-edit").is_enabled()
+    page.wait_for_function("document.querySelector('.topbar .stdrop').textContent.includes('Готов')", timeout=8000)
+    assert page.locator(".topbar .hd-edit").is_enabled() and page.locator(".topbar .lockbadge").count() == 0
+    assert page.evaluate("JSON.stringify(document.querySelector('.topbar .hd-act').getBoundingClientRect())") == at
     assert not page.errors, page.errors
     ctx.close()
 
@@ -244,14 +194,11 @@ def test_view_transition_between_slides_and_text(browser, base_url):
     ctx, page = editor_page(browser, base_url, True)
     page.evaluate(SPY_VT)
     page.evaluate("selectBlock(state.blocks[2].id)")
-    page.locator(".topbar .seg button").nth(1).click()
-    page.wait_for_selector(".tv")
+    page.locator(".topbar .seg button", has_text="Текст").click()
+    page.wait_for_selector(".paper .rows")
     assert page.evaluate("window.__vt") == 1
-    # выбранный слайд — в своём блоке, блок на ~0,5 с подсвечен
-    page.wait_for_selector(".blk.hl")
-    assert page.evaluate("document.querySelector('.blk.hl .tv-thumb').dataset.id === state.blocks[2].id")
-    page.wait_for_function("!document.querySelector('.blk.hl')", timeout=3000)
-    page.locator(".topbar .seg button").nth(0).click()
+    page.wait_for_function("document.querySelector('.rail .on') && document.querySelector('.rail .on').dataset.k === state.blocks[2].id")   # выбран тот же слайд
+    page.locator(".topbar .seg button", has_text="Слайды").click()
     page.wait_for_selector(".sv")
     assert page.evaluate("window.__vt") == 2
     page.wait_for_function("!document.querySelector('[style*=view-transition-name]')", timeout=3000)   # имена убираются: только на время перехода
@@ -262,10 +209,10 @@ def test_view_transition_between_slides_and_text(browser, base_url):
 def test_view_switch_works_without_view_transitions(browser, base_url):
     ctx, page = editor_page(browser, base_url, True)
     page.evaluate("document.startViewTransition = undefined")   # браузер не умеет
-    page.locator(".topbar .seg button").nth(1).click()
-    page.wait_for_selector(".tv")
+    page.locator(".topbar .seg button", has_text="Текст").click()
+    page.wait_for_selector(".paper .rows")
     assert page.evaluate("view") == "text"
-    page.locator(".topbar .seg button").nth(0).click()
+    page.locator(".topbar .seg button", has_text="Слайды").click()
     page.wait_for_selector(".sv")
     assert page.evaluate("view") == "slides"
     assert not page.errors, page.errors
@@ -275,36 +222,31 @@ def test_view_switch_works_without_view_transitions(browser, base_url):
 def test_no_view_transition_when_reduced(browser, base_url):
     ctx, page = editor_page(browser, base_url, False)
     page.evaluate(SPY_VT)
-    page.locator(".topbar .seg button").nth(1).click()
-    page.wait_for_selector(".tv")
+    page.locator(".topbar .seg button", has_text="Текст").click()
+    page.wait_for_selector(".paper .rows")
     assert page.evaluate("window.__vt") == 0
     ctx.close()
 
 
 # ---------- автосохранение ----------
 
-def test_autosave_shows_check_not_logo(browser, base_url):
+def test_autosave_says_saved(browser, base_url):
     ctx, page = editor_page(browser, base_url, True)
-    page.evaluate("window.__lv = []; setInterval(() => { const v = LG.level; const a = window.__lv; if (a[a.length - 1] !== v) a.push(v); }, 15)")
+    page.evaluate("window.__s = []; new MutationObserver(() => window.__s.push(document.getElementById('hd-sub').textContent)).observe(document.querySelector('.topbar'), { subtree:true, childList:true, characterData:true })")
     page.evaluate("state.meta.title = 'Тихо'; change()")
+    assert page.inner_text("#hd-sub") == ""   # уйдёт само: сказать пока нечего
     page.wait_for_function("fakeCloud.db().sermons.s1.meta.title === 'Тихо'", timeout=15000)   # автосохранение (в тестах раз в 3 с)
-    page.wait_for_selector("#hd-check.on")
-    assert page.evaluate("window.__lv") == [0]   # знак ни разу не загорался
-    assert anim_on(page, "#hd-check .ck")   # галочка прорисовывается
-    page.wait_for_function("!document.querySelector('#hd-check.on')", timeout=4000)   # гаснет через ~1,5 с
-    # «Сохранить» (Ctrl+S) — как раньше, анимация знака
-    page.evaluate("window.__lv = []; state.meta.title = 'Громко'; change(); saveNow()")
-    page.wait_for_function("window.__lv.includes(4)", timeout=8000)
+    page.wait_for_function("document.getElementById('hd-sub').textContent === 'Сохранено'")
+    assert "Сохраняю…" in page.evaluate("window.__s")
     assert not page.errors, page.errors
     ctx.close()
 
 
-def test_autosave_error_has_no_check(browser, base_url):
+def test_autosave_error_says_not_saved(browser, base_url):
     ctx, page = editor_page(browser, base_url, True)
     page.evaluate("localStorage.setItem('fake-offline', '1'); state.meta.title = 'Без сети'; change()")
     page.wait_for_function("ed.offline === true", timeout=15000)
-    page.wait_for_timeout(500)
-    assert page.locator("#hd-check.on").count() == 0
+    page.wait_for_function("document.getElementById('hd-sub').textContent === 'Не сохранено'")
     assert page.evaluate("fakeCloud.db().sermons.s1.meta.title") != "Без сети"
     page.evaluate("localStorage.removeItem('fake-offline')")
     ctx.close()

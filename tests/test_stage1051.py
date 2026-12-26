@@ -50,9 +50,10 @@ def start(page, key="F5"):
 
 # ---------- Запуск ----------
 
-def test_button_is_in_header_and_starts_from_selected(sh):
+def test_show_is_in_menu_and_starts_from_selected(sh):
     sh.evaluate("selectBlock('t1')")
-    sh.locator("#app .hd-show").click()
+    sh.locator(".topbar .hd-more").click()
+    sh.locator("#menu button", has_text="Показ").first.click()
     sh.wait_for_selector(".slideshow .show-slide.on")
     assert on_slide_id(sh) == "t1"
     assert cur(sh) == 1
@@ -79,8 +80,7 @@ def test_f5_does_not_reload_page(sh):
 
 def test_f5_works_from_text_view(sh):
     sh.evaluate("setView('text')")
-    sh.wait_for_selector(".tv")
-    assert sh.locator("#app .hd-show").count() == 0   # на «Тексте» кнопки «Показ» нет (решение 19 ноября 2026)
+    sh.wait_for_selector(".paper .rows")
     start(sh, "F5")
     assert cur(sh) == 0
 
@@ -294,7 +294,8 @@ def test_phone_taps_by_halves_and_swipe(browser, base_url, sermon):
         wait_home(page)
         open_sermon(page, show_sermon(sermon), edit=False)
         page.wait_for_selector(".stage .sl")
-        page.locator("#app .hd-show").tap()
+        page.locator(".topbar .hd-more").tap()
+        page.locator("#menu button", has_text="Показ").first.tap()
         page.wait_for_selector(".slideshow .show-slide.on")
         assert cur(page) == 0
         page.touchscreen.tap(300, 400)   # правая половина — вперёд
@@ -316,18 +317,5 @@ def test_phone_taps_by_halves_and_swipe(browser, base_url, sermon):
           fire('pointerdown', 100); fire('pointerup', 300);
         }""")
         assert cur(page) == 1
-    finally:
-        ctx.close()
-
-
-def test_phone_header_button_is_icon_only(browser, base_url, sermon):
-    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, **PHONE)
-    try:
-        wait_home(page)
-        open_sermon(page, show_sermon(sermon), edit=False)
-        page.wait_for_selector("#app .hd-show")
-        assert page.evaluate("getComputedStyle(document.querySelector('.hd-show span:not(.ic)')).display") == "none"   # надпись скрыта
-        assert page.locator(".hd-show .ic svg").is_visible()   # значок виден: раньше тест смотрел на него и закреплял пустую кнопку
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     finally:
         ctx.close()

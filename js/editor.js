@@ -23,7 +23,6 @@ function setSermonStatus(key){
   state.updatedAt = Math.max(Date.now(), state.updatedAt + 1);   // как change(), но без истории отмены: статус в неё не входит
   persistDraft();
   onEdit();
-  MOTION.ui.flare = key === 'submitted';   // «Готов»: клин знака один раз вспыхивает — только когда человек сам переключил (7.6)
   statusPaint();
 }
 function statusPaint(){
@@ -35,7 +34,7 @@ async function setStatusCloud(key){
   const s = state, was = s.cloudStatus, l = otherLock();
   if (!canEditCloud()) return;
   if (l && l.email !== myEmail()){ toast('Сейчас правит ' + lockWho(l) + '. Статус можно сменить, когда правка закончится'); return; }
-  s.cloudStatus = key; MOTION.ui.flare = key === 'submitted'; statusPaint();
+  s.cloudStatus = key; statusPaint();
   try {
     const r = await cloud.api.setStatus(cloud.space, s.id, cloud.user, key, { minutes:lockMins() });
     if (state === s && ed.id === s.id && ed.mode !== 'edit'){ ed.remote = r; Object.assign(s, cloudMarks(r)); s.updatedAt = s.savedAt = Math.max(s.updatedAt, s.savedAt || 0, r.updatedAt || 0); }

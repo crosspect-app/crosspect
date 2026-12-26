@@ -168,7 +168,7 @@ def test_text_view_opens_without_slide_names_but_exports_need_them(page, sermon)
     open_sermon(page, sermon)
     page.evaluate("state.blocks.push(newBlock('image'))")   # слайд без названия
     page.evaluate("setView('text')")
-    page.wait_for_selector(".tv-doc")
+    page.wait_for_selector(".paper .rows")
     assert page.locator(".toast:has-text('Напишите названия')").count() == 0
     # выгрузка без названия — не собирается, ведёт к пустому названию
     page.evaluate("exportPPTX()")
@@ -265,6 +265,6 @@ def test_find_in_view_mode_has_no_replace(browser, base_url, sermon):
 def test_ctrl_f_in_text_view_is_left_to_browser(page, sermon):
     open_sermon(page, sermon)
     page.evaluate("setView('text')")
-    page.wait_for_selector(".tv-doc")
+    page.wait_for_selector(".paper .rows")
     assert page.evaluate("""() => { const e = new KeyboardEvent('keydown', { key:'f', ctrlKey:true, cancelable:true, bubbles:true }); document.dispatchEvent(e); return e.defaultPrevented; }""") is False
     assert page.locator(".findbar").count() == 0

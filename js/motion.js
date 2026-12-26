@@ -23,7 +23,7 @@ const MOTION = {
     return isNaN(v) ? dflt : v;
   },
   ease:'cubic-bezier(.22,.61,.36,1)',
-  ui:{ id:'', lock:false, flare:false }   // шапка проповеди: что было на прошлой отрисовке
+  ui:{ id:'', lock:false }   // шапка проповеди: что было на прошлой отрисовке
 };
 
 /* ----- Заставка при открытии формы (этап 7.7) -----
@@ -166,7 +166,7 @@ function viewTransition(run, o){
   return true;
 }
 
-/* ----- Шапка проповеди: замок, вспышка клина ----- */
+/* ----- Шапка проповеди: замок ----- */
 function motionAfterTopbar(){
   const ui = MOTION.ui, same = typeof state !== 'undefined' && state && ui.id === state.id;
   const lock = document.querySelector('.lockbadge'), had = ui.lock;
@@ -184,16 +184,6 @@ function motionAfterTopbar(){
       }
     }
   }
-  // вспышка клина: только когда человек сам переключил на «Готов»
-  if (ui.flare){ ui.flare = false; motionFlare(); }
-}
-/* Жёлтый клин знака в шапке один раз коротко вспыхивает (~400 мс) */
-function motionFlare(){
-  if (MOTION.off()) return;
-  document.querySelectorAll('.topbar .logo-mark .lg-c').forEach(p => {
-    const base = getComputedStyle(p).fill;
-    motionAnimate(p, [{ fill:base }, { fill:'#fffbe3', offset:.4 }, { fill:base }], 400, { easing:'ease-out' });
-  });
 }
 
 /* ----- Главная: заготовки карточек и плывущий фон ----- */

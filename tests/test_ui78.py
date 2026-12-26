@@ -1,6 +1,6 @@
 """Этап 7.8: «Конспекты», список без сортировки, заставка без шапки, «+» в начале и в конце ленты, «Как пользоваться»,
 окно «О проповеди» (воскресенья, свой календарь, список авторов), статус пустого конспекта. Облако подменено."""
-from conftest import cloud_page, start_blank
+from conftest import cloud_page, set_status, st_label, start_blank
 from test_cloud import ADMIN, rec
 from test_lock import open_sermon, start_edit
 from test_ui77 import long_sermon, MEMBERS
@@ -172,13 +172,8 @@ def test_new_outline_author_from_table_not_google(browser, base_url):
     ctx.close()
 
 
-def test_status_locked_to_draft_while_empty(page):
-    page.set_viewport_size({"width": 1920, "height": 900})   # здесь проверяется широкий переключатель статуса; на 1280 px он свёрнут в кнопку (этап 10.1)
+def test_status_is_free_even_while_empty(page):
+    """Статус — только сигнал (этап 11.6): слайды для «Готов» не нужны"""
     start_blank(page)
-    opts = lambda: page.evaluate("[...document.querySelectorAll('.stswitch .sw-opt')].map(b => b.disabled)")
-    assert opts() == [False, True, True, True]
-    assert page.locator(".stswitch .sw-opt.st-submitted").get_attribute("title") == "Сначала добавьте слайды"
-    page.evaluate("addBlock('thesis', 0)")
-    assert opts()[1] is False   # слайд есть — «Готова к вёрстке» можно
-    page.locator(".stswitch .sw-opt.st-submitted").click()
-    assert page.evaluate("state.cloudStatus") == "submitted"
+    set_status(page, "Готов")
+    assert page.evaluate("state.cloudStatus") == "submitted" and st_label(page) == "Готов"

@@ -67,6 +67,7 @@ html.ed:is([data-cols="2"],[data-cols="3"]) .rail{position:absolute;inset:0 0 0 
 .rs.on .rs-b{outline-color:#ffcf33}
 .rs .edit{position:absolute;right:8px;bottom:9px;height:30px;padding:0 12px;border:0;border-radius:999px;background:rgba(255,255,255,.93);color:#1d1c1a;font:600 13px/30px 'Inter',sans-serif;opacity:0;transition:opacity .15s}
 .rs:hover .edit,.rs.on .edit,.rs .edit:focus-visible{opacity:1}
+.rail :is(.rs.todo .n,.tx-l .todo>i){font-weight:700;color:#c2410c}[data-theme=dark] .rail :is(.rs.todo .n,.tx-l .todo>i){color:#ff9d5c}   /* «доработать» */
 /* список: стоит на месте, лист прокручивается отдельно */
 .tx-l{position:sticky;top:24px;max-height:calc(var(--vh,100vh) - var(--hd,57px) - 60px);overflow-y:auto;overscroll-behavior:contain;padding:2px;pointer-events:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;font-size:15px;line-height:21px}
 .cols .tx-l>*{position:relative;display:flex;align-items:flex-start;gap:10px;width:100%;padding:8px 12px;border:0;border-radius:10px;background:none;color:var(--mut);text-align:left;overflow-wrap:anywhere}

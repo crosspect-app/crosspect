@@ -63,8 +63,8 @@ def test_film_nodes_survive_edit_autosave_save(browser, base_url):
     page.keyboard.press("Control+s")
     page.wait_for_function("!isDirty() && !ed.saving")
     assert page.evaluate(CHANGED) == []
-    # «Готово» закрывает правку: значки ушли, узлы те же
-    page.locator("#app").get_by_role("button", name="Готово").click()
+    # «Сохранить» закрывает правку: значки ушли, узлы те же
+    page.locator("#app").get_by_role("button", name="Сохранить", exact=True).click()
     page.wait_for_function("ed.mode === 'view'")
     assert page.evaluate(CHANGED) == []
     assert page.locator(".film .st-acts").count() == 0 and page.locator(".film .film-gap").count() == 0
@@ -94,8 +94,8 @@ def test_undo_and_remote_update_reuse_nodes(browser, base_url):
     page.wait_for_function("state.blocks.some(b => b.id === 't4')")
     assert page.evaluate(CHANGED) == ["t4"]   # вернувшийся слайд — новый узел, остальные прежние
     assert page.evaluate(EMPTY_THUMBS) == []
-    # «Готово», потом правка другого человека приходит в просмотр: узлы те же, меняется только его миниатюра
-    page.locator("#app").get_by_role("button", name="Готово").click()
+    # «Сохранить», потом правка другого человека приходит в просмотр: узлы те же, меняется только его миниатюра
+    page.locator("#app").get_by_role("button", name="Сохранить", exact=True).click()
     page.wait_for_function("ed.mode === 'view'")
     page.evaluate(REMEMBER)
     page.evaluate("""() => { const db = fakeCloud.db(), r = db.sermons.s1; db.clock += 1000;
@@ -230,25 +230,14 @@ def test_stage_arrows_and_alt_keys_keep_selected_visible(browser, base_url):
 def test_from_text_view_slide_is_visible_near_middle(browser, base_url):
     ctx, page = sermon_page(browser, base_url, edit=False)
     page.locator(".seg button", has_text="Текст").click()
-    page.wait_for_selector(".tv-thumb[data-id='t12']")
-    page.locator(".tv-thumb[data-id='t12']").scroll_into_view_if_needed()
-    page.locator(".tv-thumb[data-id='t12']").click()
+    page.wait_for_selector(".paper .ln[data-id='t12']")
+    page.locator(".paper .ln[data-id='t12']").scroll_into_view_if_needed()
+    page.locator(".paper .ln[data-id='t12']").click()
+    page.locator(".seg button", has_text="Слайды").click()
     page.wait_for_selector(".film .st[data-id='t12']")
     assert page.evaluate("selId") == "t12"
     assert visible_in_film(page, "t12")
     assert page.evaluate("filmEl.scrollTop") > 0
-    ctx.close()
-
-
-def test_text_view_highlight_lasts_two_seconds(browser, base_url):
-    ctx, page = sermon_page(browser, base_url, motion=True, edit=False)
-    page.locator(".film .st[data-id='t6']").click()
-    page.locator(".seg button", has_text="Текст").click()
-    page.wait_for_selector(".blk.hl")
-    assert page.evaluate("getComputedStyle(document.querySelector('.blk.hl')).getPropertyValue('--hl-ms').trim()") == "2000ms"
-    page.wait_for_timeout(1200)
-    assert page.locator(".blk.hl").count() == 1
-    page.wait_for_function("!document.querySelector('.blk.hl')", timeout=3000)
     ctx.close()
 
 
@@ -369,21 +358,25 @@ def test_home_filters_with_search_and_reset(browser, base_url):
     sel("Автор", "Сидоров Пётр")
     assert home_rows(page) == ["Прошлая"]
     sel("Автор", "")
-    page.locator(".hf-chip", has_text="Готова к вёрстке").click()
-    assert home_rows(page) == ["Скоро", "Давняя"]
-    page.locator(".hf-chip", has_text="Черновик").click()   # несколько статусов
-    assert home_rows(page) == ["Без даты", "Скоро", "Прошлая", "Давняя"]
+    page.locator(".hf-chip", has_text="Готов").click()
+    assert home_rows(page) == ["Будущая", "Скоро", "Давняя"]   # и прежнее «У редактора»
+    page.locator(".hf-chip", has_text="В работе").click()   # несколько статусов
+    assert home_rows(page) == ["Без даты", "Будущая", "Скоро", "Прошлая", "Давняя"]
+    page.locator(".hf-chip", has_text="Готов").click()
+    assert home_rows(page) == ["Без даты", "Прошлая"]
+    page.locator(".hf-chip", has_text="В работе").click()
+    page.locator(".hf-chip", has_text="Готов").click()
     # вместе с поиском
     page.locator(".search input").fill("давн")
     assert home_rows(page) == ["Давняя"]
-    page.locator(".search input").fill("будущ")
+    page.locator(".search input").fill("прошл")
     assert home_rows(page) == [] and "ничего не нашлось" in page.inner_text("#home-list")
     page.locator(".home-none button", has_text="Сбросить фильтры").click()
-    assert home_rows(page) == ["Будущая"]
+    assert home_rows(page) == ["Прошлая"]
     page.locator(".search input").fill("")
     assert len(home_rows(page)) == 5 and page.locator(".hf-reset").count() == 0
     # «Сбросить» появляется, когда что-то выбрано
-    page.locator(".hf-chip", has_text="У редактора").click()
+    page.locator(".hf-chip", has_text="Готов").click()
     page.locator(".hf-reset").click()
     assert len(home_rows(page)) == 5
     ctx.close()
@@ -397,7 +390,7 @@ def test_home_narrow_screen_cards_and_filters_button(browser, base_url):
     page.locator(".hf-toggle").click()
     assert page.locator(".hf-body").is_visible()
     row = page.locator(".card-wrap", has_text="Будущая")
-    assert "4 слайда" in row.inner_text() and "У редактора" in row.inner_text()
+    assert "4 слайда" in row.inner_text() and "Готов" in row.inner_text()
     ctx.close()
 
 

@@ -17,9 +17,9 @@ SERMON = {
             {"kind": "text", "html": ""}]},
     ],
 }
-# места всех видимых элементов: шапка, правая панель, сцена (в «Тексте» — весь документ). Само поле и слайд не считаем: в них меняется текст
-RECTS = """() => [...document.querySelectorAll('.topbar *, .side *, .stage-bar *, .speech, .speech *, .tv *')]
-  .filter(e => !e.closest('.sl') && !e.closest('.rich *') && !e.closest('.count') && !e.closest('svg') && !e.closest('.prose-box > .fmtbar') && !e.closest('.hd-check') && e.id !== 'hd-sub')
+# места всех видимых элементов: шапка, правая панель, сцена (в «Тексте» — все строки листа). Само поле и слайд не считаем: в них меняется текст
+RECTS = """() => [...document.querySelectorAll('.topbar *, .side *, .stage-bar *, .speech, .speech *, .cols .rows > *, .cols .rail .rh *')]
+  .filter(e => !e.closest('.sl') && !e.closest('.rich *') && !e.closest('.count') && !e.closest('svg') && !e.closest('.prose-box > .fmtbar') && e.id !== 'hd-sub')
   .map(e => { const r = e.getBoundingClientRect(); return [e.tagName + '.' + e.className, r.x, r.y, r.width, r.height].map(v => typeof v === 'number' ? Math.round(v * 2) / 2 : v.replace(/ (on|off)\\b/g, '')); })"""
 
 
@@ -59,10 +59,12 @@ def test_nothing_moves_while_typing(browser, base_url, size):
             press_steps(page, page.locator(".side .bbody .rich").nth(i if bid != "sc" else (0, 11, 12)[i]), "%s, поле %d" % (bid, i + 1))
         press_steps(page, page.locator(".speech .rich"), bid + ", «Текст к слайду»")
     page.evaluate("setView('text')")
-    page.wait_for_selector(".tv .prose")
+    page.wait_for_selector(".paper .rows")
     page.wait_for_timeout(300)
-    for i in range(3):
-        press_steps(page, page.locator(".tv .prose").nth(i), "«Текст», абзац %d" % (i + 1))
+    n = page.locator(".paper .ln").count()
+    assert n >= 6   # три слайда и текст под каждым
+    for i in (1, 3, 5):
+        press_steps(page, page.locator(".paper .ln .x").nth(i), "«Текст», строка %d" % (i + 1))
     assert not page.errors, page.errors
     ctx.close()
 
@@ -91,8 +93,8 @@ def test_bar_inactive_in_view(page):
     page.evaluate("selectBlock('th')")
     assert page.evaluate("[...document.querySelectorAll('.fmtbar')].every(b => b.closest('[inert]'))")
     page.evaluate("setView('text')")
-    page.wait_for_selector(".tv .prose")
-    assert page.locator(".tv .fmtbar").count() == 0
+    page.wait_for_selector(".paper .rows")
+    assert not page.locator("#fmt").is_visible()
 
 
 def test_verse_bar_stays_on_scroll(browser, base_url):
