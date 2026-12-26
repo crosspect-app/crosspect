@@ -181,9 +181,6 @@ html[data-cols="1"] :where(.cols) .plan{display:none!important}
 :where(.cols) .pan .lst>:focus-visible{outline-offset:-2px}
 :where(.cols) .mine .lst>*{display:block;padding:11px 14px;margin-bottom:4px}
 :where(.cols) .mine b{display:block;font-weight:600;color:var(--ink)}:where(.cols) .mine .lst span{font-size:14px}:where(.cols) .mine .lst span+span{white-space:nowrap}:where(.cols) .mine .lst .ready{color:var(--ok);font-weight:600}
-:where(.cols) .plan .lst>*{display:flex;gap:10px;padding:9px 12px}
-:where(.cols) .plan .lst i{flex:none;min-width:16px;font-style:normal;font-variant-numeric:tabular-nums;opacity:.8}
-:where(.cols) .plan .lst span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 :where(.cols) .pan .lst>.on{background:var(--pl);color:var(--ink)}
 @media (hover:hover){:where(.cols) .pan .lst>:hover:not(.on),:where(.cols) .pnh .icon:hover{background:var(--hov)}}
 :where(.cols) .mine .lst,:where(.cols) .mine .pnh span,:where(.cols) .mine .pnh .add{transition:opacity .2s,visibility .2s}
@@ -203,7 +200,7 @@ html:is([data-cols="1"],[data-cols="2"]).mine-over :where(.cols) .veil{display:b
   :where(.cols) #opts button{flex:none;height:36px;padding:0 9px}:where(.cols) #opts.pick{left:-8px;right:auto;flex-wrap:wrap}
   :where(.cols) .mini{height:36px;margin-top:0;border:solid transparent;border-width:4px 0;border-radius:10px;background-clip:padding-box}
   :where(.cols) .clip{width:36px;border-width:4px;background-color:transparent}
-  :where(.cols) .nm{--h:36px}:where(.cols) .sig{padding:6px 0}
+  :where(.cols) .nm{--h:36px}:where(.cols) button.by{min-height:36px}
   :where(.cols) .pic{display:none}
   /* Картинка: описание — ровная колонка, справа скрепка и значок слайда по первой строке; ширина колонки не зависит от того, есть ли файл */
   :where(.cols) .tr .l{display:none}:where(.cols) .tr .s{display:inline}:where(.cols) .tr{padding:0 9px}

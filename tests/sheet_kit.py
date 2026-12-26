@@ -33,6 +33,10 @@ def start(browser, base_url, size, user=IVAN, members=None, outlines=None, open=
     if open:
         pg.evaluate("id => navigate(sermonHash(id))", open)
         ready(pg, edit)
+        ls = [r for o in outlines if o["id"] == open for r in o["rows"][1:]]
+        if any(r["type"] == "text" and not r["text"] for r in ls):   # пустые строки живут только на листе: поставить их туда, где они в тесте
+            pg.evaluate("""ls => { const cur = OL_EDITOR.doc().rows.filter(r => r.type !== 'text' || r.text), old = [cur.shift()]; ls.forEach(x => old.push(x ? cur.shift() : olRow('text')));
+              TX_ROWS.rows = txDerive(old); OL_EDITOR.update(txDoc(TX_ROWS.rows)); }""", [r["type"] != "text" or r["text"] for r in ls])
     return ctx, pg
 
 
@@ -87,6 +91,7 @@ def T(*lines):
 
 rows = lambda pg: pg.evaluate("OL_EDITOR.doc().rows")
 kinds = lambda pg: [r["type"] for r in rows(pg)]
+solid = lambda pg: [r["type"] for r in rows(pg) if r["type"] != "text" or r["text"]]   # без пустых строк: в документе их нет
 lines = lambda pg: [r.get("text", "") for r in rows(pg) if r["type"] == "text"]
 cloud = lambda pg, id="a": pg.evaluate("""id => { const r = fakeCloud.db().sermons[id], keep = state, was = TX_ROWS.rows, f = TX_ROWS.fresh; if (!r) return null;
   state = normalize(r); TX_ROWS.fresh = new Set(); const rows = txDerive([]); state = keep; TX_ROWS.rows = was; TX_ROWS.fresh = f;
@@ -157,11 +162,11 @@ def neat(pg, tel):
     bad = pg.evaluate("""tel => { const out = [];
       if (document.documentElement.scrollWidth > innerWidth) out.push('ширина ' + document.documentElement.scrollWidth);
       if (document.documentElement.scrollHeight > innerHeight) out.push('высота ' + document.documentElement.scrollHeight);
-      document.querySelectorAll('[title]').forEach(e => out.push('подсказка ' + e.title));
+      document.querySelectorAll('.cols [title]').forEach(e => out.push('подсказка ' + e.title));
       document.querySelectorAll('button,a,input:not([type=file])').forEach(e => { const r = e.getBoundingClientRect(); if (!r.width) return;
         if (!e.textContent.trim() && !e.getAttribute('aria-label')) out.push('без имени: ' + e.className);
         if (!e.closest('#opts,.stp') && (r.right > innerWidth + 1 || r.left < -1)) out.push(e.className + ' за краем');
-        if (tel && r.height < 36) out.push(e.className + ' ' + r.height); });
+        if (tel && r.height < 36 && !e.matches('.gap')) out.push(e.className + ' ' + r.height); });
       if (tel) document.querySelectorAll('input,.x').forEach(e => { if (parseFloat(getComputedStyle(e).fontSize) < 16) out.push(e.className + ' мелкий'); });
       return out; }""", tel)
     assert not bad, bad

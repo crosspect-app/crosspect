@@ -30,7 +30,7 @@ function renderTextView(){
 function txSync(){
   if (!TX.scr || !TX.scr.isConnected || !mainEl.contains(TX.scr)) return false;
   if (OL_EDITOR.on() && TX.id === state.id && TX.mine === !readOnly()){
-    const rows = txDerive(OL_EDITOR.doc().rows), c = TX.car; TX.car = null;
+    const c = TX.car, auto = r => c && r.id === TX_ROWS.auto && !r.text && state.blocks.length > 1, rows = txDerive(OL_EDITOR.doc().rows.filter(r => !auto(r))); TX.car = null;   // отмена вернула слайды — своя пустая строка больше не нужна
     TX_ROWS.rows = rows;
     const at = txCarAt(c, rows);
     OL_EDITOR.update(txDoc(rows), at || undefined);

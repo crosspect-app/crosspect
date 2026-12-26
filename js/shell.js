@@ -18,7 +18,7 @@ function fillMenu(){
     if (cloud.user) menuEl.append(h('div', { class:'menu-who', text:cloud.user.email }), menuItem('back', 'Выйти', () => cloudSignOut()));
     return;
   }
-  if (screen === 'sermon' && state && histOn()) menuEl.append(   // этап 10.1.1: ↶ ↷ в шапке на телефоне нет — они здесь (на компьютере пункты скрыты, css .only-sm)
+  if (screen === 'sermon' && state && histOn() && slidesOn()) menuEl.append(   // этап 10.1.1: ↶ ↷ в шапке на телефоне нет — они здесь (на компьютере пункты скрыты, css .only-sm)
     menuItem('undo', 'Отменить', () => undo(), canUndo() ? '' : 'Нечего отменять', 'only-sm'),
     menuItem('redo', 'Вернуть', () => redo(), canRedo() ? '' : 'Нечего возвращать', 'only-sm'),
     h('div', { class:'menu-sep only-sm' }));

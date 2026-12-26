@@ -1772,11 +1772,24 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
   .org-sel{min-width:0;flex:0 1 auto}
   .org-pick{max-width:46vw}
 
-  /* конспект: две строки. 1-я — знак, название, «⋯»; 2-я — «Слайды / Текст», статус, «Редактировать / Готово» */
+  /* конспект: две строки. 1-я — назад, название, «⋯»; 2-я — вкладки (на телефоне их нет), статус, ↶ ↷, «Редактировать / Сохранить» */
   .topbar:not(.is-home){flex-wrap:wrap;gap:8px 6px;min-height:0;padding:8px max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left))}
-  .topbar.is-doc :is(.hist,.hd-share,.hd-info){display:none!important}
+  .topbar.is-doc:not(:has(.seg-no)) .hist,.topbar.is-doc :is(.hd-share,.hd-sub){display:none!important}
+  .topbar.is-doc .hd-info{display:contents}
+  /* Без вкладок (этап 11.8) во второй строке есть место: ↶ ↷ под рукой — меню закрыло бы клавиатуру */
+  .topbar.is-doc .hist{order:5;flex:none;gap:0;margin-left:auto}
+  .topbar.is-doc .hist .icon-btn{width:40px;height:36px}
+  .topbar.is-doc .hist + * ~ .hd-act{margin-left:0}
+  /* Почему не сохраняется или кто правит. В правке — поверх листа: он не сдвигается под пальцами */
+  .topbar.is-doc .hd-save{display:block;text-align:left;order:7;flex:0 0 100%;max-width:none;font-size:13px;line-height:18px;white-space:normal}
+  .topbar.is-doc .hd-save:empty{display:none}
+  body:not(.ro) .topbar.is-doc .hd-save{position:absolute;z-index:6;top:100%;left:0;right:0;padding:7px 14px;background:linear-gradient(var(--warn-bg),var(--warn-bg)),var(--surface);color:var(--warn)}
+  .seg-no{display:none}
   .topbar.is-doc .z{display:contents}
   .topbar.is-doc .hd-back{order:0;margin-left:-6px}
+  .topbar.is-doc :is(.hd-back,.hd-more){width:40px;height:40px}
+  .topbar.is-doc .hd-title{min-height:40px}
+  .date-pop .date-chip{min-height:38px}
   .topbar:not(.is-home) .hd-title{order:1;flex:1 1 0;min-width:0;max-width:none}
   .topbar:not(.is-home) .hd-name{max-width:100%;font-size:16px}
   .topbar:not(.is-home) .actions{order:2;margin-left:0}

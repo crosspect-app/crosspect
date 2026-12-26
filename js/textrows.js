@@ -88,7 +88,7 @@ function txRow(b, u){
 }
 
 /* ----- Блоки → лист ----- */
-const TX_ROWS = { rows:[], fresh:new Set() };   // rows — строки, которые сейчас на листе; fresh — места Писания, вставленные только что: передумали — исчезают
+const TX_ROWS = { rows:[], fresh:new Set() };   // rows — строки, которые сейчас на листе; fresh — места Писания, вставленные только что: передумали — исчезают; auto — пустая строка, которую лист поставил сам
 /* Место, которое ещё не выбрали: на листе — полоса, в документе — пустая строка */
 const txPending = r => r.type === 'scripture' && !r.book && r.cx === undefined && (TX_ROWS.fresh.has(r.id) || !blockById(r.id));
 const txIsText = r => r.type === 'text' || txPending(r);
@@ -137,6 +137,7 @@ function txDerive(old){
     }
     us.forEach((u, k) => { out.push(keep(txRow(b, u))); unit(u.id, u.speech, notes[k], k === us.length - 1); });
   }
+  if (out.length === 1 && out[0].type === 'splash'){ const t = olRow('text'); TX_ROWS.auto = t.id; out.push(t); }   // одна заставка: писать есть где всегда
   return out;
 }
 
@@ -241,9 +242,9 @@ function txCarAt(c, rows){
   if (c.y !== undefined){ const g = srcId(c.u), r = rows.find(r => (r.of || r.id) === g && olHasVerse(r, c.y)); if (r) return { id:r.id, g, y:c.y, off:c.off }; }
   let i = c.u ? rows.findIndex(r => r.id === c.u) : -1; if (c.u && i < 0) return null;
   if (c.k < 0) return { id:c.u, off:c.off, f:c.f };
-  let k = c.k, last = null;
-  while (++i < rows.length && (txIsText(rows[i]) || rows[i].type === 'note')) if (rows[i].type === 'text'){ last = rows[i]; if (!k--) break; }
-  return last ? { id:last.id, off:c.off } : { id:c.u, off:'end' };
+  let k = c.k, last = null, hit = false;
+  while (!hit && ++i < rows.length && (txIsText(rows[i]) || rows[i].type === 'note')) if (rows[i].type === 'text'){ last = rows[i]; hit = !k--; }
+  return last ? { id:last.id, off:hit ? c.off : 'end' } : { id:c.u, off:'end' };   // той строки уже нет — в конец предыдущей
 }
 
 /* ----- Буфер обмена: слайд уносит с собой весь блок ----- */

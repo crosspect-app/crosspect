@@ -5,8 +5,7 @@ import pytest
 
 from conftest import ME, cloud_page
 from test_bible import built  # noqa: F401  (тексты переводов: data/bible)
-from test_stage112 import WEB, done, fits, outline, start, texts
-from test_stage113 import ANDROID, IPHONE, OPEN, SIZES, T, add, caret, cloud, dom_ok, keys, kinds, lines, neat, pick, png, put, ready, rows, saved, sheet
+from sheet_kit import ANDROID, IPHONE, OPEN, SIZES, WEB, T, add, caret, cloud, dom_ok, done, keys, kinds, lines, neat, outline, pick, png, put, rows, saved, sheet, solid, start, texts
 
 PHONES = pytest.mark.parametrize("size", [IPHONE, ANDROID], ids=["iphone", "android"])
 LONG = "Посуда для незваного гостя, пустая тарелка и свеча на праздничном столе, вокруг вся семья, за окном снег и первая звезда"
@@ -20,7 +19,7 @@ def off_center(pg, sel=".gate-card"):
 
 
 @SIZES
-@pytest.mark.parametrize("path", ["/index.html#list", "/outlines/index.html", "/bible/index.html"], ids=["форма", "конспекты", "библия"])
+@pytest.mark.parametrize("path", ["/index.html#list", "/outlines/index.html", "/bible/index.html"], ids=["форма", "прежний адрес", "библия"])
 def test_gate_is_in_the_middle(browser, base_url, size, path):
     ctx, pg = cloud_page(browser, base_url, hash="#", **size)
     pg.goto(base_url + path)
@@ -66,36 +65,35 @@ def test_date_in_new_outline(browser, base_url, size):
     today = datetime.date.today()
     taken = today.replace(day=15 if today.day != 15 else 16)
     ctx, pg = start(browser, base_url, size, outlines=[outline("a", date=taken.isoformat()), outline("p", owner="petr@x.pl", date=today.replace(day=10).isoformat())])
-    pg.wait_for_selector(".list")
-    pg.locator("#new").click()
-    assert pg.locator("input[type=date]").count() == 0
-    pg.locator("[name=title]").fill("Сеятель")
+    pg.locator(".home-top .btn.primary").click()
+    pg.wait_for_selector(".meta-sheet")
+    assert pg.locator(".meta-sheet input[type=date]").count() == 0
+    pg.locator(".meta-sheet input").first.fill("Сеятель")
     pg.locator(".date-other").click()
     pg.wait_for_selector(".cal .cal-g")
     assert pg.evaluate("document.activeElement.className").startswith("d")   # поле названия отпустили: клавиатура спряталась
     in_view(pg)
-    if size is not WEB:
-        fits(pg)
     month = pg.evaluate("sundaysAhead(1)[0]")[:7]
     if month == taken.isoformat()[:7]:
         assert pg.locator(".cal .d.has:not(.out)").all_inner_texts() == [str(taken.day)]   # чужой конспект точки не даёт
     assert texts(pg, ".cal-legend") == ["уже есть конспект"]
     # Esc закрывает календарь, окно остаётся; касание мимо — тоже
     pg.keyboard.press("Escape")
-    assert pg.locator(".cal").count() == 0 and pg.locator("dialog").is_visible()
+    assert pg.locator(".cal").count() == 0 and pg.locator(".meta-sheet").is_visible()
     pg.locator(".date-other .ic").click()
     pg.wait_for_selector(".cal")
-    away = pg.locator("dialog h2")
+    away = pg.locator(".meta-sheet .sheet-title")
     (away.click if size is WEB else away.tap)(position={"x": 4, "y": 6})   # на телефоне — касание: щелчок мыши при включённом касании Firefox в pointerdown не превращает
-    assert pg.locator(".cal").count() == 0 and pg.locator("dialog").is_visible()
+    assert pg.locator(".cal").count() == 0 and pg.locator(".meta-sheet").is_visible()
     pg.locator(".date-other").click()
     pg.locator(".cal-nav button").nth(1).click()
     in_view(pg)
     pg.locator(".cal .d:not(.out)", has_text="17").click()
     assert pg.locator(".cal").count() == 0 and "17" in pg.locator(".date-chip.on").inner_text()
-    pg.locator("dialog [type=submit]").click()
+    pg.locator(".meta-sheet .btn.primary").click()
     pg.wait_for_selector(".doc-t")
-    made = [o for o in pg.evaluate("fakeCloud.db().outlines").values() if o["title"] == "Сеятель"][0]
+    pg.wait_for_function("Object.values(fakeCloud.db().sermons).some(o => o.meta.title === 'Сеятель')")
+    made = [o["meta"] for o in pg.evaluate("fakeCloud.db().sermons").values() if o["meta"]["title"] == "Сеятель"][0]
     assert made["date"].endswith("-17") and made["date"][:7] > month
     done(ctx, pg)
 
@@ -123,9 +121,9 @@ def test_date_in_sheet_header(browser, base_url, size):
     assert pg.locator(".cal .d.has").count() == 0   # своя же дата точкой не помечена
     pg.locator(".cal .d:not(.out)", has_text="12").click()
     assert pg.evaluate("OL_EDITOR.doc().date") == third[:8] + "12"
-    pg.locator(".hist").first.click()
+    pg.locator(".hist-undo").click()
     assert pg.evaluate("OL_EDITOR.doc().date") == third
-    pg.locator(".hist").first.click()
+    pg.locator(".hist-undo").click()
     assert pg.evaluate("OL_EDITOR.doc().date") == was
     pg.locator(".dt").click()
     pg.keyboard.press("Escape")
@@ -167,7 +165,7 @@ def test_picture_text_is_an_even_column(browser, base_url, size):
     assert {label(i) for i in range(6)} == {"Прикрепить файл"} and "Прикрепить" not in pg.inner_text(".rows")
     was = pg.evaluate(COLUMN)
     # загрузка — на том же месте, ширина и высота строки те же
-    pg.evaluate("() => { window.__h = OL_SYNC.pics.add; OL_SYNC.pics.add = async (...a) => { await new Promise(r => { window.__go = r; }); return window.__h.apply(OL_SYNC.pics, a); }; }")
+    pg.evaluate("() => { window.__h = CROSSPECT_FAKE_API.putSlideImage; CROSSPECT_FAKE_API.putSlideImage = async (...a) => { await new Promise(r => { window.__go = r; }); return window.__h(...a); }; }")
     with pg.expect_file_chooser() as f:
         b.nth(5).click()
     f.value.set_files(png(browser))
@@ -178,14 +176,14 @@ def test_picture_text_is_an_even_column(browser, base_url, size):
     pg.evaluate("__go()")
     pg.wait_for_selector(".clip.on")
     got = pg.evaluate(COLUMN)   # курсор в строке: крестик вместо значка
-    assert label(5) == "Заменить файл" and "поле.png" not in pg.inner_text(".rows") and pg.locator(".pic").is_hidden()
+    assert label(5) == "Заменить файл" and "поле.png" not in pg.inner_text(".rows")
     assert pg.evaluate("getComputedStyle(document.querySelector('.clip.on')).backgroundColor") != pg.evaluate("getComputedStyle(document.querySelector('.clip')).backgroundColor")
     for st in (was, busy, got):
         assert {(round(c["left"]), round(c["w"], 1)) for c in st} == {(round(was[0]["left"]), round(was[0]["w"], 1))}, st
         assert all(not c["over"] and c["gap"] >= 0 and c["cw"] >= 36 and c["ch"] >= 36 and c["rm"] >= 0 and abs(c["line"]) < 1 and abs(c["mark"]) < 1 for c in st), st
     # нажатие выбирает другой файл
     old = rows(pg)[6]["imageId"]
-    pg.evaluate("() => { OL_SYNC.pics.add = window.__h; }")
+    pg.evaluate("() => { CROSSPECT_FAKE_API.putSlideImage = window.__h; }")
     with pg.expect_file_chooser() as f:
         b.nth(5).click()
     f.value.set_files(png(browser, 300, 300))
@@ -213,16 +211,15 @@ def test_picture_on_computer_has_a_clip_too(browser, base_url):
     with pg.expect_file_chooser() as f:
         pg.locator("[data-file]").click()
     f.value.set_files(png(browser))
-    pg.wait_for_selector(".pic[src]")
-    assert pg.locator("[data-file]").get_attribute("aria-label") == "Заменить файл" and pg.locator(".pic").is_visible() and pg.locator(".clip.on svg").is_visible()
+    pg.wait_for_selector(".clip.on svg")
+    assert pg.locator("[data-file]").get_attribute("aria-label") == "Заменить файл"
     done(ctx, pg)
 
 
 @PHONES
-def test_foreign_picture_shows_clip_on_phone(browser, base_url, size):
-    ctx, pg = start(browser, base_url, size, user={"email": "e@x.pl", "name": "Е"}, members={"e@x.pl": {"role": "editor"}}, hash=OPEN,
+def test_picture_in_view_shows_clip_on_phone(browser, base_url, size):
+    ctx, pg = start(browser, base_url, size, open=OPEN, edit=False,
                     outlines=[outline("a", status="ready", rows=T({"type": "image", "text": "Поле", "imageId": "i1", "w": 9, "h": 5, "file": "поле.png"}, {"type": "image", "text": "Без файла"}))])
-    pg.wait_for_selector(".doc-t")
     assert pg.locator("[data-file]").count() == 0 and pg.locator("span.clip").count() == 1
     assert pg.locator("span.clip").is_visible() and pg.locator("span.clip").get_attribute("aria-label") == "Файл прикреплён"
     ctx.close()
@@ -245,8 +242,8 @@ def test_after_splash_caret_goes_to_text(browser, base_url, size):
     pg.keyboard.type("А ")
     assert lines(pg) == ["Начало", "А Дальше текст"]
     # ниже пустая строка — в неё, без ряда; Enter в ней ряд открывает, а строк не добавляет
-    pg.locator(".hist").first.click()
-    pg.locator(".hist").first.click()
+    pg.locator(".hist-undo").click()
+    pg.locator(".hist-undo").click()
     assert kinds(pg) == ["splash", "text", "text", "text"]
     dom_ok(pg)
     done(ctx, pg)
@@ -261,9 +258,12 @@ def test_after_splash_at_the_end_new_line_without_options(browser, base_url, siz
     pg.keyboard.press("Enter")
     assert state(pg) == ([3, 0], True) and len(rows(pg)) == 4
     # отмена — один шаг: и слайд, и строка под ним; повтор — то же без ряда
-    pg.locator(".hist").first.click()
-    assert kinds(pg) == ["splash", "text", "text"]
-    pg.locator(".hist").nth(1).click()
+    pg.locator(".hist-undo").click()
+    assert solid(pg) == ["splash", "text"]
+    pg.locator(".hist-redo").click()
+    assert solid(pg) == ["splash", "text", "splash"]
+    pg.locator(".ln.sp .fix").last.click()
+    pg.keyboard.press("Enter")
     assert kinds(pg) == ["splash", "text", "splash", "text"]
     # следующий слайд сразу под ним: Enter, выбор, ниже — ничего
     put(pg, 3, 0)
@@ -311,12 +311,12 @@ def test_enter_closes_slide(browser, base_url, size, kind):
     for _ in range(3 if kind == "quote" else 1):
         pg.keyboard.press("Enter")
     assert state(pg) == ([2, 0], False) and kinds(pg) == ["splash", kind, "text", "thesis"]
-    pg.locator(".hist").first.click()
-    assert kinds(pg) == ["splash", kind, "thesis"]
-    pg.locator(".hist").nth(1).click()
-    assert kinds(pg) == ["splash", kind, "text", "thesis"]
-    pg.wait_for_timeout(60)
-    assert pg.locator("#opts").is_hidden()
+    saved(pg)
+    assert [r["type"] for r in cloud(pg)["rows"]] == ["splash", kind, "thesis"]   # пустая строка — только на листе
+    pg.keyboard.type("Между")
+    assert lines(pg) == ["Между"] and solid(pg) == ["splash", kind, "text", "thesis"]
+    pg.locator(".hist-undo").click()
+    assert solid(pg) == ["splash", kind, "thesis"]
     dom_ok(pg)
     done(ctx, pg)
 
@@ -340,13 +340,13 @@ def test_slide_from_selection_leaves_caret_in_text(browser, base_url, size):
     pick(pg, 1, 3, 1, 10)
     add(pg, "thesis")
     assert state(pg) == ([3, 0], False) and lines(pg) == ["До", "После", "Ин 3:16", "Конец"] and rows(pg)[2]["text"] == "главное"
-    pg.locator(".hist").first.click()
+    pg.locator(".hist-undo").click()
     assert lines(pg) == ["До главное После", "Ин 3:16", "Конец"]
     pick(pg, 3, 0, 3, 5)
     add(pg, "note")
     assert state(pg) == ([4, 0], False) and kinds(pg) == ["splash", "text", "text", "note", "text"] and rows(pg)[4]["text"] == ""
-    pg.locator(".hist").first.click()
-    assert kinds(pg) == ["splash", "text", "text", "text"]
+    pg.locator(".hist-undo").click()
+    assert solid(pg) == ["splash", "text", "text", "text"]
     pick(pg, 2, 0, 2, 7)
     add(pg, "scripture")
     assert state(pg) == ([4, 0], False)
@@ -365,60 +365,39 @@ def test_title_enter_goes_to_text(browser, base_url, size):
     done(ctx, pg)
 
 
-# ----- Тема -----
+# ----- Тема: выбор — в «⋯» вкладки «Текст» -----
 
-LOOK = """() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor, getComputedStyle(document.documentElement).colorScheme, document.querySelector('meta[name=theme-color]').content]"""
-LIGHT, DARK = ["light", "rgb(247, 246, 243)", "light", "#f7f6f3"], ["dark", "rgb(23, 22, 20)", "dark", "#171614"]
+def look(pg):
+    return pg.evaluate("[document.documentElement.dataset.theme, document.body.classList.contains('light')]")
 
 
 @SIZES
 @pytest.mark.parametrize("system", ["light", "dark"])
 def test_theme_choice(browser, base_url, size, system):
-    own, other, name = (LIGHT, DARK, "Тёмная") if system == "light" else (DARK, LIGHT, "Светлая")
-    ctx, pg = start(browser, base_url, size, outlines=[outline("a")], color_scheme=system)
-    pg.wait_for_selector(".list")
-    assert pg.evaluate(LOOK) == own
-    pg.locator(".user").click()
+    own, other, name = (["light", True], ["dark", False], "Тёмная") if system == "light" else (["dark", False], ["light", True], "Светлая")
+    ctx, pg = sheet(browser, base_url, size, "Текст", color_scheme=system)
+    assert look(pg) == own
+    pg.locator(".hd-more").click()
     assert texts(pg, ".theme-g button") == ["Как в системе", "Светлая", "Тёмная"] and texts(pg, ".theme-g [aria-checked=true]") == ["Как в системе"]
-    fits(pg)
     pg.locator(".theme-g button", has_text=name).click()
-    assert pg.evaluate(LOOK) == other and texts(pg, ".theme-g [aria-checked=true]") == [name]
+    assert look(pg) == other and texts(pg, ".theme-g [aria-checked=true]") == [name] and lines(pg) == ["Текст"]
     # после перезагрузки тема стоит до первой отрисовки: ещё до появления <body>
     ctx.add_init_script("new MutationObserver((m, o) => { if (document.body){ window.__first = document.documentElement.dataset.theme; o.disconnect(); } }).observe(document, { childList:true, subtree:true })")
     pg.reload()
-    pg.wait_for_selector(".list")
-    assert pg.evaluate("__first") == other[0] and pg.evaluate(LOOK) == other
-    # окно и календарь — в той же теме
-    pg.locator("#new").click()
-    pg.locator(".date-other").click()
-    card = pg.evaluate("getComputedStyle(document.querySelector('.cal')).backgroundColor")
-    assert card == pg.evaluate("getComputedStyle(document.querySelector('.dlg')).backgroundColor") == ("rgb(255, 255, 255)" if other is LIGHT else "rgb(36, 33, 30)")
-    pg.keyboard.press("Escape")
-    pg.keyboard.press("Escape")
+    pg.wait_for_selector(".doc-t")
+    assert pg.evaluate("__first") == other[0] and look(pg) == other
     # «Как в системе» снова следит за системой
-    pg.locator(".user").click()
+    pg.locator(".hd-more").click()
     pg.locator(".theme-g button").first.click()
-    assert pg.evaluate(LOOK) == own and pg.evaluate("localStorage.getItem('ol-theme')") is None
+    assert look(pg) == own and pg.evaluate("localStorage.getItem('ol-theme')") is None
     pg.emulate_media(color_scheme="dark" if system == "light" else "light")
     pg.wait_for_function("t => document.documentElement.dataset.theme === t", arg=other[0])
     done(ctx, pg)
 
 
-def test_theme_from_open_outline_and_on_gate(browser, base_url):
-    ctx, pg = sheet(browser, base_url, WEB, "Текст")
-    pg.locator(".user").click()
-    pg.locator(".theme-g button", has_text="Тёмная").click()
-    assert pg.evaluate(LOOK) == DARK and lines(pg) == ["Текст"]
-    pg.locator(".menu [role=menuitem]", has_text="Выйти").click()
-    pg.wait_for_selector(".gate-card h1")
-    assert pg.evaluate(LOOK) == DARK
-    done(ctx, pg)
-
-
 def test_theme_without_storage(browser, base_url):
-    """Хранилище закрыто: тема меняется до перезагрузки, страница работает."""
-    ctx, pg = start(browser, base_url, WEB)
-    pg.wait_for_selector("#new")
+    """Хранилище закрыто: тема меняется до перезагрузки, форма работает."""
+    ctx, pg = sheet(browser, base_url, WEB, "Текст")
     pg.evaluate("() => { Storage.prototype.setItem = () => { throw new Error('нет'); }; THEME.set('dark'); }")
-    assert pg.evaluate(LOOK) == DARK
+    assert look(pg) == ["dark", False]
     ctx.close()

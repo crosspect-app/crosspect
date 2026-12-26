@@ -95,7 +95,7 @@ function olBar(E){
     E.src.load(r).then(() => { if (mine()) E.src.fill(); }, () => { if (mine()){ ERR.add(id); if (ed === id) paint(); else E.draw(true); } });
   }
   const fillAll = () => E.rows().forEach(r => { if (r.type === 'scripture') fill(r.id); });
-  window.addEventListener('online', () => { if (E.on()){ if (E.src) fill(ed); else fillAll(); if (ed) load(E.row(ed).lang); } });
+  window.addEventListener('online', () => { if (E.on()){ fillAll(); if (ed) load(E.row(ed).lang); } });
   const part = r => r.vs ? r.verses.slice(r.vs[0], r.vs[1]) : r.verses;   // у части отрывка — её стихи
   const VT = r => r.sel.length && r.verses.length ? part(r).map(v => '<p><i>' + esc(v.num) + '</i>' + (v.text ? richHTML(v.text, v.m) : '<span class="mrg">Стих объединён с\u00a0соседним</span>') + '</p>').join('')
     : r.sel.length && ERR.has(r.id) ? '<p class="fail">Текст не\u00a0загрузился. Проверьте интернет.</p>' : '';

@@ -951,7 +951,8 @@ const OL_EDITOR = (() => {
     if (mine && !ctx.step && o.rows.length < 2) splice(1, 0, olRow('text'));   // писать есть где всегда
     build(host); draw(); fit(); tellHist();
     if (!mine) return;
-    if (!ctx.bible){ bar.load(bar.lastTr()); bar.fillAll(); }
+    if (!ctx.bible) bar.load(bar.lastTr());
+    bar.fillAll();   // стихи отмечены, а текста нет: сеть пропала, пока место выбирали
     const last = rows()[rows().length - 1];
     if (!TOUCH) if (!o.title) focus('t'); else if (rows().every(r => r.type === 'splash' || (r.type === 'text' && !r.text)) && last.type === 'text') focus(last.id);
   }
@@ -979,5 +980,5 @@ const OL_EDITOR = (() => {
     W = D = T = R = O = F = C0 = C1 = FILE = ctx = o = null; mine = false;
     ['--vh', '--vt'].forEach(k => document.documentElement.style.removeProperty(k));
   }
-  return { ICO, open, update, close, undo, redo, focus, select, commit(){ if (o && mine) rows().forEach(r => link(r.id)); }, doc:() => o, car:() => car, node:el, on:() => !!R };
+  return { ICO, open, update, close, undo, redo, drop(id){ bar.stop(); E.blank(id); draw(true); changed(); }, focus, select, commit(){ if (o && mine) rows().forEach(r => link(r.id)); }, doc:() => o, car:() => car, node:el, on:() => !!R };
 })();

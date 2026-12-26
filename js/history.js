@@ -81,6 +81,7 @@ function histApply(e){
   });
 }
 function undo(){
+  if (txOn()){ const w = OL_EDITOR.doc().rows.find(txPending); if (w){ OL_EDITOR.drop(w.id); return true; } }   // открыта полоса, место ещё не выбрано: отменяется она
   if (!histOn() || hist.id !== state.id || !hist.undo.length) return false;
   if (txOn()) hist.cur.car = txCar();
   hist.redo.push(hist.cur);

@@ -2,11 +2,11 @@
 
 /* ========= Стол вокруг листа (этапы 11.5, 11.6) =========
    На компьютере лист лежит на сером фоне: слева свои документы, справа «Слайды». Образец — docs/mockups/11/layout, вариант 4, и docs/mockups/11/unified.
-   Стол общий для «Конспектов» (ol-app.js) и вкладки «Текст» (js/texttab.js); страница отдаёт ему данные:
+   Данные ему отдаёт вкладка «Текст» (js/texttab.js):
      OL_PANELS.use({ words: [заголовок, «скрыть», «показать», «новый»], add(),
                      list() → [{ k, href, title, day, st, stText, on }], sig() → строка: поменялась — список слева перерисовать,
                      rows() → строки листа или null, mark(id) — выбран слайд,
-                     aside — своя правая колонка (узел) и draw() — обновить её (нет — список «Слайды» здесь же); тогда выбор ведёт только курсор })
+                     aside — правая колонка (узел), draw() — обновить её })
      OL_PANELS.cols(main)     сетка с панелями вокруг <main class="scr">; при смене документа меняется только лист
      OL_PANELS.fit()          сколько колонок помещается: html[data-cols] — 0 (телефон, планшет в вертикали: только лист, как раньше),
                               1 — лист, 2 — лист и «Слайды», 3 — всё. При 1 и 2 левая панель открывается поверх листа (html.mine-over)
@@ -18,22 +18,21 @@
 const OL_PANELS = (() => {
   const KEY = 'ol-mine', root = document.documentElement, coarse = matchMedia('(pointer:coarse)'), calm = matchMedia('(prefers-reduced-motion:reduce)');
   const PANEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M9 5v14"/></svg>';
-  let level = 0, hide = LS.get(KEY) === '0', over = false, mine = null, plan = null, tgl = null, t = 0, raf = 0, sig = '', pin = null, on = '', src = { rows:() => null, list:() => [], sig:() => '', words:[] };
+  let level = 0, hide = LS.get(KEY) === '0', over = false, mine = null, tgl = null, t = 0, sig = '', src = { rows:() => null, list:() => [], sig:() => '', words:[] };
   const use = x => { src = x; };
 
   /* ----- Разметка ----- */
   function cols(main){
     tgl = h('button', { type:'button', class:'icon tgl', 'aria-controls':'mine-l', onclick:toggle, html:PANEL });
-    mine = h('div', { class:'lst', id:'mine-l' }); plan = h('div', { class:'lst' }); sig = on = '';
-    const el = h('div', { class:'cols' + (src.aside ? ' olp' : '') },   // olp — палитра листа: в форме она действует только здесь
+    mine = h('div', { class:'lst', id:'mine-l' }); sig = '';
+    const el = h('div', { class:'cols olp' },   // olp — палитра листа: действует только здесь
       h('nav', { class:'pan mine', 'aria-label':src.words[0] },
         h('div', { class:'pnh' }, tgl, h('span', { text:src.words[0] }), h('button', { type:'button', class:'icon add', 'aria-label':src.words[3], onclick:() => { close(); src.add(); } }, ic('plus'))), mine),
       main,
-      src.aside || h('nav', { class:'pan plan', 'aria-label':'Слайды' }, h('div', { class:'pnh' }, h('span', { text:'Слайды' })), plan),
+      src.aside,
       h('div', { class:'veil', onclick:close }));
     /* Панели и серый фон курсор из листа не забирают */
     el.addEventListener('mousedown', e => { const n = e.target; if (level && !n.closest('.paper') && !(n.matches('.scr,.lst,.tl') && e.offsetX >= n.clientWidth)) e.preventDefault(); });
-    el.addEventListener('wheel', () => { pin = null; }, { passive:true });
     label();
     return el;
   }
@@ -45,7 +44,7 @@ const OL_PANELS = (() => {
   function toggle(){ if (level === 3){ move(); hide = !hide; LS.set(KEY, hide ? '0' : '1'); } else over = !over; label(); }
   /* Колонки едут плавно только от кнопки: при смене размера окна — сразу */
   let mt = 0;
-  function move(){ const c = document.querySelector('.cols'); c.classList.add('mv'); clearTimeout(mt); mt = setTimeout(() => { c.classList.remove('mv'); spy(); }, 320); }
+  function move(){ const c = document.querySelector('.cols'); c.classList.add('mv'); clearTimeout(mt); mt = setTimeout(() => { c.classList.remove('mv'); }, 320); }
   function close(){ const was = over; over = false; label(); return was; }
 
   /* Ширина текста не меньше 720 px: лист 800 + полоса с кнопкой 60 + «Слайды» 210 + прокрутка (outlines.css) */
@@ -84,14 +83,8 @@ const OL_PANELS = (() => {
     if (r.type === 'quote'){ const who = (r.last || r.first || '').trim(); return name + (who ? ' · ' + who : ''); }
     return r.type === 'video' && /^https?:\/\/\S+$/.test(s) ? name : s || name;
   };
-  /* Вид «Слайдов» — только здесь: host — прокручиваемая колонка, по кнопке на слайд, data-k — id строки (ставит same) */
-  function drawSlides(host, slides){
-    same(host, slides.map(r => ({ k:r.id, s:slideName(r) })), x => h('button', { type:'button', onclick:() => go(x.k) }, h('i'), h('span')), (n, x, i) => { say(n.children[0], String(i + 1)); say(n.children[1], x.s); });
-  }
   function paintPlan(){
-    if (src.aside){ src.draw(); return; }
-    drawSlides(plan, (src.rows() || []).filter(r => r.type !== 'text' && r.type !== 'note'));
-    spy();
+    src.draw();
   }
   function paint(){
     clearTimeout(t); t = 0;
@@ -108,55 +101,21 @@ const OL_PANELS = (() => {
       if (src.rows() && mine && mine.isConnected && sig === src.sig()){ if (level > 1) paintPlan(); } else paint();
     }, 120);
   }
-  function fresh(){ pin = null; on = ''; const w = scr(); if (w) w.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; spy(); }); }, { passive:true }); paint(); }
+  const fresh = () => paint();
 
   /* ----- Где мы: переход к слайду и подсветка текущего ----- */
   const scr = () => document.querySelector('.cols > .scr'), line = (w, id) => w.querySelector('.ln[data-id="' + CSS.escape(id) + '"]');
   const near = (box, n) => { if (!n) return; const a = n.getBoundingClientRect(), b = box.getBoundingClientRect(); if (a.top < b.top) box.scrollTop -= b.top - a.top + 8; else if (a.bottom > b.bottom) box.scrollTop += a.bottom - b.bottom + 8; };
-  function mark(id){
-    if (src.mark){ src.mark(id); return; }
-    [...plan.children].forEach(b => { const y = b.dataset.k === id; b.classList.toggle('on', y); if (y) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
-    if (on !== id){ on = id; near(plan, plan.querySelector('.on')); }
-  }
   function go(id){
     const w = scr(), n = w && line(w, id); if (!n) return;
     const top = Math.max(0, Math.min(w.scrollHeight - w.clientHeight, Math.round(w.scrollTop + n.getBoundingClientRect().top - w.getBoundingClientRect().top - 90)));
-    pin = { id, top, at:Date.now(), done:false };
     w.scrollTo({ top, behavior:calm.matches ? 'auto' : 'smooth' });
-    mark(id);
+    src.mark(id);
     n.classList.remove('hit'); void n.offsetWidth; n.classList.add('hit');
     clearTimeout(n._hit); n._hit = setTimeout(() => n.classList.remove('hit'), 1000);
   }
-  /* Курсор поставили или печатают: текущий — слайд, где курсор; в обычном тексте — ближайший выше */
-  function caret(){
-    const w = scr(), n = w && w.contains(document.activeElement) && w.querySelector('.ln.cur'), a = src.rows(); if (!n || !a || level < 2) return;
-    let i = a.findIndex(r => r.id === n.dataset.id); while (i > 0 && /^(text|note)$/.test(a[i].type)) i--;
-    if (i < 0) return;
-    pin = { id:a[i].id, top:w.scrollTop, at:Date.now(), caret:true };
-    mark(pin.id);
-  }
-  /* Текущий — последний слайд выше черты. Черта — у верха листа, а к концу прокрутки опускается: иначе последние слайды её не достигнут.
-     После нажатия и там, где курсор, текущий — выбранный (pin), пока лист не прокрутили сами */
-  function spy(){
-    const w = scr(); if (!w || level < 2 || src.aside || !plan.firstChild) return;
-    if (pin && !line(w, pin.id)) pin = null;
-    if (pin && pin.caret && Date.now() - pin.at < 300) pin.top = w.scrollTop;   // лист подвинулся за курсором
-    if (pin){
-      const here = Math.abs(w.scrollTop - pin.top) < 3;
-      if (here) pin.done = true; else if (pin.done || pin.caret || Date.now() - pin.at > 2000) pin = null;
-      if (pin){ mark(pin.id); return; }
-    }
-    const H = w.clientHeight, max = w.scrollHeight - H, span = Math.min(max, H * 0.6), k = max > 1 ? Math.max(0, (w.scrollTop - max + span) / span) : 0;
-    const y = w.getBoundingClientRect().top + 140 + (H - 140) * Math.min(1, k), at = new Map([...w.querySelectorAll('.ln')].map(n => [n.dataset.id, n]));
-    let id = plan.firstChild.dataset.k;
-    for (const b of plan.children){ const n = at.get(b.dataset.k); if (n && n.getBoundingClientRect().top <= y) id = b.dataset.k; else if (n) break; }
-    mark(id);
-  }
-
   window.addEventListener('resize', () => { if (root.dataset.cols) fit(); });   // до первого конспекта колонок нет
-  document.addEventListener('selectionchange', caret);   // после обработчика листа: он уже отметил строку (.cur)
-  document.addEventListener('focusin', caret);           // имя и фамилия автора, заставка, Писание
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && over && !document.querySelector('dialog[open]')){ close(); tgl.focus(); } });
   document.addEventListener('pointerdown', e => { if (over && !e.target.closest('.cols')) close(); });
-  return { use, cols, fit, touch, fresh, close, paint, go, mark, same, near, name:slideName, level:() => level, wide:() => level > 0 };
+  return { use, cols, fit, touch, fresh, close, paint, go, same, near, name:slideName, level:() => level, wide:() => level > 0 };
 })();
