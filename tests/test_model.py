@@ -148,6 +148,7 @@ def test_preacher_by_hand(page):
     page.evaluate("""() => { const db = fakeCloud.db(); db.members['shoda@x.pl'] = { role:'preacher', firstName:'Евгений', lastName:'Шода' }; fakeCloud.put(db); }""")
     page.wait_for_function("PREACHERS.includes('Шода Евгений')")
     page.get_by_role("button", name="Новая презентация").first.click()   # окно «О проповеди» открывается само
+    page.get_by_role("option", name="Пустая").click()   # этап 11.4
     page.wait_for_selector(".sheet[aria-label='О проповеди'] .dfield")
     page.locator(".sheet .author-field .dfield").click()   # этап 7.8: свой список вместо select
     page.locator(".dd-list .man").click()

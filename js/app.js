@@ -84,6 +84,7 @@ function showSermon(p){
     renderAll(); window.scrollTo(0, 0);
     if (fromHome) enterSermon();
   }
+  outlineOpened();   // собрали из конспекта — список «Что доделать» (fromoutline.js, этап 11.4)
   if (editing() && isDirty()) scheduleSave(1000);
 }
 window.addEventListener('hashchange', route);

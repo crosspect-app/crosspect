@@ -55,8 +55,15 @@
 - Имя и фамилию в конспекте пишет браузер владельца; база сверяет только почту (`owner`).
 - В форме (`js/cloud.js`) `spacesFor` пускает роли по списку `FORM_ROLES`; у кого только `speaker`, того уводит в `outlines/`. Сравнение `cloud.role !== 'preacher'` в форме значит «редактор или админ» — новую роль туда пускать нельзя.
 
+## Презентация из конспекта (`js/fromoutline.js`, этап 11.4)
+
+- `newMenu` («Пустая» / «Из конспекта») → `openOutlinePick` (окно, `OLP`; `outlineGroups` — порядок и поиск) → `takeOutline`: конспект и картинки читаются целиком, потом `outlineBlocks(rows, pics)` → `outlineBible` (стихи без текста) → `outlineSplit` (раскладка за краем экрана, `outlineFit`; порог — `kinds.scripture.min`) → `api.save` → картинки в `slideImages` → переход, `ed.autoEdit` сразу берёт замок.
+- Номер презентации — `<uid>-ol-<номер конспекта>` (`outlineIdOf`): по нему «Есть презентация» и пункт меню. Поэтому сводка и правила не менялись; номер у таких презентаций нельзя пересоздавать.
+- Новый вид строки в `ol-model.js` — добавить в `outlineBlocks`: иначе перенесётся только его `text`.
+- `outlineTodo()` считается по слайдам, в данные ничего не пишет. `picErr` держит картинки, которые не записались.
+
 ## Уборка
 
 `admin.mjs purge-trash` (ночью): конспекты в корзине дольше 30 дней со сводкой и картинками; картинки без строки старше `--orphan-hours`. Пространство с чужими конспектами форма не удаляет.
 
-Тесты: `tests/test_stage112.py`, `test_stage113.py` (редактор), правила — `cloud/tests/rules.test.mjs`, запросы — `client.test.mjs`, уборка — `scripts.test.mjs`.
+Тесты: `tests/test_stage112.py`, `test_stage113.py` (редактор), `test_stage114.py` (презентация из конспекта), правила — `cloud/tests/rules.test.mjs`, запросы — `client.test.mjs`, уборка — `scripts.test.mjs`.

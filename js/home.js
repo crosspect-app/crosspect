@@ -74,7 +74,7 @@ function renderHome(){
       h('h1', { text:'Презентации' }),
       h('div', { class:'grow' }),
       h('span', { id:'home-trash' }),   // «Корзина · N» (этап 9.1): только когда в ней что-то есть
-      h('button', { type:'button', class:'btn primary big', onclick:() => newSermon() }, ic('plus'), 'Новая презентация')),
+      newButton(' big')),   // «Пустая» / «Из конспекта» (fromoutline.js, этап 11.4)
     h('div', { id:'home-list' })));
   layoutWall();   // стена слайдов на фоне — разложить, когда она уже на странице (motion.js)
   renderHomeList();
@@ -149,8 +149,7 @@ function renderHomeList(){
     box.append(h('div', { class:'empty' },
       h('div', { class:'empty-title', text:'Пока нет ни одной презентации' }),
       h('p', { class:'hint', text:'Нажмите «Новая презентация», чтобы начать первую.' }),
-      h('div', { class:'chips' },
-        h('button', { type:'button', class:'btn primary', onclick:() => newSermon() }, ic('plus'), 'Новая презентация'))));
+      h('div', { class:'chips' }, newButton())));
     return;
   }
   const today = isoToday();

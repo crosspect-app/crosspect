@@ -132,6 +132,7 @@ function startListen(){
     cloud.list = new Map(items.map(r => [r.id, r])); cloud.fromCache = !!fromCache; cloud.listError = '';
     if (screen === 'home' && cloudOn()) renderHomeList();
     renderTrash();   // окно «Корзина» открыто — обновить (trash.js)
+    renderOutlinePick();   // окно «Из конспекта»: пометки «Есть презентация» (fromoutline.js)
     renderSpaceSheet();   // окно «Пространства»: можно ли удалить серию (space.js)
   }, e => {
     cloud.listError = cloudExplain(e) || 'Не удалось загрузить список презентаций.';

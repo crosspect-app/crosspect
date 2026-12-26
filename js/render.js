@@ -812,7 +812,10 @@ const BODY = {
     body.append(nameField(b, n));
     // этап 10.9.2: «Попросить редактора» (вместо «Найди сам» и «Пришлю отдельно») и «Загрузить» — картинки и текст (slideimages.js)
     body.append(toggle([['ask', 'Попросить редактора'], ['upload', 'Загрузить']], b.mode, v => { b.mode = v; change(); rerender(b); updateCounter(b); }));
-    if (b.mode === 'upload') body.append(picPanel(b));
+    if (b.mode === 'upload'){
+      body.append(picPanel(b));
+      if (String(b.desc || '').trim()) body.append(field('Описание', descArea(b, '')));   // этап 11.4: описание проповедника к файлу не прячем
+    }
     else {
       body.append(field('Требования к картинке', descArea(b, 'Опишите картинку или отправьте её редактору в\u00a0Телеграм.')));
     }

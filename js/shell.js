@@ -22,6 +22,7 @@ function fillMenu(){
     menuItem('undo', 'Отменить', () => undo(), canUndo() ? '' : 'Нечего отменять', 'only-sm'),
     menuItem('redo', 'Вернуть', () => redo(), canRedo() ? '' : 'Нечего возвращать', 'only-sm'),
     h('div', { class:'menu-sep only-sm' }));
+  if (outlineTodoOn()) menuEl.append(menuItem('check', 'Что доделать', () => openOutlineTodo()), h('div', { class:'menu-sep' }));   // этап 11.4, fromoutline.js
   if (screen === 'sermon' && state){   // этап 9.7: копии — всем, кто видит конспект; история — тем, кто может его править
     menuEl.append(menuItem('dup', 'Сделать копию', () => saveAsCopy({ keep:true })),
       menuItem('dup', 'Копировать в пространство…', () => openCopyToSpace(), multiSpace() ? '' : 'У вас одно пространство'));

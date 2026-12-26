@@ -58,7 +58,7 @@ function mediaInfo(b, n){
   const name = cleanName(b.name), d = (b.desc || '').trim();
   if (b.type === 'image' && picOn(b)){   // этап 10.9.6.8: слайд собран — что на нём, а не «ещё не загрузили»; надписи слайда — строками
     const k = picCount(b);
-    return { icon:'image', name, title:k > 1 ? 'Картинок: ' + k : k ? 'Картинка загружена' : 'Текст на слайде', lines:picItems(b).filter(l => l.kind === 'text').map(l => String(l.text || '').trim()), short:'' };
+    return { icon:'image', name, title:k > 1 ? 'Картинок: ' + k : k ? 'Картинка загружена' : 'Текст на слайде', lines:picItems(b).filter(l => l.kind === 'text').map(l => String(l.text || '').trim()).concat(d || []), short:'' };
   }
   if (b.type === 'image' && b.mode === 'upload') return { icon:'image', name, title:'Картинку ещё не загрузили', lines:[], short:'Нет картинки' };   // этап 10.9.1; с картинкой — слайд
   if (b.type === 'image') return { icon:'image', name, title:'Картинку сделает редактор', lines:[d], short:d || 'Сделает редактор' };   // этап 10.9.2: «Попросить редактора»
