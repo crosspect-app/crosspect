@@ -13,7 +13,7 @@
 
 /* ----- Статус ----- */
 /* Можно ли этой роли ставить положение переключателя (облако проверит ещё раз) */
-const canPickStatus = key => !EDITOR_ONLY.includes(key) || cloud.role !== 'preacher';
+const canPickStatus = key => !EDITOR_ONLY.includes(key) || !isWriter();
 /* Выбрали статус: в правке — обычная правка (уйдёт в облако с автосохранением), в просмотре — сразу отдельной записью */
 function setSermonStatus(key){
   if (!cloudSermon() || !STATUS_LABELS[key]) return;
@@ -64,7 +64,7 @@ function statusOpt(k, cur){
 }
 /* ----- Доработать ----- */
 /* Отметки ставит редактор (и админ); видят все (этап 9.7: и автор). Без входа — как раньше, все */
-const canFlag = () => !cloudOn() || cloud.role !== 'preacher';
+const canFlag = () => !cloudOn() || !isWriter();
 const todoOn = b => !!b.todo;
 const fl = { id:'', map:{}, loaded:false, dirty:false, busy:false, timer:null };
 

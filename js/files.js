@@ -43,12 +43,12 @@ function newSermon(){
   endCloud();   // прежнюю проповедь — сохранить и отпустить
   state = blank(); selId = null;
   state.cloudSpace = cloud.space;   // черновик принадлежит пространству: до первой записи он виден только на его главной
-  // автор по умолчанию (этапы 7.8, 10): вошёл автор — его имя из таблицы людей пространства; у редактора и админа (даже если
+  // автор по умолчанию (этапы 7.8, 10): вошёл автор или проповедник — его имя из таблицы людей пространства; у редактора и админа (даже если
   // он сам проповедует) поле пустое. Аккаунт Google не используем. В «О проповеди» автора можно сменить
   const m = cloud.member || {}, me = { firstName:m.firstName || '', lastName:m.lastName || '' };
   const mine = (cloud.people || []).find(p => p.email === myEmail());
   if (mine) Object.assign(me, { firstName:mine.firstName || '', lastName:mine.lastName || '' });   // таблица свежее записи при входе
-  if (cloud.role === 'preacher' && preacherKey(me)) Object.assign(state.meta, me);
+  if (isWriter() && preacherKey(me)) Object.assign(state.meta, me);
   else Object.assign(state.meta, { firstName:'', lastName:'' });
   metaNew = state.id;   // этап 10.1.3: пока «О проповеди» не подтвердили, конспекта нет — «Отмена» его не создаёт
   beginCloud(null);   // новая: сразу правка, замок появится с первым сохранением

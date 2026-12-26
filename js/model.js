@@ -325,6 +325,8 @@ function normalize(d){
   // этап 10.9.1.1: картинка своей заставки — одна на все заставки; лежит в облаке рядом с конспектом (slideImages), как у блока «Картинка»
   const ci = d.settings && d.settings.customSplashImage, cdim = v => Number.isInteger(v) && v > 0 && v <= 4000;
   if (ci && typeof ci === 'object' && typeof ci.imageId === 'string' && PIC_ID_RE.test(ci.imageId) && cdim(ci.imgW) && cdim(ci.imgH)) s.settings.customSplashImage = { imageId:ci.imageId, imgW:ci.imgW, imgH:ci.imgH };
+  const ol = d.settings && d.settings.outline;   // из какого прежнего конспекта перенесена (этап 11.8, moveoutlines.js)
+  if (ol && typeof ol === 'object' && typeof ol.id === 'string') s.settings.outline = { id:ol.id, rev:+ol.rev || 0 };
   let cur = null;   // слайд, к которому относится идущий дальше текст
   (d.blocks || []).forEach(b => {
     if (!b) return;
@@ -517,6 +519,7 @@ function checkNames(){
   flagMissing = true;
   const nums = slideNums();
   selId = miss[0].id;
+  if (!slidesOn()){ txGo(selId); toast('Напишите, что на слайдах: ' + miss.map(b => nums[b.id]).join(', ')); return false; }
   if (screen === 'sermon' && view === 'slides') renderMain(); else navigate(sermonHash(state.id, 'slides'));
   setTimeout(() => {   // после перерисовки ставим курсор в пустое название
     const f = sideEl && sideEl.querySelector('.namebox input');

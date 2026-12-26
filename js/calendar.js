@@ -3,7 +3,7 @@
 /* ========= Дата: ближайшие воскресенья и календарь =========
    Общее для формы («О проповеди») и «Конспектов» (этап 11.5): dateField — поле с кнопками, datePop — те же кнопки во всплывающем окне,
    calendarPop — календарь. Вид — css/calendar.css. Страница задаёт CAL.taken — занятые даты — и CAL.has — подпись к точке. */
-const CAL = { taken:() => new Set(), has:'уже есть презентация', tips:true };   // tips — подсказки у стрелок месяца
+const CAL = { taken:() => new Set(), has:'уже есть конспект', tips:true };   // tips — подсказки у стрелок месяца
 const isoOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const dateOf = s => { const x = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return x ? new Date(+x[1], +x[2] - 1, +x[3]) : null; };
 function sundaysAhead(n){

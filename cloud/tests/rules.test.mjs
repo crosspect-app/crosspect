@@ -1729,11 +1729,12 @@ describe('проповедник и прежние «Конспекты» (эт�
     await assertSucceeds(write(db, 'two', m, { updatedAt: serverTimestamp(), updatedBy: m, lock: lockOf('sem') }));
   });
   test('корзина проповедника: убрать, вернуть, стереть — только своё; в корзине не правится', async () => {
-    await seedS('mine', old('sem')); await seedS('pav', old('pavel'));
+    const mine = old('sem');
+    await seedS('mine', mine); await seedS('pav', old('pavel'));
     const db = who('sem'), m = mail('sem');
     for (const id of ['pav', 'ivan1']) await assertFails(updateDoc(sermon(db, 'sw', id), { deletedAt: serverTimestamp(), deletedBy: m }));
     await assertFails(deleteDoc(sermon(db, 'sw', 'mine')));          // насовсем — только из корзины
-    const inTrash = old('sem', { deletedAt: serverTimestamp(), deletedBy: m });
+    const inTrash = { ...mine, deletedAt: serverTimestamp(), deletedBy: m };
     const b = writeBatch(db); b.update(sermon(db, 'sw', 'mine'), { deletedAt: serverTimestamp(), deletedBy: m }); b.set(doc(db, 'spaces', 'sw', 'summaries', 'mine'), smOf(inTrash));
     await assertSucceeds(b.commit());
     await assertFails(updateDoc(sermon(db, 'sw', 'mine'), { 'meta.title': 'x', updatedAt: serverTimestamp(), updatedBy: m }));

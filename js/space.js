@@ -18,7 +18,7 @@
    слушателями из cloud.js: setPeople, setSeriesData. Операторы этапа 10.1 (config/operators) переносятся в людей: migrateOps. */
 
 const FREE_SERIES = 'Свободная тема';
-const ROLE_LABEL = { editor:'Редактор', preacher:'Автор', speaker:'Проповедник', operator:'Оператор' };   // speaker (этап 11.2) видит только «Конспекты»; preacher в данных — «Автор»
+const ROLE_LABEL = { editor:'Редактор', preacher:'Автор', speaker:'Проповедник', operator:'Оператор' };   // speaker видит только свои конспекты и только «Текст» (этап 11.8); preacher в данных — «Автор»
 const NO_LOGIN = { operator:'Оператор в форму не входит' };
 const canSpace = () => cloudOn() && (cloud.role === 'admin' || cloud.role === 'editor');
 /* Пространства, которые человек настраивает: админ — все, редактор — те, где он редактор */
@@ -377,7 +377,7 @@ function peopleTable(){
     : p.seenAt ? h('span', { class:'sp-seen on', title:'Последний вход в форму', text:seenWhen(p.seenAt) })
     : h('span', { class:'sp-seen', title:'Ещё ни разу не входил под этой почтой', text:'не входил' });
   const head = h('div', { class:'sp-row sp-head', role:'row' },
-    [['Фамилия'], ['Имя'], ['Почта', 'С почтой человек входит в форму'], ['Telegram', 'С Telegram ему можно отправить ссылку на презентацию'], ['Роль'], ['Последний вход'], ['']]
+    [['Фамилия'], ['Имя'], ['Почта', 'С почтой человек входит в форму'], ['Telegram', 'С Telegram ему можно отправить ссылку на конспект'], ['Роль'], ['Последний вход'], ['']]
       .map(([t, tip]) => h('span', { role:'columnheader', text:t, title:tip || null })));
   let rows;
   if (!edit){
@@ -448,7 +448,7 @@ async function savePeople(sid){
   const gone = E.rows.filter(r => r.del && !r.isNew);
   if (gone.length){
     const logins = gone.some(p => p.orig.email && !NO_LOGIN[p.orig.role]);
-    if (!confirm('Убрать из пространства: ' + gone.map(p => personLabel(p.orig)).join(', ') + '?' + (logins ? ' Войти сюда они больше не смогут, а их презентации останутся.' : ''))) return;
+    if (!confirm('Убрать из пространства: ' + gone.map(p => personLabel(p.orig)).join(', ') + '?' + (logins ? ' Войти сюда они больше не смогут, а их конспекты останутся.' : ''))) return;
   }
   let failed = false;
   const fail = (r, e, msg) => { failed = true; E.err[r.key || r.tmp] = e && e.code === 'exists' ? 'Человек с такой почтой уже есть' : cloudExplain(e) || msg; };
@@ -482,7 +482,7 @@ function seriesTable(){
   const sid = SPW.id, cfg = spwCfg(), use = seriesUse(), edit = spEditing('series'), E = SPW.edit;
   const fmtName = id => id && (id === SYSTEM_FORMAT || cfg.formats[id]) ? formatName(id, cfg) : 'По умолчанию';
   const useText = id => { const n = use ? use[id] || 0 : null; return n == null ? '…' : n ? String(n) : '—'; };
-  const head = h('div', { class:'sp-row sp-head', role:'row' }, ['Название', 'Активна', 'Формат фона', 'В презентациях', 'Фон заставки', ''].map(t => h('span', { role:'columnheader', text:t })));
+  const head = h('div', { class:'sp-row sp-head', role:'row' }, ['Название', 'Активна', 'Формат фона', 'В конспектах', 'Фон заставки', ''].map(t => h('span', { role:'columnheader', text:t })));
   const free = h('div', { class:'sp-row sp-fixed', role:'row', title:'Встроенная серия: у проповедей без серии. Её нельзя изменить' },
     h('span', { class:'sp-name', text:FREE_SERIES }), h('span', { class:'muted', text:'Всегда' }), h('span', { class:'muted', text:'По умолчанию' }), h('span', { class:'muted', text:'—' }),
     h('span', { class:'muted', text:'Обычный' }), h('span'));
@@ -499,7 +499,7 @@ function seriesTable(){
     const delBtn = id => {
       const n = E.base[id] ? (use ? use[id] || 0 : null) : 0;
       if (n === 0) return iconBtn('trash', 'Удалить серию', () => { delete E.draft[id]; E.order = E.order.filter(x => x !== id); drawSpace(); }, 'danger');
-      const tip = n == null ? 'Проверяю, выбрана ли серия в презентациях' : 'Выбрана в презентациях: ' + n;
+      const tip = n == null ? 'Проверяю, выбрана ли серия в конспектах' : 'Выбрана в конспектах: ' + n;
       const b = iconBtn('trash', tip, null, 'danger'); b.disabled = true;
       return h('span', { class:'sp-del-off', title:tip }, b);
     };
@@ -524,7 +524,7 @@ function seriesTable(){
   }
   return h('div', { class:'sp-body' },
     h('div', { class:'sp-table sp-scroll sp-series' + (edit ? ' editing' : ''), role:'table', 'aria-label':'Серии проповедей' }, head, free, rows),
-    h('p', { class:'hint', text:'Серию выбирают в «О проповеди». Фон слайдов проповеди — формат её серии, заставка — на фоне заставки серии, если у презентации нет своей картинки. Выключенная серия остаётся в прошлых проповедях, но выбрать её больше нельзя.' }));
+    h('p', { class:'hint', text:'Серию выбирают в «О проповеди». Фон слайдов проповеди — формат её серии, заставка — на фоне заставки серии, если у конспекта нет своей картинки. Выключенная серия остаётся в прошлых проповедях, но выбрать её больше нельзя.' }));
 }
 /* Сохранить черновик серий: пустые новые строки выпадают; изменения ложатся поверх последних данных из облака (SPW.series),
    чтобы не стереть то, что за это время поменял другой человек */
@@ -579,7 +579,7 @@ const splashCell = x => h('span', { class:'sp-cell sp-spl' }, splashCellKids(x, 
 function splashEditor(sid, id, x){
   const E = SPW.edit, busy = E.busy && E.busy.id === id ? E.busy.st : '', cur = x.splash;
   const pick = (label, cls) => h('button', { type:'button', class:'btn small ' + cls, disabled:E.busy ? true : null, onclick:() => splashSeriesPick(sid, id) }, label);
-  const kids = [h('p', { class:'hint', text:'Заставки презентаций этой серии будут на этом фоне. У презентации со своей картинкой заставки — своя.' })];
+  const kids = [h('p', { class:'hint', text:'Заставки конспектов этой серии будут на этом фоне. У конспекта со своей картинкой заставки — своя.' })];
   if (busy) kids.push(h('p', { class:'hint pic-busy', role:'status', text:busy === 'prep' ? 'Готовлю картинку…' : 'Загружаю в облако…' }));
   kids.push(h('div', { class:'pic-acts' }, cur ? pick('Заменить картинку', 'sp-spl-replace') : pick('Загрузить картинку', 'primary sp-spl-pick'),
     cur && h('button', { type:'button', class:'btn small sp-spl-del', disabled:E.busy ? true : null, onclick:() => { delete x.splash; drawSpace(); } }, 'Удалить картинку')));
@@ -657,13 +657,13 @@ function spaceGeneral(){
     adm ? null : h('p', { class:'hint', text:'Эти настройки меняет админ.' }),
     h('div', { class:'sp-sets' },
       row('Название', '', nameEl),
-      row('Автозавершение правки', 'Время без действий, после которого форма сохраняет правки и\u00a0освобождает презентацию для\u00a0других.',
+      row('Автозавершение правки', 'Время без действий, после которого форма сохраняет правки и\u00a0освобождает конспект для\u00a0других.',
         h('label', { class:'sp-min' }, minEl, h('span', { text:'мин' }))),
       adm ? row('Удаление', '', deleteSpaceField(sp)) : null));
 }
 /* Удалить пространство (этап 10.1.2): только админ и только пустое — ни конспектов, ни корзины */
-const outlinesMsg = n => 'В пространстве есть конспекты (' + n + '). Удалить их могут только владельцы конспектов: пусть удалят их и очистят корзину.';   // «Конспекты» (этап 11.2)
-const notEmptyMsg = n => 'В пространстве есть презентации (' + n + '). Удалите их и очистите корзину, потом удалите пространство.';
+const outlinesMsg = n => 'В пространстве есть конспекты из\u00a0прежней версии (' + n + '). Удалить его можно, когда их\u00a0владельцы войдут в\u00a0Crosspect.';
+const notEmptyMsg = n => 'В пространстве есть конспекты (' + n + '). Удалите их и очистите корзину, потом удалите пространство.';
 function deleteSpaceField(sp){
   const err = h('p', { class:'sp-err', role:'alert' });
   const btn = h('button', { type:'button', class:'btn danger', onclick:async () => {
@@ -724,7 +724,7 @@ function openNewSpace(back){
   settingsOverlay.innerHTML = '';
   settingsOverlay.append(h('div', { class:'sheet new-space-sheet', role:'dialog', 'aria-label':'Новое пространство' },
     h('div', { class:'sheet-head' }, h('div', { class:'sheet-title', text:'Новое пространство' }), iconBtn('close', 'Закрыть', () => close())),
-    h('p', { class:'hint', text:'У пространства свои презентации, люди, серии и настройки слайдов. Сначала в нём никого нет: людей вы добавите сами.' }),
+    h('p', { class:'hint', text:'У пространства свои конспекты, люди, серии и настройки слайдов. Сначала в нём никого нет: людей вы добавите сами.' }),
     h('div', { class:'set-grid' }, field('Название', name), err),
     h('div', { class:'sheet-foot' }, h('span'), btn)));
   settingsOverlay.classList.add('open');

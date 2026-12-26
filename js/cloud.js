@@ -9,16 +9,21 @@
    Замок, правка и автосохранение — в lock.js. */
 const BUILD_ID = (document.currentScript && /[?&]v=([^&]+)/.exec(document.currentScript.src || '') || [])[1] || 'dev';
 const FIREBASE_VERSION = '13.1.0';
-const ROLE_NAMES = { admin:'админ', editor:'редактор', preacher:'автор' };   // в данных и правилах роль автора — preacher
+const ROLE_NAMES = { admin:'админ', editor:'редактор', preacher:'автор', speaker:'проповедник' };   // в данных и правилах роль автора — preacher, проповедника — speaker
 
 /* mode: wait — подключаемся, out — не вошли, noaccess — почты нет ни в одном пространстве, nonotes — только оператор, nospaces — админ, но пространств
    ещё нет, error — не вышло, in — всё есть.
-   spaces — куда можно войти: [{ id, name, settings, role, member }]; role — admin (админ всей формы), editor или preacher (автор).
+   spaces — куда можно войти: [{ id, name, settings, role, member }]; role — admin (админ всей формы), editor, preacher (автор) или speaker (проповедник).
    list — живой список проповедей текущего пространства: Map id → строка-сводка (cloud-api.mjs, fromSummary) */
 const cloud = { mode:'wait', api:null, user:null, admin:false, spaces:[], space:'', spaceName:'', role:'', member:null, settings:{}, people:null,
   list:null, fromCache:false, listError:'', error:'', unsub:null, started:false, authOn:false };
-/* Роли участника, с которыми входят в «Презентации» (admin — старая, это редактор). Проповедник (speaker) и оператор сюда не входят */
-const FORM_ROLES = ['admin', 'editor', 'preacher'];
+/* Роли участника, с которыми входят в форму (admin — старая, это редактор). Оператор сюда не входит */
+const FORM_ROLES = ['admin', 'editor', 'preacher', 'speaker'];
+/* Пишут своё: автор и проповедник. Проповедник (этап 11.8) видит только свои конспекты и только «Текст» */
+const isWriter = () => cloud.role === 'preacher' || cloud.role === 'speaker';
+const isSpeaker = () => cloud.role === 'speaker';
+/* Есть ли вкладка «Слайды»: у проповедника и на телефоне — нет */
+const slidesOn = () => !isSpeaker() && !onPhone();
 const cloudOn = () => cloud.mode === 'in';
 /* Что показывать вместо главной и проповеди: null — ничего, можно работать */
 const cloudGate = () => cloudOn() || cloud.mode === 'nonotes' ? (introHold() ? 'wait' : cloudOn() ? null : 'nonotes') : cloud.mode;   // при открытии формы заставка держится ~1,5 с (motion.js)
@@ -59,13 +64,12 @@ function startAuth(){
 
 async function cloudUser(user){
   stopListen(); resetCloud(); photoBankStop();   // фотобанк общий, слушается с первого обращения (photos.js); сменился человек — заново
-  Object.assign(cloud, { user, admin:false, operator:false, speaker:false, spaces:[], list:null, space:'', spaceName:'', role:'', member:null, settings:{}, error:'' });
+  Object.assign(cloud, { user, admin:false, operator:false, spaces:[], list:null, space:'', spaceName:'', role:'', member:null, settings:{}, error:'' });
   if (!user){ cloud.mode = 'out'; cloudChanged(); return; }
   cloud.mode = 'wait'; cloudChanged();
   try {
     cloud.spaces = await spacesFor(user.email);
     if (cloud.user !== user) return;   // пока ждали, вошли под другой почтой или вышли
-    if (!cloud.spaces.length && !cloud.admin && cloud.speaker){ location.replace('outlines/'); return; }   // проповеднику — сразу его конспекты (этап 11.2)
     if (!cloud.spaces.length){ cloud.mode = cloud.admin ? 'nospaces' : cloud.operator ? 'nonotes' : 'noaccess'; cloudChanged(); return; }
     // «Последний вход» в таблице людей (этап 10.1.2): при каждом входе во всех пространствах, где человек участник
     if (cloud.api.markSeen) cloud.spaces.forEach(sp => { if (sp.member) cloud.api.markSeen(sp.id, user.email).catch(() => {}); });
@@ -74,6 +78,7 @@ async function cloudUser(user){
     useSpace(cloud.spaces.find(x => x.id === want) || cloud.spaces[0]);
     cloud.mode = 'in';
     startListen();
+    moveOutlines();   // прежние «Конспекты» этого человека — в общий документ (moveoutlines.js, этап 11.8)
     loadLayoutPrefs();   // раскладка экрана у человека (layout.js)
   } catch(e){
     cloud.mode = 'error'; cloud.error = cloudExplain(e) || 'Не удалось получить доступ к облаку.';
@@ -86,7 +91,6 @@ async function spacesFor(email){
   cloud.admin = cloud.api.isAdmin ? await cloud.api.isAdmin(email) : false;
   const member = (await cloud.api.spacesOf(email)).filter(m => m.role !== 'claude');   // claude — бывшая роль «Claude User» (этап 10.5, убрана): без входа
   const mine = member.filter(m => FORM_ROLES.includes(m.role));   // только названные роли: неизвестная не должна сойти за редактора
-  cloud.speaker = member.some(m => m.role === 'speaker');   // «Проповедник» (этап 11.2): где-то ему открыты только «Конспекты»
   cloud.operator = member.some(m => m.role === 'operator');   // где-то оператор: экран выбора и Библия открыты, конспекты того пространства — нет
   let list;
   if (cloud.admin){
@@ -127,22 +131,29 @@ function cloudExplain(e){ return cloud.api && cloud.api.explain ? cloud.api.expl
 function cloudChanged(){ if (typeof route === 'function') route(); }
 
 function startListen(){
-  const restrict = cloud.role === 'preacher' && cloud.settings.preachersSeeAll === false ? cloud.user.email : null;
-  cloud.unsub = cloud.api.listen(cloud.space, restrict, (items, fromCache) => {
+  const restrict = isSpeaker() || (cloud.role === 'preacher' && cloud.settings.preachersSeeAll === false) ? cloud.user.email : null;
+  const space = cloud.space;
+  cloud.unsub = cloud.api.listen(space, restrict, (items, fromCache) => {
+    if (fromCache && !items.length && !cloud.list){   // пустая копия из браузера — ещё не ответ базы: «Пока нет ни одного» было бы неправдой
+      setTimeout(() => { if (cloudOn() && cloud.space === space && !cloud.list && !cloud.listError){ cloud.listError = 'Нет связи с\u00a0облаком. Проверьте интернет.'; if (screen === 'home') renderHomeList(); } }, navigator.onLine ? 5000 : 0);
+      return;
+    }
     cloud.list = new Map(items.map(r => [r.id, r])); cloud.fromCache = !!fromCache; cloud.listError = '';
     if (screen === 'home' && cloudOn()) renderHomeList();
-    if (txOn()) OL_PANELS.paint();   // «Мои презентации» на вкладке «Текст»
+    if (!fromCache) flushDrafts();   // правки, которые остались в этом браузере (lock.js)
+    if (txOn()) OL_PANELS.paint();   // «Мои конспекты» на вкладке «Текст»
     renderTrash();   // окно «Корзина» открыто — обновить (trash.js)
-    renderOutlinePick();   // окно «Из конспекта»: пометки «Есть презентация» (fromoutline.js)
     renderSpaceSheet();   // окно «Пространства»: можно ли удалить серию (space.js)
   }, e => {
-    cloud.listError = cloudExplain(e) || 'Не удалось загрузить список презентаций.';
+    cloud.listError = cloudExplain(e) || 'Не удалось загрузить список конспектов.';
     if (screen === 'home' && cloudOn()) renderHomeList();
   });
   // настройки слайдов пространства (этап 7.1): приходят сразу и при каждом изменении, у всех участников
   if (cloud.api.watchSlides) cloud.slidesUnsub = cloud.api.watchSlides(cloud.space, cfg => slidesFromCloud(cfg), () => {});
   // люди пространства и серии проповедей (этап 10, space.js): список авторов и получателей в Telegram, фон по серии
-  if (cloud.api.watchMembers) cloud.peopleUnsub = cloud.api.watchMembers(cloud.space, list => setPeople(list), () => {});
+  // список людей проповеднику закрыт: в «О проповеди» у него один автор — он сам
+  if (isSpeaker()){ const m = cloud.member || {}; setPeople([{ key:myEmail(), email:myEmail(), role:'speaker', firstName:m.firstName || '', lastName:m.lastName || '', tg:'', seenAt:0, seen:false }]); }
+  else if (cloud.api.watchMembers) cloud.peopleUnsub = cloud.api.watchMembers(cloud.space, list => setPeople(list), () => {});
   if (cloud.api.watchSeries) cloud.seriesUnsub = cloud.api.watchSeries(cloud.space, m => setSeriesData(m), () => {});
   if (canSpace()) migrateOps(cloud.space);   // операторы этапа 10.1 → люди с ролью «Оператор» (этап 10.1.2, space.js)
 }
@@ -178,7 +189,7 @@ function renderGate(){
     h('div', { class:'chips' }, other())];
   else if (mode === 'nospaces') body = [
     h('h1', { text:'Пространств пока нет' }),
-    h('p', { class:'gate-text', text:'Вы админ, но в облаке ещё нет ни одного пространства. Заведите первое: у пространства свои презентации, люди и настройки слайдов.' }),
+    h('p', { class:'gate-text', text:'Вы админ, но в облаке ещё нет ни одного пространства. Заведите первое: у пространства свои конспекты, люди и настройки слайдов.' }),
     h('div', { class:'chips' },
       h('button', { type:'button', class:'btn primary', onclick:() => openNewSpace() }, 'Создать пространство'), other())];
   else if (mode === 'error') body = [
@@ -187,7 +198,7 @@ function renderGate(){
     h('div', { class:'chips' },
       h('button', { type:'button', class:'btn primary', onclick:() => { if (cloud.user) cloudUser(cloud.user); else { cloud.started = false; initCloud(); } } }, 'Повторить'))];
   else body = [
-    h('h1', { text:'Презентации' }),
+    h('h1', { text:'Конспекты' }),
     h('div', { class:'chips' }, h('button', { type:'button', class:'btn primary big', onclick:() => cloudSignIn() }, 'Войти через Google')),
     inAppBrowser() ? h('p', { class:'gate-warn', text:'Похоже, страница открыта внутри Telegram или другого приложения. Google не даёт войти отсюда: откройте ссылку в Chrome или Safari.' }) : null];
   // этап 7.6: логотип собирается (~900 мс, один раз при открытии экрана; перерисовка в первую секунду продолжает, а не начинает заново), на фоне живое зерно
@@ -203,14 +214,14 @@ const myEmail = () => (cloud.user ? cloud.user.email : '');
 const ownSermon = d => { d = d || state; return d.cloudOwner == null || d.cloudOwner === myEmail(); };
 function canEditCloud(d){
   if (!cloudOn()) return true;
-  if (cloud.role !== 'preacher') return true;
+  if (!isWriter()) return true;
   d = d || state;
   return ownSermon(d) && !atEditor(d);
 }
 /* Свой конспект автора, который сейчас «У редактора»: смотреть можно, править — нет */
-const authorWaits = d => cloudOn() && cloud.role === 'preacher' && ownSermon(d) && atEditor(d || state);
+const authorWaits = d => cloudOn() && isWriter() && ownSermon(d) && atEditor(d || state);
 /* Почему автор не правит свой конспект: «У редактора» или «Готова» (этап 9.7) */
-const atEditorMsg = d => statusKey((d || state || {}).cloudStatus) === 'ready' ? 'Презентация уже готова: если нужны правки, напишите редактору' : 'Презентация у редактора: если нужны правки, напишите ему';
+const atEditorMsg = d => statusKey((d || state || {}).cloudStatus) === 'ready' ? 'Конспект уже готов: если нужны правки, напишите редактору' : 'Конспект у редактора: если нужны правки, напишите ему';
 const isUnsaved = d => d.updatedAt > (d.savedAt || 0) && (d.blocks.length > 0 || !!d.meta.title);
 
 /* ----- Сохранение ----- */
@@ -225,8 +236,8 @@ function saveSermon(){
 function conflictSheet(remote){
   const when = remote && remote.cloudAt ? fmtTime(remote.cloudAt) : '', by = remote && remote.cloudBy ? ' (' + remote.cloudBy + ')' : '';
   settingsOverlay.innerHTML = '';
-  settingsOverlay.append(h('div', { class:'sheet', role:'dialog', 'aria-label':'Презентацию уже изменили' },
-    h('div', { class:'sheet-head' }, h('div', { class:'sheet-title', text:'Презентацию уже изменили' }), iconBtn('close', 'Закрыть', closeSettings)),
+  settingsOverlay.append(h('div', { class:'sheet', role:'dialog', 'aria-label':'Конспект уже изменили' },
+    h('div', { class:'sheet-head' }, h('div', { class:'sheet-title', text:'Конспект уже изменили' }), iconBtn('close', 'Закрыть', closeSettings)),
     h('p', { class:'hint', style:'font-size:12px;margin-bottom:16px', text:'В облаке есть версия' + (when ? ' от ' + when : '') + by + ', которой нет у вас. Если заменить её вашей, те правки пропадут. Можно сохранить вашу версию отдельной копией или взять облачную, тогда пропадут ваши несохранённые правки. Пока вы не выберете, ваши правки в облако не уходят.' }),
     h('div', { class:'sheet-foot wrap' },
       h('button', { type:'button', class:'btn', onclick:() => { closeSettings(); takeRemote(remote); } }, 'Взять облачную'),
@@ -249,6 +260,7 @@ function copyOf(src, space){
   c.id = uid();
   CLOUD_FIELDS.forEach(k => delete c[k]);
   delete c.lock; delete c.deletedAt; delete c.deletedBy;
+  if (c.settings) delete c.settings.outline;   // копия — уже не тот конспект, который перенесли (moveoutlines.js)
   c.cloudSpace = space;
   c.savedAt = 0; c.updatedAt = Date.now();
   c.blocks.forEach(b => { if (TYPES[b.type] && TYPES[b.type].slide) b.todo = false; });
@@ -278,7 +290,7 @@ function openCopyToSpace(){
   settingsOverlay.innerHTML = '';
   settingsOverlay.append(h('div', { class:'sheet copy-sheet', role:'dialog', 'aria-label':'Копировать в пространство' },
     h('div', { class:'sheet-head' }, h('div', { class:'sheet-title', text:'Копировать в пространство' }), iconBtn('close', 'Закрыть', closeSettings)),
-    h('p', { class:'hint', style:'font-size:12px;margin-bottom:14px', text:'Копия станет вашим черновиком в выбранном пространстве. Эта презентация останется как есть.' }),
+    h('p', { class:'hint', style:'font-size:12px;margin-bottom:14px', text:'Копия станет вашим черновиком в выбранном пространстве. Этот конспект останется как есть.' }),
     h('div', { class:'copy-list' }, others.map(sp => h('button', { type:'button', class:'btn wide', onclick:() => { closeSettings(); copyToSpace(sp.id); } }, ic('dup'), sp.name || sp.id)))));
   settingsOverlay.classList.add('open');
 }
@@ -302,6 +314,7 @@ async function openCloudSermon(id, local, seq){
   try { remote = await cloud.api.get(cloud.space, id); } catch(e){ failed = !/permission-denied/.test((e && e.code) || ''); }
   if (remote && remote.deletedAt) return { missing:true, trashed:true };   // в корзине (этап 9.1): не открывается, пока не вернут
   if (remote) await loadFlags(id);   // отметки «доработать» (с этапа 9.7 их видит и автор)   // «нет прав» — это «нет такой для вас», а не обрыв связи
+  if (remote) await adoptDead(id, remote.lock);   // правку начала вкладка, которой уже нет (lock.js)
   if (seq !== routeSeq) return null;   // пока грузили, человек ушёл на другой экран
   const unsaved = local && isUnsaved(local);
   let pick = null, note = '';
@@ -309,7 +322,8 @@ async function openCloudSermon(id, local, seq){
     if (!local || !unsaved) pick = remote;
     else if (local.cloudAt === remote.cloudAt) pick = local;
     else if (remote.lock && remote.lock.email === myEmail() && remote.lock.at === recallAt(id) && remote.cloudBy === myEmail()) pick = local;   // облачная новее из-за нашей же записи (перезагрузили посреди правки)
-    else pick = confirm('В браузере остались несохранённые правки этой презентации, а в облаке она уже новее. Оставить ваши правки? («Отмена» откроет облачную версию.)') ? local : remote;
+    else if (confirm('В браузере остались несохранённые правки этого конспекта, а в облаке он уже новее. Оставить ваши правки? («Отмена» откроет облачную версию, а ваши правки сохранятся копией.)')) pick = local;
+    else { pick = remote; const c = await rescueCopy(normalize(local)); note = 'Ваши правки — в копии «' + c.title + '»'; if (seq !== routeSeq) return null; }
   } else if (local){ pick = local; if (failed) note = 'Нет связи с облаком: открыта копия из браузера'; }
   if (!pick) return { missing:true, failed };
   const s = applyFlags(normalize(pick));

@@ -18,7 +18,7 @@ function draftList(){
       let d = null;
       try { d = JSON.parse(localStorage.getItem(k)); } catch(e){}
       if (!d || !Array.isArray(d.blocks)) return;
-      d = normalize(d);
+      const by = d.draftBy; d = normalize(d); if (by) d.draftBy = by;
       if (!d.blocks.length && !String(d.meta.title || '').trim()){
         if (!state || state.id !== d.id) { try { localStorage.removeItem(k); } catch(e){} }
         return;
@@ -35,7 +35,7 @@ function rowItem(r){
 }
 /* Что показать на главной: проповеди из облака; если в браузере есть несохранённые правки — их версию (и новые, ещё не записанные) */
 function cloudItems(){
-  const loc = new Map(draftList().filter(d => d.cloudSpace === cloud.space).map(d => [d.id, d]));
+  const loc = new Map(draftList().filter(d => d.cloudSpace === cloud.space && draftMine(d)).map(d => [d.id, d]));
   const items = [];
   if (cloud.list) cloud.list.forEach((r, id) => {
     if (inTrash(r)) return;   // в корзине (этап 9.1): только в окне «Корзина»
@@ -67,14 +67,15 @@ function fmtAgo(ts){
   return d.toLocaleDateString('ru-RU', { day:'numeric', month:'long' });
 }
 
+const newButton = cls => h('button', { type:'button', class:'btn primary' + (cls || ''), onclick:() => newSermon() }, ic('plus'), 'Новый конспект');
 function renderHome(){
   homeBg();   // фон — постоянный узел в body (motion.js)
   mainEl.append(h('div', { class:'home' },
     h('div', { class:'home-top' },
-      h('h1', { text:'Презентации' }),
+      h('h1', { text:'Конспекты' }),
       h('div', { class:'grow' }),
       h('span', { id:'home-trash' }),   // «Корзина · N» (этап 9.1): только когда в ней что-то есть
-      newButton(' big')),   // «Пустая» / «Из конспекта» (fromoutline.js, этап 11.4)
+      newButton(' big')),
     h('div', { id:'home-list' })));
   layoutWall();   // стена слайдов на фоне — разложить, когда она уже на странице (motion.js)
   renderHomeList();
@@ -83,7 +84,7 @@ function renderHome(){
 /* ----- Список: одна таблица и фильтры (этап 7.7; сортировка по заголовкам убрана на этапе 7.8 — порядок всегда по дате) -----
    Колонки и фильтры описаны таблицами HOME_COLS и homeFilters. Колонка «Серия» и фильтр по серии (этап 10) — только
    в пространстве, где есть серии (кроме «Свободной темы»). Выбор фильтров хранится в этом браузере (swp-home-view), без облака. */
-const STATUS_ORDER = { draft:0, submitted:1, work:2, ready:3 };   // «Черновик → Готова к вёрстке → У редактора → Презентация готова»
+const STATUS_ORDER = { draft:0, submitted:1, work:2, ready:3 };   // «Черновик → Готова к вёрстке → У редактора → Конспект готов»
 const HOME_VIEW_DEFAULT = { f:{ date:'all', from:'', to:'', author:'', series:'', status:[] } };   // series: '' — все, '-' — «Свободная тема», иначе id
 let homeView = (() => {
   let v = null; try { v = JSON.parse(LS.get('swp-home-view') || 'null'); } catch(e){}
@@ -138,8 +139,9 @@ function renderHomeList(){
   const tb = $('#home-trash'); if (tb){ tb.innerHTML = ''; const b = trashButton(); if (b) tb.append(b); }
   box.innerHTML = '';
   if (cloud.listError) box.append(h('p', { class:'hint home-warn', text:cloud.listError }));
+  const mv = moveNote(); if (mv) box.append(mv);   // прежние «Конспекты» перенеслись не все (moveoutlines.js)
   // ждём список из облака — серые заготовки строк; пришёл — таблица проявляется (этап 7.6). Пустой список — обычный пустой экран
-  const waiting = !cloud.list && !cloud.listError;
+  const waiting = (!cloud.list && !cloud.listError) || (MOVE.busy && cloud.list && !cloud.list.size);   // прежние конспекты переносятся — список ещё не пуст
   box.classList.remove('reveal');
   if (!waiting && MOTION.skel){ void box.offsetWidth; box.classList.add('reveal'); }
   MOTION.skel = waiting;
@@ -147,8 +149,8 @@ function renderHomeList(){
   const all = cloudItems(), q = homeQuery.trim().toLowerCase().replace(/ё/g, 'е');
   if (!all.length){
     box.append(h('div', { class:'empty' },
-      h('div', { class:'empty-title', text:'Пока нет ни одной презентации' }),
-      h('p', { class:'hint', text:'Нажмите «Новая презентация», чтобы начать первую.' }),
+      h('div', { class:'empty-title', text:'Пока нет ни одного конспекта' }),
+      h('p', { class:'hint', text:'Нажмите «Новый конспект», чтобы начать первый.' }),
       h('div', { class:'chips' }, newButton())));
     return;
   }
@@ -162,7 +164,7 @@ function renderHomeList(){
       h('p', { class:'hint', text:why + (filtersOn() ? ' Попробуйте сбросить фильтры.' : ' Проверьте, как написано, или поищите по автору и месту Писания.') }),
       filtersOn() ? h('div', { class:'chips' }, h('button', { type:'button', class:'btn', onclick:() => resetHomeFilters() }, 'Сбросить фильтры')) : null));
   } else {
-    box.append(h('div', { class:'ptable' + (hasSeries() ? ' has-series' : ''), role:'table', 'aria-label':'Презентации' },
+    box.append(h('div', { class:'ptable' + (hasSeries() ? ' has-series' : ''), role:'table', 'aria-label':'Конспекты' },
       h('div', { class:'srow shead', role:'row' }, homeCols().map(c => homeHead(c)), h('span', { role:'columnheader', 'aria-label':'Действия' })),
       list.map(sermonRow)));
   }
@@ -191,7 +193,7 @@ function homeFilters(all){
   const authorSel = sel('Автор', f.author, [['', 'Все авторы']].concat([...authors].sort((a, b) => a[0].localeCompare(b[0], 'ru')).map(([k, n]) => [k, n])), v => set('author', v));
   const stat = h('div', { class:'hf-status', role:'group', 'aria-label':'Статус' }, STATUS_KEYS.map(k => {
     const on = f.status.includes(k);
-    return h('button', { type:'button', class:'hf-chip st-' + k + (on ? ' on' : ''), 'aria-pressed':String(on), title:on ? 'Убрать из фильтра' : 'Показать презентации с этим статусом (можно выбрать несколько)',
+    return h('button', { type:'button', class:'hf-chip st-' + k + (on ? ' on' : ''), 'aria-pressed':String(on), title:on ? 'Убрать из фильтра' : 'Показать конспекты с этим статусом (можно выбрать несколько)',
       onclick:() => set('status', on ? f.status.filter(x => x !== k) : STATUS_KEYS.filter(x => x === k || f.status.includes(x))) }, STATUS_LABELS[k]);
   }));
   const reset = filtersOn() ? h('button', { type:'button', class:'btn ghost small hf-reset', onclick:() => resetHomeFilters() }, ic('close'), 'Сбросить') : null;
@@ -225,7 +227,7 @@ function sermonRow(d){
 
 /* Черновик, которого в облаке нет (новая проповедь, не успевшая сохраниться): лежит только в этом браузере */
 function deleteDraft(d){
-  const t = d.meta.title ? '«' + d.meta.title + '»' : 'этой презентации';
+  const t = d.meta.title ? '«' + d.meta.title + '»' : 'этого конспекта';
   if (!confirm('Удалить черновик ' + t + '? В облаке его нет, он пропадёт совсем.')) return;
   try { localStorage.removeItem('swp-sermon:' + d.id); if (LS.get('swp-sermon:last') === d.id) localStorage.removeItem('swp-sermon:last'); } catch(e){}
   if (ed.id === d.id) resetCloud();

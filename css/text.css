@@ -1,4 +1,4 @@
-/* Вкладка «Текст» (этап 11.6; js/texttab.js). Сам лист и «Мои презентации» — outlines/sheet.css, общие с «Конспектами».
+/* Вкладка «Текст» (этап 11.6; js/texttab.js). Сам лист и «Мои конспекты» — css/sheet.css.
    Здесь — страница во всю высоту окна, шапка и слайды справа. Образец — docs/mockups/11/unified/ */
 html.ed,html.ed body{height:100%;overflow:hidden}
 html.ed #app{position:fixed;left:0;right:0;top:var(--vt,0px);height:var(--vh,100vh);display:flex;flex-direction:column}
@@ -75,5 +75,5 @@ html.ed:not([data-cols="0"]) .cols.olp .paper{max-width:900px;min-height:calc(10
 .menu .theme-g [aria-checked=true]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.2)}
 @media (prefers-reduced-motion:reduce){.pv svg{transition:none}}
 
-/* Заготовка, пока презентация открывается дольше 300 мс */
+/* Заготовка, пока конспект открывается дольше 300 мс */
 .sk-text.sk-sv{display:grid;align-content:start;gap:18px;width:min(760px, 100% - 40px);height:auto;margin:60px auto}

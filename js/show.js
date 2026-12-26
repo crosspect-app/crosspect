@@ -49,7 +49,7 @@ async function showScreens(){
 async function showOpen(fromSelected, how){
   if (showOn() || SHOW.opening || screen !== 'sermon' || !state) return;
   const list = showSlides();
-  if (!list.length){ toast('В презентации нет слайдов для показа'); return; }
+  if (!list.length){ toast('В конспекте нет слайдов для показа'); return; }
   let pop = null;
   if (how === 'win'){   // окно — сразу, пока действует нажатие
     pop = window.open('', 'crosspect-show', 'popup,width=960,height=540');
@@ -372,7 +372,7 @@ function showKey(e, w){
 /* Клавиши — до всех остальных обработчиков страницы (capture) */
 document.addEventListener('keydown', e => {
   if (!showOn()){
-    if (e.key === 'F5' && !e.ctrlKey && !e.metaKey && !e.altKey && screen === 'sermon' && state){
+    if (e.key === 'F5' && !e.ctrlKey && !e.metaKey && !e.altKey && screen === 'sermon' && state && !isSpeaker()){
       e.preventDefault(); e.stopImmediatePropagation();
       if (!e.repeat) showOpen(e.shiftKey);
     }

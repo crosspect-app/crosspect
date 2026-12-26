@@ -11,6 +11,8 @@ const pad = n => (n < 10 ? '0' : '') + n;
    Узкое окно браузера на компьютере с мышью — не телефон: стена и всё про скорость там как на широком экране */
 const PHONE_MQ = '(hover:none) and (pointer:coarse) and (max-width:760px)';
 const isPhone = () => window.matchMedia(PHONE_MQ).matches;
+/* Телефон в любом положении (этап 11.8): на нём только «Текст». Планшет — нет: у него меньшая сторона больше */
+const onPhone = () => isPhone() || window.matchMedia('(hover:none) and (pointer:coarse) and (max-height:500px)').matches;
 
 function h(tag, props){
   const el = document.createElement(tag);

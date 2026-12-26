@@ -1,12 +1,13 @@
 'use strict';
 
-/* ========= «Конспекты»: модель (этап 11.2) =========
-   Конспект (так его отдаёт js/cloud-api.mjs: watchOutline, outline):
-     { id, space, v, title, date:'2026-12-27', firstName, lastName, status:'work' | 'ready', rows:[…], owner, rev, createdAt, updatedAt, deletedAt }
-   rows — строки листа по порядку. У каждой id и type; типы и поля — те же, что у блоков презентации (js/model.js): из строки
+/* ========= Строки листа (этапы 11.2 и 11.8) =========
+   Вкладка «Текст» показывает блоки проповеди строками (js/textrows.js). До этапа 11.8 такие строки лежали в базе сами — в прежних «Конспектах»:
+     { id, title, date:'2026-12-27', firstName, lastName, status:'work' | 'ready', rows:[…], owner, rev, updatedAt, deletedAt, movedTo }
+   normOutline, olContent и olMerge нужны только их переносу (js/moveoutlines.js).
+   rows — строки листа по порядку. У каждой id и type; типы и поля — те же, что у блоков конспекта (js/model.js): из строки
    собирается блок того же вида (этап 11.4). Первая строка — всегда заставка: её нет — normOutline добавит, база без неё не примет.
      splash                                  название, имя и дата — из самого конспекта
-     text       text                         обычный текст: в презентации — «Текст к слайду» слайда выше
+     text       text                         обычный текст: в конспекте — «Текст к слайду» слайда выше
      scripture  lang, book, chapter, sel:[стихи], verses:[{ num, text }]     lang — перевод (LANGS в js/refs.js), book — 1–66
      thesis     text                         переносы строк — \n
      quote      text, first, last            автор: имя и фамилия отдельно
@@ -23,7 +24,6 @@ const OL_FIELDS = {
   splash:{}, text:{ text:'' }, thesis:{ text:'' }, video:{ text:'', url:'' }, free:{ text:'' }, note:{ text:'' }, quote:{ text:'', first:'', last:'' },
   image:{ text:'', imageId:'', w:0, h:0, file:'' }, scripture:{ lang:'ru', book:0, chapter:0, sel:[], verses:[] }
 };
-const OL_STATUS = { work:'В работе', ready:'Готово' };
 
 const olRow = (type, fields) => normRow(Object.assign({ id:uid(), type }, fields));
 function normRow(r){
@@ -74,11 +74,7 @@ function olMerge(base, mine, theirs){
   }
   return Object.assign(out, { rows });
 }
-/* Строки нового конспекта: заставка и пустая строка под ней */
-const olNewRows = () => [olRow('splash'), olRow('text')];
-
 const olName = o => [o.firstName, o.lastName].map(x => String(x || '').trim()).filter(Boolean).join(' ');
-const olTitle = o => String(o.title || '').trim() || 'Без названия';
 /* «Вс, 27 декабря»; другой год — с годом */
 function olDay(s){
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');

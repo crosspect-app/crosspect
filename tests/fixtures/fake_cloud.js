@@ -35,6 +35,11 @@
   };
   const live = (db, l) => !!l && Date.now() < l.beat + ((db.space.settings || {}).lockMinutes || 10) * 60000;
   const fail = (code, message, extra) => Object.assign(new Error(message || code), { code }, extra);
+  const brk = name => {
+    offline();
+    const [f, n] = (localStorage.getItem('fake-break') || '').split(':');
+    if (f === name){ if (+n > 0) localStorage.setItem('fake-break', f + ':' + (n - 1)); else throw fail('unavailable', 'offline'); }
+  };
   const offline = () => { if (localStorage.getItem('fake-offline') === '1') throw fail('unavailable', 'offline'); };
   const me = () => JSON.parse(localStorage.getItem('fake-user') || 'null');
   let rootDb = null;   // корень базы для проверки админа, пока функция работает с одним пространством
@@ -48,24 +53,12 @@
   const authorBlocked = (db, email, r, status) => !isEditor(db, email) && (atEditor(r) || (status != null && !(r && r.status === status) && !['draft', 'submitted'].includes(status)));   // прежний статус оставить можно
   function notify(){ listeners.forEach(f => { try { f(); } catch(e){} }); }   // слушатель удалённого пространства молчит, как в Firestore
   window.addEventListener('storage', e => { if (e.key === KEY) notify(); });   // «база» общая у всех вкладок этого браузера: чужая запись доходит и сюда
-  /* «Конспекты» (этап 11.2) */
-  const canOutline = (x, email) => isAdmin(email) || ['admin', 'editor', 'preacher', 'speaker'].includes((x.members[email] || {}).role);
-  const olReadable = (x, o) => { const u = me(); return !!(u && o && canOutline(x, u.email) && (o.owner === u.email || (o.status === 'ready' && !o.deletedAt && isEditor(x, u.email)))); };
-  const olView = (x, o, sum) => Object.assign(JSON.parse(JSON.stringify(o)), { space:x.space.id, deletedAt:o.deletedAt || 0 }, sum ? { rows:null } : {});
-  const olWrite = async (space, id, change) => {
-    offline();
-    const db = load(), x = S(db, space), u = me(), cur = (x.outlines || {})[id];
-    if (!u || !cur || cur.owner !== u.email || !canOutline(x, u.email)) throw fail('missing', 'Конспекта нет');
-    const upd = change(cur, x);
-    if (upd){
-      const at = tick(db);
-      if (upd.updatedAt) upd.updatedAt = at;
-      Object.assign(cur, upd, { rev:cur.rev + 1 });
-      if (!cur.deletedAt) delete cur.deletedAt;
-      store(db); notify();
-    }
-    return olView(x, cur);
-  };
+  /* Проповедник (этап 11.8) видит только своё: проповеди, сводки; людей — нет */
+  const speaker = db => { const u = me(); return !!u && !isAdmin(u.email) && (db.members[u.email] || {}).role === 'speaker'; };
+  const seen = (db, r) => !!r && (!speaker(db) || r.owner === me().email);
+  /* Прежние «Конспекты» (этап 11.2; с 11.8 — только перенос): свои */
+  const olView = (x, o, sum) => Object.assign(JSON.parse(JSON.stringify(o)), { space:x.space.id, deletedAt:o.deletedAt || 0, movedTo:o.movedTo || '' }, sum ? { rows:null } : {});
+  const olMine = o => { const u = me(); return !!(u && o && o.owner === u.email); };
   window.fakeCloud = {   // для тестов: «другой человек» правит базу напрямую
     db: load, put(db){ store(db); notify(); },
     calls: { save:0, lock:0, beat:0, release:0, flags:0, list:0 },
@@ -89,8 +82,9 @@
       if (!u || !isAdmin(u.email)) throw fail('permission-denied', 'Missing or insufficient permissions');
       return allSp(db).map(x => ({ id:x.space.id, name:x.space.name, settings:x.space.settings || {} }));
     },
-    listen(space, restrict, onList){
+    listen(space, restrict, onList, onError){
       calls.list++;
+      if (!restrict && speaker(S(load(), space))){ setTimeout(() => onError(denied()), 0); return () => {}; }
       const f = () => { const x = S(load(), space); onList(Object.values(x.sermons).filter(r => !restrict || r.owner === restrict).sort((a, b) => b.updatedAt - a.updatedAt).map(r => row(x, r)), false); };
       listeners.add(f); setTimeout(f, 0); return () => listeners.delete(f);
     },
@@ -98,18 +92,18 @@
       const f = () => { const x = S(load(), space), r = x.sermons[id]; onDoc(r ? view(x, r) : null, { fromCache:false }); };
       listeners.add(f); setTimeout(f, 0); return () => listeners.delete(f);
     },
-    async get(space, id){ const x = S(load(), space), r = x.sermons[id]; return r ? view(x, r) : null; },
+    async get(space, id){ const x = S(load(), space), r = x.sermons[id]; if (r && !seen(x, r)) throw denied(); return r ? view(x, r) : null; },
     async save(space, s, who, opts){
-      calls.save++; offline();
+      calls.save++; brk('save');
       if (localStorage.getItem('fake-quota') === '1') throw fail('resource-exhausted', 'База на сегодня исчерпала бесплатный лимит, заработает около 9:00. Изменения сохранены в этом браузере.');   // дневной запас базы исчерпан
       opts = opts || {};
       const db = load(), x = S(db, space), cur = x.sermons[s.id], L = opts.lock || null, my = who.email;
       if (authorBlocked(x, my, cur && (s.cloudAt || opts.force) ? cur : null, opts.status)) throw denied();
-      if (cur && cur.deletedAt) throw fail('trashed', 'Презентация в корзине', { remote:view(x, cur) });
+      if (cur && cur.deletedAt) throw fail('trashed', 'Конспект в корзине', { remote:view(x, cur) });
       const body = JSON.parse(JSON.stringify({ v:s.v, meta:s.meta, settings:s.settings, blocks:(s.blocks || []).map(b => { const c = Object.assign({}, b); delete c.todo; delete c.done; return c; }) }));   // как content() в cloud-api.mjs
       if (cur && (s.cloudAt || opts.force)){
         const l = cur.lock || null, held = !!(L && L.at && l && l.email === my && l.at === L.at);
-        if (L && l && !held && live(x, l)) throw fail('lost-lock', 'Проповедь сейчас правит другой', { lock:l, remote:view(x, cur) });
+        if (L && l && !held && live(x, l)) throw fail('lost-lock', 'Конспект сейчас правит другой', { lock:l, remote:view(x, cur) });
         const ownLater = held && cur.updatedAt >= l.at && cur.updatedBy === my;
         if (!opts.force && cur.updatedAt !== s.cloudAt && !ownLater) throw fail('conflict', 'В облаке проповедь успели изменить', { remote:view(x, cur) });
         const at = tick(db);
@@ -130,7 +124,7 @@
       opts = opts || {};
       const db = load(), x = S(db, space), cur = x.sermons[id], my = who.email;
       if (!cur) throw fail('missing', 'Этой проповеди уже нет в облаке');
-      if (cur.deletedAt) throw fail('trashed', 'Презентация в корзине');
+      if (cur.deletedAt) throw fail('trashed', 'Конспект в корзине');
       if (authorBlocked(x, my, cur)) throw denied();
       const l = cur.lock || null, same = !!(l && l.email === my && opts.at && l.at === opts.at);
       if (l && !same && live(x, l)){
@@ -189,7 +183,8 @@
       store(db); notify();
     },
     /* Люди (этапы 10 и 10.1.2): ключ — почта или p-<случайный> (без почты); правят админ и редактор; оператор — не участник */
-    watchMembers(space, onList){
+    watchMembers(space, onList, onError){
+      if (speaker(S(load(), space))){ setTimeout(() => onError(denied()), 0); return () => {}; }
       const f = () => { const x = S(load(), space); onList(Object.keys(x.members).map(key => { const m = x.members[key];
         return { key, email:m.email || (key.includes('@') ? key : ''), role:m.role === 'admin' ? 'editor' : m.role === 'claude' ? 'operator' : m.role, firstName:m.firstName || '', lastName:m.lastName || '',
           tg:m.tg || '', seenAt:m.seenAt || 0, seen:!!m.seenAt }; })); };
@@ -262,15 +257,15 @@
     async spaceUsage(space){
       const x = S(load(), space), series = {};
       Object.values(x.sermons).forEach(r => { const id = r.meta && r.meta.series; if (id) series[id] = (series[id] || 0) + 1; });
-      return { sermons:Object.keys(x.sermons).length, series, outlines:Object.keys(x.outlines || {}).length };
+      return { sermons:Object.keys(x.sermons).length, series, outlines:Object.values(x.outlines || {}).filter(o => !o.movedTo).length };
     },
     async deleteSpace(space){
       calls.delSpace = (calls.delSpace || 0) + 1; offline();
       const db = load(), x = S(db, space), u = me();
       if (!u || !isAdmin(u.email)) throw denied();
       const n = Object.keys(x.sermons).length;
-      if (n) throw fail('not-empty', 'В пространстве есть презентации', { count:n });
-      const ols = Object.keys(x.outlines || {}).length;
+      if (n) throw fail('not-empty', 'В пространстве есть конспекты', { count:n });
+      const ols = Object.values(x.outlines || {}).filter(o => !o.movedTo).length;
       if (ols) throw fail('not-empty', 'В пространстве есть конспекты', { count:0, outlines:ols });
       if (x === db){ db.space = null; db.members = {}; db.series = {}; delete db.slides; delete db.seriesImages; }   // первое пространство лежит в корне
       else delete db.spaces[space];
@@ -355,7 +350,7 @@
     /* Картинки конспекта (этап 10.9.1): x.slideImages[id конспекта][id картинки] = { img (base64), w, h, updatedBy };
        читает тот, кто видит конспект; пишет тот, кто его правит (не из корзины). calls.slideImage — сколько раз качали */
     async putSlideImage(who, space, id, img, bytes, w, h){
-      calls.putSlideImage = (calls.putSlideImage || 0) + 1; offline();
+      calls.putSlideImage = (calls.putSlideImage || 0) + 1; brk('putSlideImage');
       const db = load(), x = S(db, space), cur = x.sermons[id], my = who.email;
       if (!cur || cur.deletedAt || (!isEditor(x, my) && (cur.owner !== my || atEditor(cur)))) throw denied();
       if (bytes.length > 921600 || !/^[a-z0-9-]{1,60}$/.test(img)) throw fail('invalid-argument', 'bad image');
@@ -426,9 +421,9 @@
     async shareOn(space, id, who, key, snapshot){
       calls.shareOn = (calls.shareOn || 0) + 1; offline();
       const db = load(), x = S(db, space), cur = x.sermons[id], my = who.email;
-      if (!cur) throw fail('missing', 'Этой презентации уже нет в облаке');
+      if (!cur) throw fail('missing', 'Этого конспекта уже нет в облаке');
       const l = cur.lock || null;
-      if (l && l.email !== my && live(x, l)) throw fail('locked', 'Презентацию сейчас правят', { lock:l });
+      if (l && l.email !== my && live(x, l)) throw fail('locked', 'Конспект сейчас правят', { lock:l });
       if (!isEditor(x, my) && (cur.owner !== my || atEditor(cur))) throw denied();
       db.shares = db.shares || {};
       const at = tick(db), used = cur.shareKey || key;
@@ -440,10 +435,10 @@
     async shareOff(space, id, who){
       calls.shareOff = (calls.shareOff || 0) + 1; offline();
       const db = load(), x = S(db, space), cur = x.sermons[id], my = who.email;
-      if (!cur) throw fail('missing', 'Этой презентации уже нет в облаке');
+      if (!cur) throw fail('missing', 'Этого конспекта уже нет в облаке');
       if (!cur.shareKey) return view(x, cur);
       const l = cur.lock || null;
-      if (l && l.email !== my && live(x, l)) throw fail('locked', 'Презентацию сейчас правят', { lock:l });
+      if (l && l.email !== my && live(x, l)) throw fail('locked', 'Конспект сейчас правят', { lock:l });
       if (!isEditor(x, my) && (cur.owner !== my || atEditor(cur))) throw denied();
       if (db.shares) delete db.shares[cur.shareKey];
       delete cur.shareKey; Object.assign(cur, { updatedAt:tick(db), updatedBy:my });
@@ -461,11 +456,11 @@
     async trash(space, id, who){
       calls.trash = (calls.trash || 0) + 1; offline();
       const db = load(), x = S(db, space), cur = x.sermons[id], my = who.email;
-      if (!cur) throw fail('missing', 'Этой презентации уже нет в облаке');
+      if (!cur) throw fail('missing', 'Этого конспекта уже нет в облаке');
       if (cur.deletedAt) return { shareKey:cur.shareKey || '' };
       if (!isEditor(x, my) && (cur.owner !== my)) throw denied();
       const l = cur.lock || null;
-      if (l && l.email !== my && live(x, l)) throw fail('locked', 'Презентацию сейчас правят', { lock:l });
+      if (l && l.email !== my && live(x, l)) throw fail('locked', 'Конспект сейчас правят', { lock:l });
       if (cur.shareKey && db.shares) delete db.shares[cur.shareKey];   // снимок уходит, ключ остаётся
       Object.assign(cur, { deletedAt:Date.now(), deletedBy:my, lock:null });
       store(db); notify(); return { shareKey:cur.shareKey || '' };
@@ -473,7 +468,7 @@
     async restore(space, id){
       calls.restore = (calls.restore || 0) + 1; offline();
       const db = load(), x = S(db, space), cur = x.sermons[id], u = me();
-      if (!cur) throw fail('missing', 'Этой презентации уже нет в облаке');
+      if (!cur) throw fail('missing', 'Этого конспекта уже нет в облаке');
       if (!cur.deletedAt) return view(x, cur);
       if (!u || (!isEditor(x, u.email) && (cur.owner !== u.email))) throw denied();
       delete cur.deletedAt; delete cur.deletedBy;
@@ -505,67 +500,23 @@
       if (!cur || !u || (!isEditor(x, u.email) && cur.owner !== u.email)) throw denied();
       return JSON.parse(JSON.stringify((x.versions || {})[id] || []));
     },
-    /* «Конспекты» (этап 11.2): x.outlines[id] = { …, rows, owner, rev, deletedAt }; картинки — x.outlineImages[id][img].
-       Права — как в правилах: правит только владелец, чужой виден редактору и админу, когда он «Готово» и не в корзине */
-    watchOutlines(space, owner, onList, onError){
-      calls.outlines = (calls.outlines || 0) + 1;
-      const f = () => {
-        const x = S(load(), space), u = me();
-        if (!u || !canOutline(x, u.email) || (owner !== u.email && !isEditor(x, u.email))){ if (onError) onError(denied()); return; }
-        onList(Object.values(x.outlines || {}).filter(o => !owner || o.owner === owner).map(o => olView(x, o, true)), { fromCache:false });
-      };
-      listeners.add(f); setTimeout(f, 0); return () => listeners.delete(f);
-    },
-    watchOutline(space, id, onDoc, onError){
-      const f = () => { const x = S(load(), space), o = (x.outlines || {})[id]; if (olReadable(x, o)) onDoc(olView(x, o), { fromCache:false }); else if (onError) onError(denied()); };
-      listeners.add(f); setTimeout(f, 0); return () => listeners.delete(f);
-    },
-    async outline(space, id){ const x = S(load(), space), o = (x.outlines || {})[id]; return olReadable(x, o) ? olView(x, o) : null; },
-    async createOutline(space, who, o){
-      calls.createOutline = (calls.createOutline || 0) + 1; offline();
-      const db = load(), x = S(db, space);
-      if (!canOutline(x, who.email) || !o.title || !/^\d{4}-\d\d-\d\d$/.test(o.date) || !o.rows.length || o.rows[0].type !== 'splash') throw denied();
-      const at = tick(db), id = 'ol' + db.clock;
-      x.outlines = x.outlines || {};
-      x.outlines[id] = Object.assign(JSON.parse(JSON.stringify(o)), { id, v:o.v || 1, status:'work', owner:who.email, rev:1, createdAt:at, updatedAt:at });
-      store(db); notify(); return id;
-    },
-    async saveOutline(space, o, base, opts){
-      calls.saveOutline = (calls.saveOutline || 0) + 1;
-      return olWrite(space, o.id, (cur, x) => {
-        if (cur.deletedAt) throw fail('trashed', 'Конспект в корзине');
-        const f = {}; ['v', 'title', 'date', 'firstName', 'lastName', 'status', 'rows'].forEach(k => { f[k] = JSON.parse(JSON.stringify(o[k])); });
-        if (cur.rev !== base && !(opts && opts.force)){
-          if (Object.keys(f).every(k => JSON.stringify(f[k]) === JSON.stringify(cur[k]))) return null;
-          throw fail('conflict', 'Конспект изменён на другом устройстве', { remote:olView(x, cur) });
-        }
-        return Object.assign(f, { updatedAt:1 });
-      });
-    },
-    async setOutlineStatus(space, id, status){
-      return olWrite(space, id, cur => { if (cur.deletedAt) throw fail('trashed', 'Конспект в корзине'); return cur.status === status ? null : { status, updatedAt:1 }; });
-    },
-    async trashOutline(space, id){ return olWrite(space, id, cur => cur.deletedAt ? null : { deletedAt:Date.now() }); },
-    async restoreOutline(space, id){ return olWrite(space, id, cur => cur.deletedAt ? { deletedAt:0 } : null); },
-    async removeOutline(space, id){
-      calls.removeOutline = (calls.removeOutline || 0) + 1; offline();
-      const db = load(), x = S(db, space), u = me(), cur = (x.outlines || {})[id];
-      if (!u || !cur || cur.owner !== u.email || !cur.deletedAt) throw denied();
-      delete x.outlines[id]; if (x.outlineImages) delete x.outlineImages[id];
-      store(db); notify();
-    },
-    async putOutlineImage(space, id, img, bytes, w, h){
-      offline(); const db = load(), x = S(db, space), u = me(), cur = (x.outlines || {})[id];
-      if (!u || !cur || cur.owner !== u.email || cur.deletedAt) throw denied();
-      x.outlineImages = x.outlineImages || {}; const m = x.outlineImages[id] = x.outlineImages[id] || {};
-      if (m[img]) throw denied();
-      m[img] = { img:toB64(bytes), w, h }; store(db);
-    },
+    /* Перенос прежних «Конспектов» (этап 11.8): x.outlines[id] = { …, rows, owner, rev, deletedAt, movedTo }; картинки — x.outlineImages[id][img] (base64).
+       localStorage['fake-break'] = '<функция>:<раз>' — оборвать перенос: функция ответит «нет сети» после стольких удачных вызовов */
+    async myOutlines(space, who){ calls.myOutlines = (calls.myOutlines || 0) + 1; brk('myOutlines'); const x = S(load(), space); return Object.values(x.outlines || {}).filter(o => o.owner === who.email).map(o => olView(x, o, true)); },
+    async mySermons(space, who){ offline(); const x = S(load(), space); return Object.values(x.sermons).filter(r => r.owner === who.email).map(r => row(x, r)); },
+    async getFresh(space, id){ brk('getFresh'); const x = S(load(), space), r = x.sermons[id]; return seen(x, r) ? JSON.parse(JSON.stringify(view(x, r))) : null; },
+    async outline(space, id){ brk('outline'); const x = S(load(), space), o = (x.outlines || {})[id]; return olMine(o) ? olView(x, o) : null; },
     async outlineImage(space, id, img){
       offline(); const x = S(load(), space), r = ((x.outlineImages || {})[id] || {})[img];
-      if (!olReadable(x, (x.outlines || {})[id])) throw denied();
+      if (!olMine((x.outlines || {})[id])) throw denied();
       return r ? { bytes:fromB64(r.img), w:r.w, h:r.h } : null;
     },
-    async removeOutlineImage(space, id, img){ offline(); const db = load(), x = S(db, space); delete ((x.outlineImages || {})[id] || {})[img]; store(db); },
+    async markOutline(space, id, to){
+      calls.markOutline = (calls.markOutline || 0) + 1; brk('markOutline');
+      const db = load(), x = S(db, space), o = (x.outlines || {})[id];
+      if (!olMine(o)) throw denied();
+      if (o.movedTo) return o.movedTo;
+      o.movedTo = to; o.rev++; store(db); notify(); return to;
+    },
   };
 })();

@@ -1098,7 +1098,7 @@ describe('проповедник в форме и перенос прежних 
     await S.restore('sp1', 'spk1');
     await S.trash('sp1', 'spk1', who, {});
     await S.remove('sp1', 'spk1');
-    for (const p of ['sermons/spk1', 'summaries/spk1', 'sermons/spk1/slideImages/p1']) assert.equal(await raw('spaces/sp1/' + p), null, p);
+    for (const p of ['sermons/spk1', 'summaries/spk1']) assert.equal(await raw('spaces/sp1/' + p), null, p);
   });
   test('перенос: свои конспекты с сервера, пометка один раз, оригинал цел; чужие не видны', async () => {
     await seed('o1'); await seed('o2', { status: 'ready', deletedAt: F.Timestamp.now() }); await seed('o3', { owner: 'petr@x.pl' });

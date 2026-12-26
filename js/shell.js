@@ -10,7 +10,7 @@ const mainEl = h('main', { class:'app-main', id:'main' });
 const menuItem = (icon, label, fn, off, cls) => h('button', { type:'button', class:cls || null, disabled:!!off, title:off || null, onclick:() => { closeMenu(); fn(); } }, ic(icon), label);   // off — почему пункт неактивен
 const menuEl = h('div', { class:'menu', id:'menu' });
 /* Меню зависит от экрана: выгрузка — только внутри проповеди; «Настройки слайдов» — только админу и редактору.
-   Открыть файл в форме нельзя (с этапа 8 проповеди только в облаке). «Новая презентация» и «Скачать файл» из меню убраны (этап 9.2):
+   Открыть файл в форме нельзя (с этапа 8 проповеди только в облаке). «Новый конспект» и «Скачать файл» из меню убраны (этап 9.2):
    новый конспект делает кнопка на списке, копии базы — ночной бэкап */
 function fillMenu(){
   menuEl.innerHTML = '';
@@ -22,23 +22,22 @@ function fillMenu(){
     menuItem('undo', 'Отменить', () => undo(), canUndo() ? '' : 'Нечего отменять', 'only-sm'),
     menuItem('redo', 'Вернуть', () => redo(), canRedo() ? '' : 'Нечего возвращать', 'only-sm'),
     h('div', { class:'menu-sep only-sm' }));
-  if (outlineTodoOn()) menuEl.append(menuItem('check', 'Что доделать', () => openOutlineTodo()), h('div', { class:'menu-sep' }));   // этап 11.4, fromoutline.js
   if (screen === 'sermon' && state){   // этап 9.7: копии — всем, кто видит конспект; история — тем, кто может его править
     menuEl.append(menuItem('dup', 'Сделать копию', () => saveAsCopy({ keep:true })),
       menuItem('dup', 'Копировать в пространство…', () => openCopyToSpace(), multiSpace() ? '' : 'У вас одно пространство'));
     if (canHistory()) menuEl.append(menuItem('undo', 'История', () => openHistory()));
   }
   if (screen === 'sermon' && view === 'slides' && state && state.blocks.length) menuEl.append(h('div', { class:'menu-sep' }), menuItem('search', 'Найти и заменить', () => findOpen()));   // этап 9.6; то же — Ctrl+F
-  if (screen === 'sermon' && state) menuEl.append(h('div', { class:'menu-sep' }), menuItem('play', 'Показ', () => showOpen(true)));   // F5 — с первого слайда, Shift+F5 — с выбранного
-  if (screen === 'sermon' && state && !isPhone()) menuEl.append(   // этап 10.9.5: показ на проекторе там, где браузер не выводит его на второй экран сам
+  if (screen === 'sermon' && state && !isSpeaker()) menuEl.append(h('div', { class:'menu-sep' }), menuItem('play', 'Показ', () => showOpen(true)));   // F5 — с первого слайда, Shift+F5 — с выбранного
+  if (screen === 'sermon' && state && !isSpeaker() && !onPhone()) menuEl.append(   // этап 10.9.5: показ на проекторе там, где браузер не выводит его на второй экран сам
     h('button', { type:'button', title:'Слайды откроются в отдельном окне, пульт — здесь. Окно перетащите на проектор и нажмите в нём F', onclick:() => { closeMenu(); showOpen(true, 'win'); } }, ic('play'), 'Показ в отдельном окне'));
   if (screen === 'sermon') menuEl.append(   // этап 10.1.3: «Экспорт» — JPEG, PowerPoint, PDF; «Поделиться» — ссылка (тем, кто правит) и PDF
     h('div', { class:'menu-sep' }),
-    menuItem('save', 'Экспорт', () => openExport()),
+    isSpeaker() ? '' : menuItem('save', 'Экспорт', () => openExport()),   // проповеднику — PDF в «Поделиться»
     menuItem('share', 'Поделиться', () => openShare(), '', 'only-sm'));   // на компьютере — кнопка в шапке
   if (screen === 'sermon' && view === 'text') menuEl.append(h('div', { class:'menu-sep' }), themeItems());   // светлая и тёмная — у вкладки «Текст» (этап 11.6)
   const resetItem = screen === 'sermon' && view === 'slides' && wideScreen();   // «Сбросить настройки экрана» — ширина и порядок панелей; стоит сразу под «Настройки слайдов»
-  if (canEditSlidesCfg()) menuEl.append(h('div', { class:'menu-sep' }),
+  if (canEditSlidesCfg() && !onPhone()) menuEl.append(h('div', { class:'menu-sep' }),
     menuItem('frame', 'Настройки слайдов', () => openSlidesCfg()));   // общие для пространства: админ и редактор
   if (resetItem){
     if (!canEditSlidesCfg()) menuEl.append(h('div', { class:'menu-sep' }));   // у автора «Настроек слайдов» нет: пункт стоит один

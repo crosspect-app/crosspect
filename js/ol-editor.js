@@ -1,12 +1,12 @@
 'use strict';
 
-/* ========= «Конспекты»: лист (этап 11.3) =========
-   Вид и поведение — из согласованного прототипа docs/mockups/11. Точка входа — OL_EDITOR, зовёт её ol-app.js (шапка — там же):
-     OL_EDITOR.open(host, o, ctx)  открыть конспект в пустом элементе host. ctx: { mine, session, pics, onChange(o), onHist(назад, вперёд) };
+/* ========= Лист: редактор вкладки «Текст» (этапы 11.3 и 11.6) =========
+   Вид и поведение — из согласованного прототипа docs/mockups/11. Точка входа — OL_EDITOR, зовёт её js/texttab.js:
+     OL_EDITOR.open(host, o, ctx)  открыть конспект в пустом элементе host. ctx: { mine, onChange(o) };
                                    чужой конспект (mine: false) только читают
      OL_EDITOR.update(o)           пришла другая версия (с другого устройства или выбранная в окне двух версий)
-     OL_EDITOR.close(), setStatus(k), undo(), redo()
-   Во вкладке «Текст» (js/texttab.js, этап 11.6) тот же лист правит блоки презентации. Для этого в ctx есть ещё:
+     OL_EDITOR.close(), undo(), redo()
+   Лист правит блоки конспекта. Для этого в ctx есть ещё:
      rich: true                    Ж, К, Ч, маркер и заглавные: у строк рядом с text — m (ol-rich.js)
      onChange(o)                   может вернуть строки, если документ сам что-то достроил; onCur(id) — курсор перешёл в строку
      step(ключ), undo(), redo()    история — общая с формой: step зовётся до правки, ключ одинаковый — тот же шаг
@@ -593,43 +593,13 @@ const OL_EDITOR = (() => {
     up(id, Object.assign(isUrl(r.text) ? { url:r.text.trim(), text:r.was || '' } : { text:r.text.trim() || r.was }, r.was === undefined ? {} : { was:undefined })); draw(true); changed();
   }
 
-  /* ----- Картинка: сжимаем до 900 КБ и 2560 px, как в «Презентациях» ----- */
-  async function shrink(f){
-    const u = URL.createObjectURL(f), im = new Image(); im.src = u;
-    try { await im.decode(); } catch(e){ throw new Error('Не\u00a0получилось открыть картинку. Нужен файл PNG, WebP или JPEG.'); } finally { setTimeout(() => URL.revokeObjectURL(u), 0); }
-    const mk = (w, hh) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(hh)); const g = c.getContext('2d', { willReadFrequently:true }); g.imageSmoothingQuality = 'high'; return [c, g]; };
-    const webp = mk(1, 1)[0].toDataURL('image/webp').startsWith('data:image/webp');
-    let k = Math.min(1, 2560 / Math.max(im.naturalWidth, im.naturalHeight));
-    for (let step = 0; step < 14; step++, k *= 0.85){
-      const [c, g] = mk(im.naturalWidth * k, im.naturalHeight * k);
-      g.drawImage(im, 0, 0, c.width, c.height);
-      let alpha = false;
-      if (!webp){ const d = g.getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i] < 255){ alpha = true; break; } }
-      for (const q of alpha ? [1] : [0.85, 0.75, 0.65]){
-        const b = await new Promise(ok => c.toBlob(ok, webp ? 'image/webp' : alpha ? 'image/png' : 'image/jpeg', q));
-        if (b && b.size <= 900 * 1024) return { bytes:new Uint8Array(await b.arrayBuffer()), w:c.width, h:c.height };
-      }
-    }
-    throw new Error('Картинку не\u00a0получилось сжать до\u00a0900\u00a0КБ.');
-  }
+  /* ----- Картинка: сжимает и хранит форма (ctx.file) ----- */
   async function picture(f, id){
     if (!f || !row(id)) return;
     const c = ctx;
-    if (c.file){   // «Текст»: файл хранит и сжимает форма
-      if (row(id).type !== 'image'){ const n = olRow('image'); act(() => splice(at(id), 1, n), () => n.id); id = n.id; }
-      busyPic.add(id); draw(true);
-      try { await c.file(id, f); } finally { if (ctx === c){ busyPic.delete(id); draw(true); } }
-      return;
-    }
+    if (row(id).type !== 'image'){ const n = olRow('image'); act(() => splice(at(id), 1, n), () => n.id); id = n.id; }
     busyPic.add(id); draw(true);
-    try {
-      const p = await shrink(f), img = await c.session.add(p);
-      if (ctx !== c) return;
-      busyPic.delete(id);
-      const r = row(id); if (!r) return;
-      const patch = { imageId:img, w:p.w, h:p.h, file:f.name || '' };
-      act(() => { if (r.type === 'image') up(id, patch); else splice(at(id), 1, olRow('image', Object.assign({ id }, patch))); }, () => id, 'end');
-    } catch(e){ if (ctx === c){ busyPic.delete(id); draw(true); toast(e.message); } }
+    try { await c.file(id, f); } finally { if (ctx === c){ busyPic.delete(id); draw(true); } }
   }
 
   /* ----- Чтение листа обратно в модель: после ввода браузером ----- */
@@ -962,12 +932,6 @@ const OL_EDITOR = (() => {
   }
   document.addEventListener('mouseup', () => { if (drag){ drag = false; if (R && mine) setTimeout(caretSync); } });
   document.addEventListener('selectionchange', () => { if (R && mine) caretSync(); });
-  document.addEventListener('keydown', e => {
-    if (!R || !mine || ctx.step || !(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector('dialog[open]')) return;
-    if (e.code === 'KeyZ'){ e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
-    else if (e.code === 'KeyY'){ e.preventDefault(); redo(); }
-    else if (e.code === 'KeyS'){ e.preventDefault(); ctx.session.now(); }
-  });
 
   /* ----- Высота страницы — видимая часть над клавиатурой; курсор остаётся на экране ----- */
   function fit(){
@@ -1015,6 +979,5 @@ const OL_EDITOR = (() => {
     W = D = T = R = O = F = C0 = C1 = FILE = ctx = o = null; mine = false;
     ['--vh', '--vt'].forEach(k => document.documentElement.style.removeProperty(k));
   }
-  function setStatus(k){ if (!o || !mine) return; o = Object.assign({}, o, { status:k }); changed(); }
-  return { ICO, open, update, close, undo, redo, setStatus, focus, select, commit(){ if (o && mine) rows().forEach(r => link(r.id)); }, doc:() => o, car:() => car, node:el, on:() => !!R };
+  return { ICO, open, update, close, undo, redo, focus, select, commit(){ if (o && mine) rows().forEach(r => link(r.id)); }, doc:() => o, car:() => car, node:el, on:() => !!R };
 })();

@@ -35,8 +35,29 @@ const lockWho = l => l.name || l.email;
 const netErr = e => !navigator.onLine || /unavailable|deadline|network|offline/i.test(((e && e.code) || '') + ' ' + ((e && e.message) || ''));
 const deniedErr = e => /permission-denied/.test((e && e.code) || '');
 /* Начало моего замка помним на вкладку: после перезагрузки страницы правка продолжается */
-function rememberAt(id, at){ try { if (at) sessionStorage.setItem('swp-lock:' + id, String(at)); else sessionStorage.removeItem('swp-lock:' + id); } catch(e){} }
+function rememberAt(id, at){
+  const k = 'swp-lock:' + id, was = recallAt(id);
+  try { if (at) sessionStorage.setItem(k, String(at)); else sessionStorage.removeItem(k); } catch(e){}
+  try { if (at) localStorage.setItem(k, String(at)); else if (+LS.get(k) === was) localStorage.removeItem(k); } catch(e){}   // и на весь браузер: закрытую вкладку заменит другая (adoptDead)
+  holdTab(at ? id : '');
+}
 function recallAt(id){ try { return +sessionStorage.getItem('swp-lock:' + id) || 0; } catch(e){ return 0; } }
+/* Живая вкладка с правкой держит замок браузера «swp-edit|<id>|<вкладка>»: по нему видно, закрыта ли та, что начала правку */
+const TAB_ID = uid(); let tabHeld = '', tabFree = null;
+function holdTab(id){
+  if (id === tabHeld || !navigator.locks) return;
+  tabHeld = id; if (tabFree){ tabFree(); tabFree = null; }
+  if (id) navigator.locks.request('swp-edit|' + id + '|' + TAB_ID, () => new Promise(ok => { if (tabHeld === id) tabFree = ok; else ok(); })).catch(() => {});
+}
+async function tabAlive(id){   // правят ли эту проповедь в другой вкладке этого браузера; null — узнать нельзя
+  if (!navigator.locks) return null;
+  try { return (await navigator.locks.query()).held.some(l => l.name.startsWith('swp-edit|' + id + '|') && !l.name.endsWith('|' + TAB_ID)); } catch(e){ return null; }
+}
+/* Правку начали в этом браузере, а вкладку закрыли (или телефон её выгрузил), не успев отпустить замок: он снова наш, и набранное там продолжается */
+async function adoptDead(id, l){
+  if (!l || l.email !== myEmail() || recallAt(id) === l.at || +LS.get('swp-lock:' + id) !== l.at) return;
+  if (await tabAlive(id) === false) try { sessionStorage.setItem('swp-lock:' + id, String(l.at)); } catch(e){}
+}
 const cloudMarks = r => ({ cloudSpace:r.cloudSpace, cloudAt:r.cloudAt, cloudOwner:r.cloudOwner, cloudStatus:r.cloudStatus, cloudBy:r.cloudBy, cloudShare:r.cloudShare || '' });
 
 /* ----- Открыть и закрыть ----- */
@@ -50,6 +71,7 @@ function beginCloud(remote, pickedLocal, offline){
   if (!remote){
     if (offline && state.cloudAt && !isUnsaved(state)){ ed.mode = 'view'; ed.remote = JSON.parse(JSON.stringify(state)); startWatch(); return; }
     ed.mode = 'edit';   // новая или только в браузере: замок появится с первым сохранением
+    holdTab(state.id);
     if (state.cloudAt) startWatch();
     if (isDirty()) scheduleSave(offline ? RETRY_MS : 0);
     return;
@@ -73,7 +95,7 @@ function endCloud(o){
   if (!ed.id) return Promise.resolve();
   const s = state && state.id === ed.id ? state : null, wasEdit = ed.mode === 'edit', at = ed.myAt, id = ed.id, conflict = ed.conflict, verPend = ed.verPend;
   stopWatch(); stopTimers(); flushFlags();
-  if (s && wasEdit && !o.discard) LS.set('swp-sermon:' + s.id, JSON.stringify(s));   // черновик — сразу, не ждём паузы
+  if (s && wasEdit && !o.discard) putDraft(s);   // черновик — сразу, не ждём паузы
   Object.assign(ed, { id:null, mode:'view', remote:null, myAt:0, conflict:null, saving:false, slow:false, offline:false, denied:false, busy:false, pending:null });
   rememberAt(id, 0);
   if (!wasEdit || !s || !cloudOn()) return Promise.resolve();
@@ -83,7 +105,7 @@ function endCloud(o){
   return Promise.resolve();
 }
 /* Вышли из облака или проповедь удалили: просто забыть, без записей */
-function resetCloud(){ stopWatch(); stopTimers(); Object.assign(ed, { id:null, mode:'view', remote:null, myAt:0, conflict:null, saving:false, busy:false, pending:null }); }
+function resetCloud(){ stopWatch(); stopTimers(); holdTab(''); Object.assign(ed, { id:null, mode:'view', remote:null, myAt:0, conflict:null, saving:false, busy:false, pending:null }); }
 
 function startWatch(){
   stopWatch();
@@ -104,7 +126,7 @@ function onRemote(id, r, meta){
   if (!r){
     if (meta.fromCache || ed.mode === 'edit') return;   // правлю: следующее сохранение создаст её заново
     resetCloud();
-    if (screen === 'sermon' && state && state.id === id){ state = blank(); navigate(LIST_HASH); toast('Эту презентацию удалили из облака'); }
+    if (screen === 'sermon' && state && state.id === id){ state = blank(); navigate(LIST_HASH); toast('Этот конспект удалили из облака'); }
     return;
   }
   ed.remote = r;
@@ -168,8 +190,8 @@ async function startEdit(o){
     if (e && e.code === 'locked'){
       ed.remote = Object.assign({}, ed.remote, { lock:e.lock });
       if (state === s && isUnsaved(s)){ ed.busy = false; await rescueAndShow(s, e.lock); return; }   // открыли с несохранёнными правками
-      if (!o.auto) toast('Сейчас её правит ' + lockWho(e.lock) + '. Править можно, когда правка закончится');
-    } else if (e && e.code === 'missing') toast('Этой презентации уже нет в облаке');
+      if (!o.auto) toast('Сейчас его правит ' + lockWho(e.lock) + '. Править можно, когда правка закончится');
+    } else if (e && e.code === 'missing') toast('Этого конспекта уже нет в облаке');
     else if (e && e.code === 'trashed'){ ed.busy = false; await trashedAway(id); return; }
     else if (netErr(e)) toast('Нет связи с облаком: править можно, когда появится сеть');
     else toast(cloudExplain(e) || 'Не удалось начать правку');
@@ -179,7 +201,7 @@ async function startEdit(o){
 }
 /* Редактор забирает правку у другого человека */
 function takeOver(l){
-  const who = l.email === myEmail() ? 'Вы сами правите эту презентацию в другой вкладке или на другом устройстве' : 'Сейчас эту презентацию правит ' + lockWho(l);
+  const who = l.email === myEmail() ? 'Вы сами правите этот конспект в другой вкладке или на другом устройстве' : 'Сейчас этот конспект правит ' + lockWho(l);
   if (!confirm(who + ' (с ' + fmtTime(l.at) + '). Забрать правку сюда? Что не успело сохраниться там, форма сохранит отдельной копией.')) return;
   startEdit({ force:true });
 }
@@ -217,6 +239,27 @@ function snapNow(s, mine){
   snapVersion(s);
   if (mine){ ed.verAt = Date.now(); ed.verPend = false; }
 }
+/* Правки, которые остались в этом браузере после закрытой вкладки или ухода без связи: отправить, не дожидаясь, пока конспект откроют.
+   Только свои и только поверх той версии, от которой начали; облачная новее или её правят — решит человек, когда откроет */
+let flushing = false; const flushAt = new Map();
+async function flushDrafts(now){
+  if (flushing || !cloudOn() || !cloud.list || !navigator.onLine) return;
+  flushing = true;
+  try {
+    const space = cloud.space;
+    for (const d of draftList()){
+      if (cloud.space !== space || !cloudOn()) break;
+      const r = cloud.list.get(d.id), l = r && r.lock;
+      if (d.cloudSpace !== space || d.draftBy !== myEmail() || !isUnsaved(d) || (state && state.id === d.id && screen === 'sermon') || !String(d.meta.title || '').trim()) continue;
+      if (!now && Date.now() - (flushAt.get(d.id) || 0) < 60000) continue;
+      if (r ? r.cloudAt !== d.cloudAt || inTrash(r) || !canEditCloud(d) : d.cloudAt) continue;
+      if (l && lockLive(l) && !(l.email === myEmail() && +LS.get('swp-lock:' + d.id) === l.at)) continue;
+      if (await tabAlive(d.id) !== false) continue;
+      flushAt.set(d.id, Date.now()); delete d.draftBy;
+      if (await cloudWrite(d, { release:true, at:l ? l.at : 0, snap:true }) === 'ok'){ try { localStorage.removeItem('swp-lock:' + d.id); } catch(e){} if (screen === 'home') renderHomeList(); }
+    }
+  } finally { flushing = false; }
+}
 function retryLater(ms){
   if (ed.retryT) return;
   ed.retryT = setTimeout(() => { ed.retryT = null; if (editing() && isDirty()) scheduleSave(0); }, ms || RETRY_MS);
@@ -251,7 +294,7 @@ async function cloudWrite(s, o){
       if (!o.release && r.lock && r.lock.email === myEmail()){ if (!o.at) ed.adoptUntil = Date.now() + ADOPT_MS; ed.myAt = r.lock.at; rememberAt(s.id, ed.myAt); }
       persistDraft();
       if (!ed.unsub) startWatch();
-    } else LS.set('swp-sermon:' + s.id, JSON.stringify(s));
+    } else putDraft(s);
     // копия в историю: «Готово», Ctrl+S, уход с правки — сразу; автосохранение — если с прошлой копии прошло VER_MS (этап 9.8)
     if (o.manual || o.snap) snapNow(s, here());
     else if (here()){ ed.verPend = true; if (Date.now() - ed.verAt >= VER_MS) snapNow(s, true); }
@@ -262,7 +305,7 @@ async function cloudWrite(s, o){
       if (here()){ if (ed.mode === 'edit') await lostLock(e.lock, e.remote); }   // уже в просмотре — копию сделал lostLock
       else {   // ушли с проповеди, а сохранить последние правки не дали: они — в копии
         const c = await rescueCopy(s);
-        toast('«' + (s.meta.title || 'Презентация') + '» сейчас правит ' + lockWho(e.lock) + '. Ваши последние правки сохранены копией «' + c.title + '»');
+        toast('«' + (s.meta.title || 'Конспект') + '» сейчас правит ' + lockWho(e.lock) + '. Ваши последние правки сохранены копией «' + c.title + '»');
         if (screen === 'home') renderHomeList();
       }
     } else if (code === 'trashed'){   // конспект убрали в корзину, пока правки ждали отправки (этап 9.1): они — в копии
@@ -270,7 +313,7 @@ async function cloudWrite(s, o){
       if (here()) await trashedAway(s.id, s);
       else {
         const c = await rescueCopy(s);
-        toast('«' + (s.meta.title || 'Презентация') + '» убрали в корзину. Ваши последние правки сохранены копией «' + c.title + '»');
+        toast('«' + (s.meta.title || 'Конспект') + '» убрали в корзину. Ваши последние правки сохранены копией «' + c.title + '»');
         if (screen === 'home') renderHomeList();
       }
     } else if (code === 'conflict'){
@@ -340,7 +383,7 @@ async function closeEdit(reason){
   if (ed.pending) await ed.pending;
   if (!editing() || state !== s) return 'none';
   if (ed.conflict){ conflictSheet(ed.conflict); return 'conflict'; }
-  if (!s.cloudAt && !isUnsaved(s)){ if (reason !== 'idle') toast('Презентация пустая: сохранять пока нечего'); else ed.lastAct = Date.now(); return 'empty'; }
+  if (!s.cloudAt && !isUnsaved(s)){ if (reason !== 'idle') toast('Конспект пустой: сохранять пока нечего'); else ed.lastAct = Date.now(); return 'empty'; }
   clearTimeout(ed.saveT); ed.saveT = null;
   const at = ed.myAt;
   let res = 'ok';
@@ -365,7 +408,7 @@ async function closeEdit(reason){
   histReset();   // правка закончена: отменять больше нечего
   rerenderKeep();
   if (reason === 'idle') idleSheet();
-  else if (reason === 'button') toast('Сохранено. Теперь презентацию могут править другие');
+  else if (reason === 'button') toast('Сохранено. Теперь конспект могут править другие');
   return 'ok';
 }
 
@@ -390,7 +433,7 @@ async function trashedAway(id, s){
   resetCloud(); rememberAt(id, 0);
   const copy = dirty ? await rescueCopy(s) : null;
   if (state && state.id === id){ state = blank(); if (screen === 'sermon') navigate(LIST_HASH); }
-  const title = s && s.meta && s.meta.title ? '«' + s.meta.title + '»' : 'Эту презентацию';
+  const title = s && s.meta && s.meta.title ? '«' + s.meta.title + '»' : 'Этот конспект';
   toast(title + ' убрали в корзину' + (copy ? '. Ваши несохранённые правки — в копии «' + copy.title + '»' : ''));
 }
 /* Несохранённое, что нельзя записать поверх (правит другой), — отдельной копией: в облако, а без сети — в браузер */
@@ -400,12 +443,12 @@ async function rescueCopy(s){
   CLOUD_FIELDS.forEach(k => delete c[k]);
   c.cloudSpace = cloud.space;   // копия того же пространства: без сети она видна на его главной
   c.savedAt = 0; c.updatedAt = Date.now();
-  LS.set('swp-sermon:' + c.id, JSON.stringify(c));
+  putDraft(c);
   try { localStorage.removeItem('swp-sermon:' + s.id); } catch(e){}   // правки теперь в копии: оригинал откроется из облака
   try {
     const r = await cloud.api.save(cloud.space, c, cloud.user, {});
     Object.assign(c, cloudMarks(r)); c.savedAt = c.updatedAt;
-    LS.set('swp-sermon:' + c.id, JSON.stringify(c));
+    putDraft(c);
     return { id:c.id, title:c.meta.title, cloud:true };
   } catch(e){ return { id:c.id, title:c.meta.title, cloud:false }; }
 }
@@ -419,7 +462,7 @@ async function rescueAndShow(s, l){
 }
 function lostSheet(l, copy, onOpen){
   const mine = l && l.email === myEmail();
-  const head = !l ? (authorWaits(state) ? atEditorMsg() + '.' : 'Эту презентацию вам править нельзя.') : mine ? 'Эту презентацию вы правите в другой вкладке или на другом устройстве.' : lockWho(l) + ' сейчас правит эту презентацию.';
+  const head = !l ? (authorWaits(state) ? atEditorMsg() + '.' : 'Этот конспект вам править нельзя.') : mine ? 'Этот конспект вы правите в другой вкладке или на другом устройстве.' : lockWho(l) + ' сейчас правит этот конспект.';
   const what = onOpen ? 'В браузере оставались несохранённые правки: ' : 'То, что не успело сохраниться, ';
   const tail = copy
     ? (copy.cloud ? what + (onOpen ? 'они ' : '') + 'сохранены отдельной копией «' + copy.title + '».'
@@ -427,8 +470,8 @@ function lostSheet(l, copy, onOpen){
     : 'Все ваши правки успели сохраниться.';
   settingsOverlay.innerHTML = '';
   settingsOverlay.append(h('div', { class:'sheet', role:'dialog', 'aria-label':'Правку забрали' },
-    h('div', { class:'sheet-head' }, h('div', { class:'sheet-title', text:!l && authorWaits(state) ? 'Презентация у редактора' : onOpen ? 'Презентацию сейчас правят' : mine ? 'Правка открыта в другом месте' : 'Правку забрали' }), iconBtn('close', 'Закрыть', closeSettings)),
-    h('p', { class:'hint', style:'font-size:12px;margin-bottom:16px', text:head + ' ' + tail + ' Здесь презентация пока только для просмотра.' }),
+    h('div', { class:'sheet-head' }, h('div', { class:'sheet-title', text:!l && authorWaits(state) ? 'Конспект у редактора' : onOpen ? 'Конспект сейчас правят' : mine ? 'Правка открыта в другом месте' : 'Правку забрали' }), iconBtn('close', 'Закрыть', closeSettings)),
+    h('p', { class:'hint', style:'font-size:12px;margin-bottom:16px', text:head + ' ' + tail + ' Здесь конспект пока только для просмотра.' }),
     h('div', { class:'sheet-foot wrap' },
       copy ? h('button', { type:'button', class:'btn', onclick:() => { closeSettings(); ed.autoEdit = copy.id; navigate(sermonHash(copy.id)); } }, 'Открыть копию') : h('span'),
       h('button', { type:'button', class:'btn primary', onclick:closeSettings }, 'Понятно'))));
@@ -439,7 +482,7 @@ function idleSheet(){
   settingsOverlay.append(h('div', { class:'sheet', role:'dialog', 'aria-label':'Правка закрыта' },
     h('div', { class:'sheet-head' }, h('div', { class:'sheet-title', text:'Правка закрыта' }), iconBtn('close', 'Закрыть', closeSettings)),
     h('p', { class:'hint', style:'font-size:12px;margin-bottom:16px', text:'Вы ничего не меняли ' + lockMins() + ' ' + plural(lockMins(), 'минуту', 'минуты', 'минут') +
-      ', поэтому форма сохранила презентацию и отпустила её: теперь её могут править другие. Чтобы продолжить, нажмите «Править дальше».' }),
+      ', поэтому форма сохранила конспект и отпустила его: теперь его могут править другие. Чтобы продолжить, нажмите «Править дальше».' }),
     h('div', { class:'sheet-foot' },
       h('button', { type:'button', class:'btn', onclick:closeSettings }, 'Понятно'),
       h('button', { type:'button', class:'btn primary', onclick:() => { closeSettings(); startEdit(); } }, 'Править дальше'))));
@@ -463,9 +506,9 @@ function roHint(){
   if (Date.now() - ed.hintAt < 1500) return;
   ed.hintAt = Date.now();
   if (authorWaits()){ toast(atEditorMsg()); return; }
-  if (!canEditCloud()){ toast('Это презентация другого автора: её можно только смотреть. Чтобы взять за основу, нажмите «Сделать копию»'); return; }
+  if (!canEditCloud()){ toast('Это конспект другого автора: его можно только смотреть. Чтобы взять за основу, нажмите «Сделать копию»'); return; }
   const l = otherLock();
-  if (l && l.email !== myEmail() && cloud.role === 'preacher'){ toast('Сейчас её правит ' + lockWho(l) + '. Править можно, когда правка закончится'); return; }
+  if (l && l.email !== myEmail() && isWriter()){ toast('Сейчас его правит ' + lockWho(l) + '. Править можно, когда правка закончится'); return; }
   toast('Сейчас только просмотр', l ? 'Забрать правку' : 'Редактировать', () => l ? takeOver(l) : startEdit());
 }
 function nudgeHead(){
@@ -482,16 +525,16 @@ function headAction(){
   const b = (cls, icon, label, fn, extra) => h('button', Object.assign({ type:'button', class:'btn hd-act ' + cls, onclick:fn }, extra || {}), icon ? ic(icon) : null, label);
   if (!cloudSermon()) return b('primary', 'save', 'Сохранить', () => saveSermon(), { title:'Ctrl+S' });
   if (ed.busy) return b('primary', null, 'Открываю правку…', null, { disabled:true });
-  if (ed.mode === 'edit') return b('hd-done', 'done', 'Сохранить', () => closeEdit('button'), { title:'Сохранить и закончить правку: презентацию смогут править другие. Ctrl+S — сохранить и продолжить' });
+  if (ed.mode === 'edit') return b('hd-done', 'done', 'Сохранить', () => closeEdit('button'), { title:'Сохранить и закончить правку: конспект смогут править другие. Ctrl+S — сохранить и продолжить' });
   if (authorWaits()){   // конспект у редактора: на кнопке проявляется значок замка (motion.js); у редактора и админа замка нет — кнопка работает
-    const btn = b('primary hd-edit', 'edit', 'Редактировать', null, { disabled:true, title:atEditorMsg() + '. Чтобы взять презентацию за основу, сделайте копию: «⋯ → Сделать копию»' });
+    const btn = b('primary hd-edit', 'edit', 'Редактировать', null, { disabled:true, title:atEditorMsg() + '. Чтобы взять конспект за основу, сделайте копию: «⋯ → Сделать копию»' });
     btn.append(h('span', { class:'lockbadge', 'aria-hidden':'true' }, ic('lock')));
     return btn;
   }
-  if (!canEditCloud()) return b('', 'dup', 'Сделать копию', () => saveAsCopy({ keep:true }), { title:'Копия станет вашей презентацией, её можно править' });
+  if (!canEditCloud()) return b('', 'dup', 'Сделать копию', () => saveAsCopy({ keep:true }), { title:'Копия станет вашим конспектом, его можно править' });
   const l = otherLock();
   if (l && l.email === myEmail()) return b('primary', 'edit', 'Править здесь', () => takeOver(l));
-  if (l && cloud.role !== 'preacher') return b('', 'edit', 'Забрать правку', () => takeOver(l), { title:'Сейчас правит ' + lockWho(l) });
+  if (l && !isWriter()) return b('', 'edit', 'Забрать правку', () => takeOver(l), { title:'Сейчас правит ' + lockWho(l) });
   if (l) return b('primary hd-edit', 'edit', 'Редактировать', null, { disabled:true, title:'Сейчас правит ' + lockWho(l) + '. Когда правка закончится, кнопка заработает' });
   return b('primary hd-edit', 'edit', 'Редактировать', () => startEdit());
 }
@@ -507,9 +550,9 @@ function cloudStatusLine(){
   }
   if (ed.busy) return ['', 'Открываю правку…'];
   if (authorWaits()) return ['warn', atEditorMsg()];
-  if (!canEditCloud()) return ['warn', 'Только чтение: презентация другого автора'];
+  if (!canEditCloud()) return ['warn', 'Только чтение: конспект другого автора'];
   const l = otherLock();
-  if (l && l.email === myEmail()) return ['warn', 'Вы правите её в другой вкладке или на другом устройстве (с ' + fmtTime(l.at) + ')'];
+  if (l && l.email === myEmail()) return ['warn', 'Вы правите его в другой вкладке или на другом устройстве (с ' + fmtTime(l.at) + ')'];
   if (l) return ['warn', 'Сейчас правит ' + lockWho(l) + ' (с ' + fmtTime(l.at) + ')'];
   return ['', ''];   // просмотр видно по серым полям и кнопке «Редактировать» (этап 9.8)
 }
@@ -531,7 +574,8 @@ function lockMark(d){
 ['pointerdown', 'keydown', 'wheel'].forEach(t => document.addEventListener(t, () => { if (ed.mode === 'edit') ed.lastAct = Date.now(); }, { passive:true, capture:true }));
 /* В просмотре щелчок по настройкам слайда или тексту — подсказка про «Редактировать» */
 mainEl.addEventListener('pointerdown', e => { if (readOnly() && e.target.closest && e.target.closest('.side, .speech') && !e.target.closest('.chk-card')) roHint(); });   // поля в просмотре inert — щелчок приходит панели; «Проверка» работает и в просмотре; на листе «Текста» — txRead (texttab.js)
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && editing() && isDirty()) putDraft(state); });   // телефон может закрыть вкладку без предупреждения
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && editing() && isDirty() && !ed.saving){ clearTimeout(ed.saveT); ed.saveT = null; autoSave(); } });
-window.addEventListener('online', () => { if (editing() && isDirty()){ ed.offline = false; scheduleSave(0); } });
-window.addEventListener('pagehide', () => { if (editing()) LS.set('swp-sermon:' + state.id, JSON.stringify(state)); });
+window.addEventListener('online', () => { if (editing() && isDirty()){ ed.offline = false; scheduleSave(0); } flushDrafts(true); });
+window.addEventListener('pagehide', () => { if (editing()) putDraft(state); });
 window.addEventListener('beforeunload', e => { if (editing() && (isDirty() || ed.saving)){ e.preventDefault(); e.returnValue = ''; } });

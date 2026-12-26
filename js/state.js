@@ -11,10 +11,13 @@ function readDraft(id){
   if (!key) return null;
   try { const d = JSON.parse(LS.get('swp-sermon:' + key) || 'null'); return d && Array.isArray(d.blocks) ? d : null; } catch(e){ return null; }
 }
+/* Черновик в браузере. draftBy — чей: за одним компьютером входят разные люди */
+const putDraft = s => LS.set('swp-sermon:' + s.id, JSON.stringify(Object.assign({}, s, { draftBy:myEmail() })));
+const draftMine = d => !d.draftBy || d.draftBy === myEmail();
 function persistDraft(){
-  clearTimeout(draftTimer);
+  clearTimeout(draftTimer); draftTimer = null;
   if (readOnly()){ updateStatus(); return; }   // просмотр облачной проповеди: черновик не нужен, а чужой (из другой вкладки) не затираем
-  LS.set('swp-sermon:' + state.id, JSON.stringify(state));
+  putDraft(state);
   LS.set('swp-sermon:last', state.id);
   updateStatus();
 }
@@ -23,8 +26,7 @@ function change(){
   passageTidyAll();   // части отрывка: линии и «Текст к слайду» после правки стихов (passage.js)
   state.updatedAt = Math.max(Date.now(), state.updatedAt + 1);   // только вперёд: иначе при отстающих часах правка выглядела бы сохранённой
   histRecord();   // отмена и возврат (history.js): запомнить, как было до правки
-  clearTimeout(draftTimer);
-  draftTimer = setTimeout(persistDraft, 400);
+  if (!draftTimer) draftTimer = setTimeout(persistDraft, 250);   // не «после паузы», а раз в 0,25 с: при наборе без остановки черновик тоже свежий
   updateStatus();
   onEdit();   // облако: автосохранение через несколько секунд
 }

@@ -1,8 +1,8 @@
 'use strict';
 
 /* ========= Вкладка «Текст» (этап 11.6) =========
-   Основная работа с проповедью: лист из «Конспектов» (outlines/ol-editor.js) поверх блоков этой презентации, слева — свои презентации
-   (outlines/ol-panels.js), справа — «Слайды»: оглавление, под строкой раскрывается сам слайд. Документ один со «Слайдами»; как строки становятся блоками — textrows.js,
+   Основная работа с проповедью: лист (ol-editor.js) поверх блоков этого конспекта, слева — свои конспекты
+   (ol-panels.js), справа — «Слайды»: оглавление, под строкой раскрывается сам слайд. Документ один со «Слайдами»; как строки становятся блоками — textrows.js,
    устройство — docs/arch/text.md.
    Лист и оглавление прокручиваются отдельно. Слайд рисуется, когда он раскрыт, виден и поменялся (отпечаток thumbFp).
    Правят по тем же правилам, что «Слайды»: замок и автосохранение — lock.js, отмена — history.js. */
@@ -26,7 +26,7 @@ function renderTextView(){
   mainEl.append(OL_PANELS.cols(scr));
   txOpen();
 }
-/* Экран уже стоит: обновить на месте. Другая презентация, правка началась или закончилась — новый лист, панели те же */
+/* Экран уже стоит: обновить на месте. Другой конспект, правка началась или закончилась — новый лист, панели те же */
 function txSync(){
   if (!TX.scr || !TX.scr.isConnected || !mainEl.contains(TX.scr)) return false;
   if (OL_EDITOR.on() && TX.id === state.id && TX.mine === !readOnly()){
@@ -106,7 +106,7 @@ const TX_CTX = {
     if (txOn()) txSync();
   },
   bible:{
-    lastTr:() => OL_TR[curLang()] ? curLang() : 'ru', setTr:() => {},   // последний перевод — в самой презентации: его ставит и выбор места в «Слайдах»
+    lastTr:() => OL_TR[curLang()] ? curLang() : 'ru', setTr:() => {},   // последний перевод — в самом конспекте: его ставит и выбор места в «Слайдах»
     load:r => bibleData(r.lang) ? Promise.resolve() : bookText(r.lang, r.book),
     fill:() => { state.blocks.forEach(b => { const it = txScr(b); if (it && it.sel.length && !it.verses.some(v => plain(v.text).trim())) syncVerses(it); }); passageTidyAll(); histQuiet(); if (editing() || !cloudSermon()) change(); txSync(); }
   }
@@ -149,7 +149,7 @@ function txGo(id, still){
 /* Карандаш и нажатие на превью: «Слайды» на этом слайде. В просмотре — и начать правку, если можно */
 const txCanEdit = () => !readOnly() || (canEditCloud() && !authorWaits() && !otherLock());
 function txEdit(id){
-  if (!unitById(id)) return;
+  if (!unitById(id) || !slidesOn()) return;
   selId = id; histSel(id);
   setView('slides');
   if (readOnly() && txCanEdit()) startEdit();
@@ -163,7 +163,7 @@ function txRead(e){
 
 /* ----- «Слайды» справа: оглавление ----- */
 const txSlides = () => units().filter(u => TYPES[u.type].slide);
-/* Что раскрыто — помнится в браузере для каждой презентации: { id: [id слайдов] }, последние 50 */
+/* Что раскрыто — помнится в браузере для каждого конспекта: { id: [id слайдов] }, последние 50 */
 const TX_OPEN = 'swp-text-open';
 const txOpenAll = () => { try { return JSON.parse(LS.get(TX_OPEN)) || {}; } catch(e){ return {}; } };
 const txOpened = () => new Set(txOpenAll()[state.id] || []);
@@ -216,19 +216,20 @@ function txToc(){
   const list = txTocList(), can = txCanEdit(), put = (n, a, v) => { if (n.getAttribute(a) !== v) n.setAttribute(a, v); }, say = (n, s) => { if (n.textContent !== s) n.textContent = s; };
   OL_PANELS.same(TX.tl, list, x => {
     const go = h('button', { type:'button', class:'go' }, h('i'), h('span', { class:'ti-c' }), h('span', { class:'lb' }));
-    return h('div', { class:'it' }, h('div', { class:'ih' }, go, x.head ? null : [h('button', { type:'button', class:'tb pen', html:TX_PEN }), h('button', { type:'button', class:'tb pv', html:TX_DOWN })]));
+    return h('div', { class:'it' }, h('div', { class:'ih' }, go, x.head ? null : [slidesOn() ? h('button', { type:'button', class:'tb pen', html:TX_PEN }) : null, h('button', { type:'button', class:'tb pv', html:TX_DOWN })]));
   }, (n, x) => {
     const [num, ico, lb] = n.firstChild.firstChild.children; n._u = x.u;
     n.classList.toggle('kid', !!x.kid); n.classList.toggle('end', !!x.end); n.classList.toggle('head', !!x.head); n.classList.toggle('todo', !!x.todo);   // «доработать» — номер цветом, как в ленте «Слайдов»
     say(num, x.n); say(lb, x.name);
     const t = x.kid ? '' : x.type; if (n._t !== t){ n._t = t; ico.innerHTML = t ? TX_SVG(OL_EDITOR.ICO[t], OL_KINDS[t]) : ''; }
     if (x.head) return;
-    const [, pen, pv] = n.firstChild.children, on = TX.open.has(x.k);
-    put(pen, 'aria-label', (can ? 'Редактировать' : 'Открыть') + ' слайд ' + x.n); put(pv, 'aria-label', 'Превью слайда ' + x.n); put(pv, 'aria-expanded', String(on));
+    const pv = n.firstChild.lastChild, pen = n.querySelector('.pen'), on = TX.open.has(x.k);
+    if (pen) put(pen, 'aria-label', (can ? 'Редактировать' : 'Открыть') + ' слайд ' + x.n); put(pv, 'aria-label', 'Превью слайда ' + x.n); put(pv, 'aria-expanded', String(on));
     let w = n.children[1];
-    if (on && !w){ w = h('button', { type:'button', class:'pvw' }); n.append(w); TX.eye.observe(w); }
+    if (on && !w){ w = slidesOn() ? h('button', { type:'button', class:'pvw' }) : h('div', { class:'pvw', role:'img' });   // проповедник слайд видит, но не открывает
+      n.append(w); TX.eye.observe(w); }
     else if (!on && w){ TX.eye.unobserve(w); w.remove(); w = null; }
-    if (w) put(w, 'aria-label', 'Открыть слайд ' + x.n);
+    if (w) put(w, 'aria-label', (slidesOn() ? 'Открыть слайд ' : 'Слайд ') + x.n);
   });
   TX.items = new Map([...TX.tl.children].filter(n => !n.classList.contains('head')).map(n => [n.dataset.k, n])); TX.items.forEach(txOnItem);
   const all = TX.items.size > 0 && [...TX.items.keys()].every(id => TX.open.has(id));
@@ -257,10 +258,10 @@ window.addEventListener('resize', () => { if (txOn()) txSoon(); });
 let SLIDES_AT = 0;   // настройки слайдов поменялись (refreshSlides): все превью — заново
 function txRestyle(){ SLIDES_AT++; if (txOn()) txSoon(); }
 
-/* ----- Стол: свои презентации и список слайдов (outlines/ol-panels.js) ----- */
+/* ----- Стол: свои конспекты и список слайдов (ol-panels.js) ----- */
 const TX_DESK = {
-  words:['Мои презентации', 'Скрыть презентации', 'Показать презентации', 'Новая презентация'],
-  add:() => newMenu($('.mine .add') || topbar),
+  words:['Мои конспекты', 'Скрыть конспекты', 'Показать конспекты', 'Новый конспект'],
+  add:() => newSermon(),
   rows:() => OL_EDITOR.on() ? OL_EDITOR.doc().rows.filter(r => !txPending(r)) : null,
   sig:() => [state.id, state.meta.title, state.meta.date, state.cloudStatus].join('\n'),
   list(){

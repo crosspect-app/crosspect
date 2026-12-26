@@ -188,7 +188,7 @@ function motionAfterTopbar(){
 
 /* ----- Главная: заготовки карточек и плывущий фон ----- */
 function skeletonCards(){   // с этапа 7.7 — строки таблицы
-  return h('div', { class:'ptable sk-table', role:'status', 'aria-label':'Загружаю презентации…', 'aria-busy':'true' },
+  return h('div', { class:'ptable sk-table', role:'status', 'aria-label':'Загружаю конспекты…', 'aria-busy':'true' },
     [0, 1, 2, 3].map(() => h('div', { class:'sk-card sk-row' }, h('div', { class:'sk-line w1' }), h('div', { class:'sk-line w2' }), h('div', { class:'sk-line w3' }))));
 }
 /* Фон главной (этап 7.8): стена из слайдов-заставок с библейскими названиями на русском, украинском, польском и английском —

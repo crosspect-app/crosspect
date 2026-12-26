@@ -1,7 +1,7 @@
 'use strict';
 
 /* ========= Экраны, шапка, окно «О проповеди» =========
-   Адрес: пусто — экран выбора «Библия» / «Конспекты» / «Презентации» (этапы 20.7.3 и 11.2, pick.js); #list — список презентаций; #s=<id>&sp=<пространство> — проповедь на вкладке «Текст» (этап 11.6), …&v=slides — «Слайды»; #op=<ключ> — страница оператора (этап 9).
+   Адрес: пусто — экран выбора «Библия» / «Конспекты» (этапы 20.7.3 и 11.8, pick.js); #list — список конспектов; #s=<id>&sp=<пространство> — проповедь на вкладке «Текст» (этап 11.6), …&v=slides — «Слайды»; #op=<ключ> — страница оператора (этап 9).
    sp (этап 8) — в каком пространстве проповедь: ссылка открывает её, даже если человек сейчас в другом.
    Ссылка без sp (до этапа 8) открывает проповедь в текущем пространстве. */
 const LIST_HASH = '#list';
@@ -18,7 +18,7 @@ function route(){
   // инструкция открывается поверх работы: правка, замок и история отмены остаются, «Назад» возвращает в тот же конспект
   if (!help && (!id || !state || state.id !== id)) hist.id = null;   // ушли с проповеди: история отмены начнётся заново
   if (metaNew && (!id || id !== metaNew)) dropNewSermon();   // ушли от нового конспекта, не подтвердив «О проповеди», — как «Отмена» (этап 10.1.3)
-  if (help || !id || !state || state.id !== id) txLeave();   // лист дописывает незаконченное до того, как презентация сохранится
+  if (help || !id || !state || state.id !== id) txLeave();   // лист дописывает незаконченное до того, как конспект сохранится
   if (screen === 'sermon' && state) persistDraft();   // уходим с проповеди: черновик сохраняем сразу, не ждём паузы
   if (!help && ed.id && ed.id !== id) endCloud();   // ушли с облачной проповеди: сохранить и отпустить замок
   if (p.has('op')){ openOperator(p.get('op')); return; }   // страница оператора (этап 9, operator.js): открывается без входа
@@ -30,13 +30,14 @@ function route(){
   if (sp && sp !== cloud.space && !switchSpace(sp, true)){   // ссылка из другого пространства: переключаемся (cloud.js)
     screen = 'home'; renderAll(); navigate(LIST_HASH); toast('Эта ссылка — из пространства, куда у вас нет доступа'); return;
   }
+  if (p.has('o')){ openMoved(p.get('o'), sp || cloud.space, seq); return; }   // ссылка на прежний конспект (moveoutlines.js)
   if (help){   // «Как пользоваться» (этап 7.8): своя страница, «Назад» возвращает туда, откуда пришли
     screen = 'help'; renderAll(); window.scrollTo(0, 0); return;
   }
   if (id){
     if (!state || state.id !== id || ed.id !== id){
       let d = readDraft(id);
-      if (d && d.cloudSpace && d.cloudSpace !== cloud.space) d = null;   // черновик того же номера из другого пространства — не наш
+      if (d && ((d.cloudSpace && d.cloudSpace !== cloud.space) || !draftMine(d))) d = null;   // черновик того же номера из другого пространства — не наш
       // данных нет дольше ~300 мс — заготовка экрана «Слайды» (серые миниатюры), а не пустые рамки (этап 7.7)
       const skel = setTimeout(() => { if (seq === routeSeq) showSkeleton(); }, 300);
       Promise.all([openCloudSermon(id, d, seq), slideAssetsReady()]).then(([r]) => {
@@ -44,8 +45,8 @@ function route(){
         if (!r || seq !== routeSeq) return;
         if (r.missing){
           screen = 'home'; renderAll(); navigate(LIST_HASH);
-          if (r.trashed) toast('Эта презентация в корзине', canTrash(cloud.list && cloud.list.get(id) || {}) ? 'Корзина' : null, () => openTrash());
-          else toast(r.failed ? 'Нет связи с облаком, презентация не открылась' : 'Эта презентация не найдена');
+          if (r.trashed) toast('Этот конспект в корзине', canTrash(cloud.list && cloud.list.get(id) || {}) ? 'Корзина' : null, () => openTrash());
+          else toast(r.failed ? 'Нет связи с облаком, конспект не открылся' : 'Этот конспект не найден');
           return;
         }
         state = r.state; selId = null;
@@ -67,12 +68,13 @@ function route(){
     if (from) wallHold = true;   // стена слайдов появится, когда конспект уедет (этап 9.2): её показ занимает главный поток, и движение вставало
     screen = 'home'; renderAll(); window.scrollTo(0, 0);
     if (from) enterHome();
+    if (p.has('trash')){ history.replaceState(null, '', LIST_HASH); openTrash(); }   // прежний адрес корзины «Конспектов»
   }
 }
 function showSermon(p){
   const was = screen === 'sermon' && state && hist.id === state.id ? view : '';   // с какого вида пришли (пусто — открыли проповедь заново)
   const fromHome = screen !== 'sermon' || !!document.querySelector('#app > .sk-sv');   // открыли из списка (или вместо заготовки)
-  screen = 'sermon'; view = p.get('v') === 'slides' ? 'slides' : 'text';
+  screen = 'sermon'; view = p.get('v') === 'slides' && slidesOn() ? 'slides' : 'text';
   if (view !== 'text') txLeave();
   if (hist.id !== state.id) histReset();   // «Слайды» ↔ «Текст» историю не сбрасывают
   LS.set('swp-sermon:last', state.id);
@@ -86,7 +88,6 @@ function showSermon(p){
     renderAll(); window.scrollTo(0, 0);
     if (fromHome) enterSermon();
   }
-  outlineOpened();   // собрали из конспекта — список «Что доделать» (fromoutline.js, этап 11.4)
   if (editing() && isDirty()) scheduleSave(1000);
 }
 window.addEventListener('hashchange', route);
@@ -120,12 +121,12 @@ function showSkeleton(){
   const was = mainEl.querySelector('.home');
   mainEl.innerHTML = '';
   svFor = null; filmEl = stageEl = sideEl = null;
-  if (new URLSearchParams(location.hash.slice(1)).get('v') !== 'slides'){   // откроется «Текст» (этап 11.6): вместо миниатюр — пустой лист
-    mainEl.append(h('div', { class:'sv sk-sv sk-text', role:'status', 'aria-label':'Открываю презентацию…', 'aria-busy':'true' }, h('div', { class:'sk-line w2' }), h('div', { class:'sk-line w3' }), h('div', { class:'sk-line w3' }), h('div', { class:'sk-line w1' })));
+  if (!slidesOn() || new URLSearchParams(location.hash.slice(1)).get('v') !== 'slides'){   // откроется «Текст» (этап 11.6): вместо миниатюр — пустой лист
+    mainEl.append(h('div', { class:'sv sk-sv sk-text', role:'status', 'aria-label':'Открываю конспект…', 'aria-busy':'true' }, h('div', { class:'sk-line w2' }), h('div', { class:'sk-line w3' }), h('div', { class:'sk-line w3' }), h('div', { class:'sk-line w1' })));
     if (was) motionAnimate(mainEl.firstElementChild, [{ opacity:0 }, { opacity:1 }], MOTION.ms('--motion', 200));
     return;
   }
-  mainEl.append(h('div', { class:'sv sk-sv', role:'status', 'aria-label':'Открываю презентацию…', 'aria-busy':'true' },
+  mainEl.append(h('div', { class:'sv sk-sv', role:'status', 'aria-label':'Открываю конспект…', 'aria-busy':'true' },
     h('div', { class:'film' }, [0, 1, 2, 3, 4].map(() => h('div', { class:'sk-thumb' }, h('div', { class:'sk-img' }), h('div', { class:'sk-line w1' })))),
     h('div', { class:'stage' }, h('div', { class:'sk-stage' }, h('div', { class:'sk-img' }))),
     h('div', { class:'side' }, h('div', { class:'sk-line w2' }), h('div', { class:'sk-line w3' }), h('div', { class:'sk-line w1' }))));
@@ -200,8 +201,8 @@ function renderMain(){
   mainEl.innerHTML = '';
   if (screen === 'home' && cloudGate()){ document.title = 'Вход · Crosspect'; renderGate(); }
   else if (screen === 'pick'){ document.title = 'Crosspect'; renderPick(); }
-  else if (screen === 'nonotes'){ document.title = 'Презентации · Crosspect'; renderNoNotes(); }
-  else if (screen === 'home'){ document.title = 'Презентации · ' + (cloud.spaceName || 'Crosspect'); renderHome(); }
+  else if (screen === 'nonotes'){ document.title = 'Конспекты · Crosspect'; renderNoNotes(); }
+  else if (screen === 'home'){ document.title = 'Конспекты · ' + (cloud.spaceName || 'Crosspect'); renderHome(); }
   else if (screen === 'help'){ document.title = 'Как пользоваться · Crosspect'; renderHelp(); }
   else if (screen === 'op') renderOperator();   // страница оператора: свой заголовок страницы
   else {
@@ -268,14 +269,14 @@ function renderTopbar(){
   const m = state.meta, st = sermonStatus(state);
   topbar.append(
     h('div', { class:'z z1' },
-      h('a', { class:'icon-btn hd-back', href:LIST_HASH, 'aria-label':'К списку презентаций' }, ic('back')),
+      h('a', { class:'icon-btn hd-back', href:LIST_HASH, 'aria-label':'К списку конспектов' }, ic('back')),
       h('button', { type:'button', class:'hd-title', title:readOnly() ? 'О проповеди' : 'Изменить название, дату, автора', onclick:() => openMeta() },
         h('span', { class:'hd-name' + (m.title ? '' : ' empty'), text:m.title || 'Без названия' })),
       cloudSermon() ? statusSwitch() : h('span', { class:'stchip st-' + st.key }, h('i', { class:'st-dot' }), st.label)),   // статус и список (editor.js)
     h('span', { class:'hd-break', 'aria-hidden':'true' }),   // только на телефоне: перенос на вторую строку шапки (css)
-    h('div', { class:'seg', role:'group', 'aria-label':'Вид презентации' },
+    slidesOn() ? h('div', { class:'seg', role:'group', 'aria-label':'Вид конспекта' },
       h('button', { type:'button', class:view === 'text' ? 'on' : '', 'aria-pressed':String(view === 'text'), onclick:() => setView('text') }, 'Текст'),
-      h('button', { type:'button', class:view === 'slides' ? 'on' : '', 'aria-pressed':String(view === 'slides'), onclick:() => setView('slides') }, 'Слайды')),
+      h('button', { type:'button', class:view === 'slides' ? 'on' : '', 'aria-pressed':String(view === 'slides'), onclick:() => setView('slides') }, 'Слайды')) : h('span', { class:'seg-no' }),   // у проповедника и на телефоне — только «Текст»
     h('div', { class:'z z3' },
       h('div', { class:'hd-info' }, histTools(),   // ↶ ↷ — пока проповедь правится (history.js)
         h('span', { id:'hd-sub', class:'hd-sub', role:'status' }), h('span', { id:'hd-save', class:'hd-save' })),   // ход сохранения; почему нельзя править (updateStatus)
@@ -293,7 +294,7 @@ function renderTopbar(){
 function spacePicker(){
   if (!multiSpace() && !setupSpaces().length) return h('span', { class:'org', text:cloud.spaceName });
   const trig = h('button', { type:'button', class:'org-pick', 'aria-haspopup':'listbox', 'aria-label':'Пространство: ' + cloud.spaceName,
-    title:'Пространство: презентации, люди и настройки слайдов у каждого свои', onclick:() => spaceMenu(trig) }, h('span', { class:'org-name', text:cloud.spaceName }));
+    title:'Пространство: конспекты, люди и настройки слайдов у каждого свои', onclick:() => spaceMenu(trig) }, h('span', { class:'org-name', text:cloud.spaceName }));
   return h('span', { class:'org org-sel' }, trig, ic('down'));
 }
 function spaceMenu(anchor){
@@ -350,12 +351,12 @@ function openMeta(){
   const upd = () => { change(); refreshSplash(); document.title = (m.title || 'Проповедь') + ' · Crosspect'; if (fmt && fmt.isConnected) fmt._paint(); };   // превью фона — это заставка с названием, автором и датой
   const title = h('input', { class:'input', placeholder:'Название проповеди', value:m.title, autocomplete:'off', 'aria-label':'Название проповеди',
     oninput:e => { m.title = e.target.value; upd(); } });
-  const fmt = formatField(m, () => { upd(); refreshSlides(); });
+  const fmt = isSpeaker() ? null : formatField(m, () => { upd(); refreshSlides(); });   // оформление — дело автора и редактора
   const titleF = field('Название', title), authorF = preacherField();
   const err = h('span', { class:'meta-err', role:'alert' });
   const grid = h('div', { class:'set-grid', title:'Название, автор и дата попадают на заставку' },
     titleF, dateField(m, upd), authorF,
-    seriesField(m, () => { upd(); refreshSlides(); refreshSplashAll(); if (fmt && fmt._refresh) fmt._refresh(); }),   // у серии бывает свой фон заставки (этап 10.9.3)
+    isSpeaker() ? null : seriesField(m, () => { upd(); refreshSlides(); refreshSplashAll(); if (fmt && fmt._refresh) fmt._refresh(); }),   // у серии бывает свой фон заставки (этап 10.9.3)
     fmt);
   let shown = false;   // ошибку показали: дальше она обновляется на ходу
   const check = show => {
@@ -402,7 +403,7 @@ function dropNewSermon(){
   settingsOverlay.classList.remove('open'); closeCalendar(); closeDropdown();
   if (ed.id === id) resetCloud();
   try { localStorage.removeItem('swp-sermon:' + id); if (LS.get('swp-sermon:last') === id) localStorage.removeItem('swp-sermon:last'); } catch(e){}
-  clearTimeout(draftTimer);   // отложенная запись черновика его бы вернула
+  clearTimeout(draftTimer); draftTimer = null;   // отложенная запись черновика его бы вернула
   if (state && state.id === id){ state = blank(); selId = null; screen = 'home'; }   // экран — главная: route не запишет пустой черновик
 }
 
@@ -439,6 +440,6 @@ function renderHelp(){
     h('div', { class:'home-top' }, h('h1', { text:'Как пользоваться' })),
     h('div', { class:'empty' },
       h('div', { class:'empty-title', text:'Инструкция скоро появится' }),
-      h('p', { class:'hint', text:'Здесь будет короткий рассказ о том, как собрать презентацию, добавить слайды и передать их на вёрстку.' }),
+      h('p', { class:'hint', text:'Здесь будет короткий рассказ о том, как собрать конспект, добавить слайды и передать их на вёрстку.' }),
       h('div', { class:'chips' }, h('button', { type:'button', class:'btn primary', onclick:() => closeHelp() }, ic('back'), 'Вернуться')))));
 }
