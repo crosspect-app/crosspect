@@ -24,8 +24,8 @@ def test_author_sees_editor_flag_in_film_counter_and_text(browser, base_url):
     assert "1 доработать" in page.inner_text("#film-count")
     assert not page.locator(".stage-bar .btn.todo").count()   # ставить и снимать автор не может
     page.evaluate("setView('text')")
-    page.wait_for_selector(".rail .todo")
-    assert page.locator(".rail .todo").count() == 1
+    page.wait_for_selector(".toc .it.todo")
+    assert page.locator(".toc .it.todo").count() == 1
     assert not page.errors, page.errors
     ctx.close()
 

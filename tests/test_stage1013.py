@@ -153,7 +153,8 @@ def test_no_null_text_on_main_screens(page, sermon):
     assert page.evaluate(NULL_NODES) == []
     page.evaluate("closeSettings(true); setView('text')")
     page.wait_for_selector(".paper .rows")
-    page.wait_for_function("document.querySelector('.rs-b .sl')")
+    page.get_by_role("button", name="Развернуть все превью").click()
+    page.wait_for_selector(".toc .sl")
     assert page.evaluate(NULL_NODES) == []
     assert not page.errors, page.errors
 

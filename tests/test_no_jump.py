@@ -18,7 +18,7 @@ SERMON = {
     ],
 }
 # места всех видимых элементов: шапка, правая панель, сцена (в «Тексте» — все строки листа). Само поле и слайд не считаем: в них меняется текст
-RECTS = """() => [...document.querySelectorAll('.topbar *, .side *, .stage-bar *, .speech, .speech *, .cols .rows > *, .cols .rail .rh *')]
+RECTS = """() => [...document.querySelectorAll('.topbar *, .side *, .stage-bar *, .speech, .speech *, .cols .rows > *, .cols .toc *')]
   .filter(e => !e.closest('.sl') && !e.closest('.rich *') && !e.closest('.count') && !e.closest('svg') && !e.closest('.prose-box > .fmtbar') && e.id !== 'hd-sub')
   .map(e => { const r = e.getBoundingClientRect(); return [e.tagName + '.' + e.className, r.x, r.y, r.width, r.height].map(v => typeof v === 'number' ? Math.round(v * 2) / 2 : v.replace(/ (on|off)\\b/g, '')); })"""
 

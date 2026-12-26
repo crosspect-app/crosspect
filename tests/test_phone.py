@@ -332,7 +332,7 @@ def test_speech_in_text_view_tap_type_grows(browser, base_url, sermon):
     ctx, page = phone_page(browser, base_url)
     open_sermon(page, sermon, edit=True, view="text")
     page.wait_for_selector(".paper .rows")
-    assert not page.locator(".rail").is_visible()                     # на телефоне — только лист
+    assert not page.locator(".toc").is_visible()                     # на телефоне — только лист
     n = page.evaluate("OL_EDITOR.doc().rows.findIndex(r => r.type === 'text')")
     f = page.locator(".paper .ln").nth(n)
     h0 = f.bounding_box()["height"]

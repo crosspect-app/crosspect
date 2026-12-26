@@ -197,7 +197,7 @@ def test_view_transition_between_slides_and_text(browser, base_url):
     page.locator(".topbar .seg button", has_text="Текст").click()
     page.wait_for_selector(".paper .rows")
     assert page.evaluate("window.__vt") == 1
-    page.wait_for_function("document.querySelector('.rail .on') && document.querySelector('.rail .on').dataset.k === state.blocks[2].id")   # выбран тот же слайд
+    page.wait_for_function("document.querySelector('.toc .it.on') && document.querySelector('.toc .it.on').dataset.k === state.blocks[2].id")   # выбран тот же слайд
     page.locator(".topbar .seg button", has_text="Слайды").click()
     page.wait_for_selector(".sv")
     assert page.evaluate("window.__vt") == 2
