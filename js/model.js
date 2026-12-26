@@ -514,7 +514,7 @@ function checkNames(){
   flagMissing = true;
   const nums = slideNums();
   selId = miss[0].id;
-  if (screen === 'sermon' && view === 'slides') renderMain(); else navigate(sermonHash(state.id));
+  if (screen === 'sermon' && view === 'slides') renderMain(); else navigate(sermonHash(state.id, 'slides'));
   setTimeout(() => {   // после перерисовки ставим курсор в пустое название
     const f = sideEl && sideEl.querySelector('.namebox input');
     if (f) f.focus({ preventScroll:true });

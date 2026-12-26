@@ -515,7 +515,7 @@ function renderSide(){
   const capTip = b.type !== 'scripture' ? '' : canEditSlidesCfg()
     ? 'Как выглядят стихи (в строку или с новой строки, рамка, выравнивание), задано для всех слайдов: меню «⋯» → «Настройки слайдов»'
     : 'Как выглядят стихи, одинаково для всех слайдов: это задаёт редактор';
-  sideEl.append(h('div', { class:'cap side-head', text:'Настройки · ' + T.label.toLowerCase(), title:capTip }), body);
+  sideEl.append(h('div', { class:'cap side-head', text:'Настройки · ' + T.label.toLowerCase(), title:capTip }), body, checksCard());
   // «доработать» — кнопкой над слайдом (stageBar); переставляют, дублируют и удаляют слайды в ленте слева
   growAll(sideEl);   // «Дублировать» и «Удалить» — значками на миниатюре в ленте (этап 7.4)
   sideEl._key = sideKey(b); sideEl._b = b;
@@ -527,6 +527,34 @@ function syncSide(){
   renderSide();
   if (same) sideEl.scrollTop = top;
 }
+
+/* ----- Проверка (до этапа 11.6 — карточка на вкладке «Текст») -----
+   Под настройками слайда: замечания по всей презентации, нажатие открывает слайд */
+function sermonChecks(){
+  const out = [], nums = slideNums();
+  missingNames().forEach(b => out.push({ id:b.id, text:'Слайд ' + nums[b.id] + ' — нет названия' }));
+  state.blocks.forEach(b => {
+    const k = nums[b.id];
+    if (b.type === 'thesis' || b.type === 'quote'){ const c = charCount(b), lim = limitFor(b); if (c > lim) out.push({ id:b.id, text:'Слайд ' + k + ' — длинный текст: ' + c + ' знаков, лимит ' + lim }); }
+    if (b.type === 'image' && b.mode === 'upload' && !picOn(b)) out.push({ id:b.id, text:'Слайд ' + k + ' — картинку не загрузили' });
+    if (b.type === 'image' && b.mode === 'ask' && !(b.desc || '').trim()) out.push({ id:b.id, text:'Слайд ' + k + ' — не описано, какая нужна картинка' });
+    if (b.type === 'video' && b.mode === 'link' && !(b.url || '').trim()) out.push({ id:b.id, text:'Слайд ' + k + ' — нет ссылки на видео' });
+    if (b.type === 'video' && b.mode === 'ask' && !(b.desc || '').trim()) out.push({ id:b.id, text:'Слайд ' + k + ' — не описано, какое видео нужно' });
+    if (b.type === 'scripture' && !b.items.some(it => it.kind === 'scripture' && (it.verses || []).some(v => plain(v.text).trim()))) out.push({ id:b.id, text:'Слайд ' + k + ' — не выбрано место Писания' });
+  });
+  units().filter(todoOn).forEach(b => out.push({ id:b.id, text:'Слайд ' + nums[b.id] + ' — доработать' }));
+  return out.sort((a, b) => nums[a.id] - nums[b.id]);
+}
+let checksT = 0;
+function checksCard(){ const el = h('section', { class:'chk-card', 'aria-label':'Проверка' }); paintChecks(el); return el; }
+function paintChecks(el){
+  const list = sermonChecks(), key = JSON.stringify(list); if (el._key === key) return;
+  el._key = key;
+  el.replaceChildren(h('div', { class:'cap', text:'Проверка' }), list.length ? h('div', { class:'chk-list' }, list.map(x => h('button', { type:'button', class:'chk', onclick:() => selectBlock(x.id) }, h('span', { class:'warn', 'aria-hidden':'true', text:'!' }), h('span', { text:x.text }))))
+    : h('div', { class:'chk' }, h('span', { class:'ok', 'aria-hidden':'true', text:'✓' }), h('span', { text:'Замечаний нет' })));
+}
+/* После правки — когда набор даст паузу */
+function checksLater(){ clearTimeout(checksT); checksT = setTimeout(() => { const el = inSlides() && sideEl.querySelector('.chk-card'); if (el) paintChecks(el); }, 400); }
 
 /* ----- Обновление после правки ----- */
 /* Перерисовать настройки и панель выбранного слайда; миниатюра и предпросмотр обновляются сразу, без паузы */

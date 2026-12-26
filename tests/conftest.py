@@ -115,22 +115,23 @@ def cloud_page(browser, base_url, *, user=None, members=None, sermons=None, sett
     return ctx, pg
 
 
-def open_sermon(page, sermon, edit=True):
+def open_sermon(page, sermon, edit=True, view="slides"):
     """Кладёт проповедь (в любом формате, в том числе старом v1) в подменённое облако, открывает её
-    и, если edit, нажимает «Редактировать». Возвращает id."""
-    id = page.evaluate("""s => {
+    и, если edit, нажимает «Редактировать». Возвращает id. view — вкладка: сама форма открывает «Текст» (этап 11.6),
+    а тесты редактора слайдов начинают со «Слайдов»."""
+    id = page.evaluate("""([s, view]) => {
       const db = fakeCloud.db(), id = s.id || ('t' + Date.now()), me = (JSON.parse(localStorage.getItem('fake-user') || 'null') || {}).email || '';
       db.clock += 1000;
       db.sermons[id] = Object.assign({}, s, { id, status:s.status || 'draft', owner:me, createdBy:me, createdAt:1000,
         updatedAt:Date.now() + db.clock, updatedBy:me, lock:null });
       fakeCloud.put(db);
       try { localStorage.removeItem('swp-sermon:' + id); } catch(e){}
-      navigate(sermonHash(id));
+      navigate(sermonHash(id, view));
       return id;
-    }""", sermon)
+    }""", [sermon, view])
     page.wait_for_function("id => state && state.id === id && screen === 'sermon' && ed.id === id && !ed.busy", arg=id)
     if edit:
-        page.locator("#app").get_by_role("button", name="Редактировать").click()
+        page.locator(".hd-act", has_text="Редактировать").click()
         page.wait_for_function("ed.mode === 'edit' && !ed.busy")
     return id
 

@@ -40,7 +40,7 @@ last = lambda pg: rows(pg)[-1]
 
 def dom_ok(pg):
     """Лист на экране совпадает с тем, что сохраняется."""
-    bad = pg.evaluate("""() => { const rs = OL_EDITOR.doc().rows, ls = [...document.querySelectorAll('.rows > :not(.cap)')], out = [];
+    bad = pg.evaluate("""() => { const rs = OL_EDITOR.doc().rows, ls = [...document.querySelectorAll('.rows > :not(.lip)')], out = [];
       if (ls.length !== rs.length) out.push('строк ' + ls.length + ' вместо ' + rs.length);
       rs.forEach((r, i) => { const x = ls[i] && ls[i].querySelector('.x'); if (!ls[i] || ls[i].dataset.id !== r.id) out.push('не та строка ' + i); else if (x && x.textContent.trim() !== r.text.trim()) out.push([x.textContent, r.text].join(' ≠ ')); });
       return out; }""")

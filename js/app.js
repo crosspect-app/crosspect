@@ -1,7 +1,7 @@
 'use strict';
 
 /* ========= Экраны, шапка, окно «О проповеди» =========
-   Адрес: пусто — экран выбора «Библия» / «Конспекты» / «Презентации» (этапы 20.7.3 и 11.2, pick.js); #list — список презентаций; #s=<id>&sp=<пространство> — проповедь в виде «Слайды»; …&v=text — в виде «Текст»; #op=<ключ> — страница оператора (этап 9).
+   Адрес: пусто — экран выбора «Библия» / «Конспекты» / «Презентации» (этапы 20.7.3 и 11.2, pick.js); #list — список презентаций; #s=<id>&sp=<пространство> — проповедь на вкладке «Текст» (этап 11.6), …&v=slides — «Слайды»; #op=<ключ> — страница оператора (этап 9).
    sp (этап 8) — в каком пространстве проповедь: ссылка открывает её, даже если человек сейчас в другом.
    Ссылка без sp (до этапа 8) открывает проповедь в текущем пространстве. */
 const LIST_HASH = '#list';
@@ -9,7 +9,7 @@ function navigate(hash){
   if ((location.hash || '') === hash || (!hash && !location.hash)) route();   // тот же адрес: события hashchange не будет
   else location.hash = hash;
 }
-const sermonHash = (id, v) => '#s=' + encodeURIComponent(id) + (cloud.space ? '&sp=' + encodeURIComponent(cloud.space) : '') + (v === 'text' ? '&v=text' : '');
+const sermonHash = (id, v) => '#s=' + encodeURIComponent(id) + (cloud.space ? '&sp=' + encodeURIComponent(cloud.space) : '') + (v === 'slides' ? '&v=slides' : '');
 
 function route(){
   const seq = ++routeSeq;
@@ -18,6 +18,7 @@ function route(){
   // инструкция открывается поверх работы: правка, замок и история отмены остаются, «Назад» возвращает в тот же конспект
   if (!help && (!id || !state || state.id !== id)) hist.id = null;   // ушли с проповеди: история отмены начнётся заново
   if (metaNew && (!id || id !== metaNew)) dropNewSermon();   // ушли от нового конспекта, не подтвердив «О проповеди», — как «Отмена» (этап 10.1.3)
+  if (help || !id || !state || state.id !== id) txLeave();   // лист дописывает незаконченное до того, как презентация сохранится
   if (screen === 'sermon' && state) persistDraft();   // уходим с проповеди: черновик сохраняем сразу, не ждём паузы
   if (!help && ed.id && ed.id !== id) endCloud();   // ушли с облачной проповеди: сохранить и отпустить замок
   if (p.has('op')){ openOperator(p.get('op')); return; }   // страница оператора (этап 9, operator.js): открывается без входа
@@ -71,15 +72,16 @@ function route(){
 function showSermon(p){
   const was = screen === 'sermon' && state && hist.id === state.id ? view : '';   // с какого вида пришли (пусто — открыли проповедь заново)
   const fromHome = screen !== 'sermon' || !!document.querySelector('#app > .sk-sv');   // открыли из списка (или вместо заготовки)
-  screen = 'sermon'; view = p.get('v') === 'text' ? 'text' : 'slides';
+  screen = 'sermon'; view = p.get('v') === 'slides' ? 'slides' : 'text';
+  if (view !== 'text') txLeave();
   if (hist.id !== state.id) histReset();   // «Слайды» ↔ «Текст» историю не сбрасывают
   LS.set('swp-sermon:last', state.id);
   if (was && was !== view){   // переход «Слайды» ↔ «Текст» (этап 7.6): растворение, выбранная миниатюра «перетекает» в свой блок и обратно
     const sel = selId, toText = view === 'text';
-    const thumb = () => document.querySelector(toText ? '.film .st[data-id="' + sel + '"] .st-thumb' : '.tv-thumb[data-id="' + sel + '"]');
-    const thumbNew = () => document.querySelector(toText ? '.tv-thumb[data-id="' + sel + '"]' : '.film .st[data-id="' + sel + '"] .st-thumb');
+    const thumb = () => document.querySelector(toText ? '.film .st[data-id="' + sel + '"] .st-thumb' : '.rs[data-k="' + sel + '"] .sl');
+    const thumbNew = () => document.querySelector(toText ? '.rs[data-k="' + sel + '"] .sl' : '.film .st[data-id="' + sel + '"] .st-thumb');
     // из «Текста» в «Слайды»: лента сразу прокручена к выбранному слайду, он ближе к середине (этап 7.7)
-    viewTransition(() => { renderAll(); if (toText) tvReveal(sel); else { window.scrollTo(0, 0); filmReveal(sel, { center:true, instant:true }); } }, { from:thumb, to:thumbNew });
+    viewTransition(() => { renderAll(); if (!toText) { window.scrollTo(0, 0); filmReveal(sel, { center:true, instant:true }); } }, { from:thumb, to:thumbNew });
   } else {
     renderAll(); window.scrollTo(0, 0);
     if (fromHome) enterSermon();
@@ -173,12 +175,17 @@ function renderAll(){
 }
 function renderMain(){
   closeTrPanel();
-  document.body.classList.toggle('light', screen === 'sermon' && view === 'text');   // «Текст» — светлый, остальное тёмное
+  txPage(screen === 'sermon' && view === 'text' && !!state);   // «Текст» — светлый или тёмный по теме, остальное тёмное (texttab.js)
   document.body.dataset.screen = screen;
   document.body.classList.toggle('wall-on', screen === 'home' && !cloudGate() && !wallHold);   // стена слайдов на фоне — только за списком (этап 9.2)
   document.body.classList.toggle('ro', readOnly());
   // «Слайды» той же проповеди уже на экране — обновить точечно: лента, сцена и панель не пересобираются (этап 7.7)
   if (screen === 'sermon' && view === 'slides' && state && syncSlides()){
+    document.title = (state.meta.title || 'Проповедь') + ' · Crosspect';
+    updateStatus();
+    return;
+  }
+  if (screen === 'sermon' && view === 'text' && state && txSync()){
     document.title = (state.meta.title || 'Проповедь') + ' · Crosspect';
     updateStatus();
     return;
@@ -251,7 +258,7 @@ function renderTopbar(){
       more);
     return;
   }
-  topbar.className = 'topbar';
+  topbar.className = 'topbar' + (view === 'text' ? ' is-text' : '');
   const m = state.meta, st = sermonStatus(state);
   topbar.append(
     h('a', { class:'logo logo-only', href:LIST_HASH, title:'Crosspect: к списку презентаций', 'aria-label':'Crosspect: к списку презентаций' }, logoMark()),   // здесь знак мигает при сохранении (logo.js)
@@ -264,11 +271,12 @@ function renderTopbar(){
     h('span', { class:'hd-break', 'aria-hidden':'true' }),   // только на телефоне: перенос на вторую строку шапки (css)
     h('div', { class:'grow' }),
     h('div', { class:'seg', role:'group', 'aria-label':'Вид презентации' },
-      h('button', { type:'button', class:view === 'slides' ? 'on' : '', onclick:() => setView('slides') }, 'Слайды'),
-      h('button', { type:'button', class:view === 'text' ? 'on' : '', onclick:() => setView('text') }, 'Текст')),
+      h('button', { type:'button', class:view === 'text' ? 'on' : '', 'aria-pressed':String(view === 'text'), onclick:() => setView('text') }, 'Текст'),
+      h('button', { type:'button', class:view === 'slides' ? 'on' : '', 'aria-pressed':String(view === 'slides'), onclick:() => setView('slides') }, 'Слайды')),
     h('div', { class:'grow' }),
-    view === 'slides' ? showButton() : '',   // «Показ» (show.js, этап 10.5.1) — только на «Слайдах» (решение Виталия 19 ноября 2026)
     histTools() || '',   // ↶ ↷ — пока проповедь правится (history.js)
+    showButton(),   // «Показ» (show.js) — на обеих вкладках (этап 11.6)
+    ...(view === 'text' ? headTools() : []),   // «Поделиться» и «Экспорт» (texttab.js)
     checkEl(),   // галочка автосохранения (motion.js)
     h('span', { id:'hd-save', class:'hd-save' }),
     headAction(),   // «Редактировать» / «Готово» (закончить правку, lock.js, этап 9.8)
@@ -313,6 +321,7 @@ function updateStatus(){
     }
     else { s.className = 'hd-save'; s.textContent = ''; s.title = ''; s.onclick = null; }
   }
+  checksLater();   // «Проверка» под настройками слайда (slides.js)
   const fc = $('#film-count');
   if (fc){
     const n = slideCount(state), sp = state.blocks.filter(b => b.type === 'splash').length, todo = units().filter(todoOn).length;   // слайды без заставок — как в списке (этап 7.7)

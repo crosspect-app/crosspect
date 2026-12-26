@@ -11,6 +11,7 @@ const THEME = (() => {
   function apply(){
     const t = pick === 'system' ? (mq.matches ? 'dark' : 'light') : pick;
     document.documentElement.dataset.theme = t;
+    document.dispatchEvent(new Event('themechange'));   // «Текст» в форме красит и шапку (js/texttab.js)
     document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.content = BAR[t]; });
   }
   function set(v){

@@ -230,7 +230,7 @@ function openOutlineTodo(){
   const go = x => {
     closeSettings();
     if (!x.id){ openMeta(); return; }
-    if (inSlides()) selectBlock(x.id); else { selId = x.id; navigate(sermonHash(state.id)); }
+    if (inSlides()) selectBlock(x.id); else { selId = x.id; navigate(sermonHash(state.id, 'slides')); }
   };
   settingsOverlay.innerHTML = '';
   settingsOverlay.append(h('div', { class:'sheet olt-sheet', role:'dialog', 'aria-label':'Что доделать' },

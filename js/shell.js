@@ -35,7 +35,8 @@ function fillMenu(){
     h('div', { class:'menu-sep' }),
     menuItem('save', 'Экспорт', () => openExport()),
     menuItem('share', 'Поделиться', () => openShare()));
-  const resetItem = screen === 'sermon' && wideScreen();   // «Сбросить настройки экрана» — ширина и порядок панелей; стоит сразу под «Настройки слайдов»
+  if (screen === 'sermon' && view === 'text') menuEl.append(h('div', { class:'menu-sep' }), themeItems());   // светлая и тёмная — у вкладки «Текст» (этап 11.6)
+  const resetItem = screen === 'sermon' && view === 'slides' && wideScreen();   // «Сбросить настройки экрана» — ширина и порядок панелей; стоит сразу под «Настройки слайдов»
   if (canEditSlidesCfg()) menuEl.append(h('div', { class:'menu-sep' }),
     menuItem('frame', 'Настройки слайдов', () => openSlidesCfg()));   // общие для пространства: админ и редактор
   if (resetItem){

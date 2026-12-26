@@ -10,7 +10,7 @@
    Маркер, «АА» и «Убрать оформление» меняют текст в поле руками, а не командой браузера, поэтому в поле, где их применяли,
    Ctrl+Z идёт по нашей истории (histTaint): отмена браузера такой текст не знает и откатила бы набор, а не оформление. */
 const HIST_MAX = 200, HIST_GROUP_MS = 1500;
-const hist = { id:null, cur:null, undo:[], redo:[], at:0, key:null, applying:false };
+const hist = { id:null, cur:null, undo:[], redo:[], at:0, key:null, applying:false, step:undefined, car:null };   // step, car — шаг и место курсора, которые перед правкой назвал лист «Текста» (textrows.js)
 const histTaint = new WeakSet();   // поля, где текст менялся мимо отмены браузера
 /* Оформление — отдельный шаг: ни с набором до него, ни с набором после него не склеивается. run вызывает правку (change());
    byHand — оформление сделано руками по тексту поля el, а не командой браузера */
@@ -20,6 +20,10 @@ function histFormat(el, run, byHand){
   try { run(); } finally { hist.key = null; hist.at = 0; }
 }
 
+/* Лист «Текста» вот-вот изменится: ключ шага ('' — отдельный шаг) и где был курсор */
+function histStep(key, car){ hist.step = key || {}; hist.car = car; }
+/* Форма дополнила документ сама (догрузился текст стихов): отдельного шага отмены нет */
+function histQuiet(){ if (hist.cur && state && hist.id === state.id) hist.cur.snap = histSnap(); }
 function histSnap(s){
   s = s || state;
   return JSON.stringify({ meta:s.meta, settings:s.settings, blocks:s.blocks.map(b => { const c = Object.assign({}, b); delete c.todo; delete c.done; return c; }) });
@@ -32,19 +36,21 @@ function histReset(){
 const histOn = () => !!state && screen === 'sermon' && !readOnly();
 /* Вызывается из change(): правка уже сделана — запомнить, как было до неё */
 function histRecord(){
+  const step = hist.step, car = hist.car; hist.step = undefined; hist.car = null;
   if (hist.applying || !state) return;
   if (hist.id !== state.id || !hist.cur){ histReset(); return; }
   const snap = histSnap();
   if (snap === hist.cur.snap) return;   // ничего в содержимом не поменялось (отметка, статус)
   const now = Date.now(), a = document.activeElement;
-  const typing = a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName)) ? a : null;
+  const typing = step !== undefined ? step : a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName)) ? a : null;
   const top = hist.undo[hist.undo.length - 1];
   if (top && top.snap === snap){   // вернулись к прежнему (например, отменой набора в самом поле)
     hist.cur = hist.undo.pop();
     hist.cur.sel = selId;
-  } else if (typing && typing === hist.key && now - hist.at < HIST_GROUP_MS && top){
+  } else if (typing && typing === hist.key && (now - hist.at < HIST_GROUP_MS || /^ref\|/.test(String(step))) && top){
     hist.cur = { snap, sel:selId };   // продолжение набора в том же поле — тот же шаг
   } else {
+    if (car) hist.cur.car = car;
     hist.undo.push(hist.cur);
     if (hist.undo.length > HIST_MAX) hist.undo.shift();
     hist.cur = { snap, sel:selId };
@@ -66,6 +72,7 @@ function histApply(e){
   hist.applying = true;
   try { change(); } finally { hist.applying = false; }
   hist.key = null;
+  if (view === 'text') TX.car = e.car || { u:e.sel || '', k:-1, off:0 };
   motionFilm(() => {   // отмена и возврат двигают миниатюры так же, как обычные правки (в просмотре и без ленты — просто перерисовка)
     const fs = filmEl && filmEl.isConnected ? filmEl.scrollTop : 0;
     renderAll();
@@ -75,6 +82,7 @@ function histApply(e){
 }
 function undo(){
   if (!histOn() || hist.id !== state.id || !hist.undo.length) return false;
+  if (txOn()) hist.cur.car = txCar();
   hist.redo.push(hist.cur);
   hist.cur = hist.undo.pop();
   histApply(hist.cur);
@@ -83,6 +91,7 @@ function undo(){
 }
 function redo(){
   if (!histOn() || hist.id !== state.id || !hist.redo.length) return false;
+  if (txOn()) hist.cur.car = txCar();
   hist.undo.push(hist.cur);
   hist.cur = hist.redo.pop();
   histApply(hist.cur);
@@ -94,8 +103,8 @@ const canRedo = () => histOn() && hist.id === state.id && hist.redo.length > 0;
 
 /* Кнопки ↶ ↷ в шапке: только пока проповедь правится */
 function histTools(){
-  if (!histOn()) return null;
-  return h('div', { class:'hist', role:'group', 'aria-label':'Отмена и возврат' },
+  const on = histOn(), text = view === 'text'; if (!on && !text) return null;
+  return h('div', { class:'hist' + (on ? '' : ' off'), role:'group', 'aria-label':'Отмена и возврат', onmousedown:e => { if (text) e.preventDefault(); } },   // на «Тексте» место занято и в просмотре: шапка не сдвигается, курсор из листа не уходит
     iconBtn('undo', 'Отменить (Ctrl+Z)', () => undo(), 'hist-undo'),
     iconBtn('redo', 'Вернуть (Ctrl+Y)', () => redo(), 'hist-redo'));
 }
@@ -112,7 +121,7 @@ document.addEventListener('keydown', e => {
   if (!isUndo && !isRedo) return;
   if (settingsOverlay.classList.contains('open') || sheetOverlay.classList.contains('open')) return;   // в окнах — как обычно в браузере
   const a = document.activeElement, field = a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName));
-  if (field){
+  if (field && !(txOn() && a.closest('.paper'))){   // на листе «Текста» история всегда наша
     let native = false;
     try { native = document.queryCommandEnabled(isUndo ? 'undo' : 'redo'); } catch(err){}
     if (native && !histTaint.has(a)) return;   // браузер отменит набор в поле сам

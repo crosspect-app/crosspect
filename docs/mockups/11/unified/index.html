@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8"><title>Crosspect: единый редактор</title>
-<meta name="claude:search" content="Кликабельный прототип редактора проповеди: текст и слайды рядом с общей прокруткой, выделение в обе стороны, деление места Писания на слайды, разбор по частям, оформление выделенного текста, переход к детальному виду слайдов.">
+<meta name="claude:search" content="Кликабельный прототип редактора проповеди: текст и слайды рядом с общей прокруткой, выделение в обе стороны, деление места Писания на слайды, оформление выделенного текста, переход к детальному виду слайдов.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#1b1a18);--ink:light-dark(#1d1c1a,#f0ebe1);--soft:light-dark(#eeebe4,#2d2a26);--edge:light-dark(#d9d4c9,#403c36)}
@@ -21,6 +21,7 @@ iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:#
 </style></head><body>
 <style>
 header{display:block;padding:10px 14px}.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.bar .sp{flex:1}
+.op{display:flex;align-items:center;gap:6px;margin-right:8px}.op span{margin-right:4px}.op button{width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:50%}.op button::before{content:"";width:26px;height:26px;border-radius:50%;background:var(--c)}.op [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--c)}
 .why{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;margin-top:10px;font-size:16px}.why p{margin:0;flex:1 1 380px;max-width:86ch}
 .ord{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-weight:600;font-size:14px}.ord b{padding:5px 9px;border-radius:7px;background:#ffde59;color:#1d1c1a;font-weight:600}.ord b.c{background:var(--soft);color:var(--ink)}
 </style><header><div class="bar"><strong>Прототип</strong><span class="sp"></span><button type="button" id="r" class="o">Сначала</button><button type="button" id="z" class="o">На весь экран</button></div>

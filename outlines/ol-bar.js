@@ -63,11 +63,11 @@ function olBar(E){
   const vs = (t, b, c) => (chs(t, b).find(x => x[0] === c) || [])[1] || 0;
   const seq = (a, b) => Array.from({ length:Math.max(0, b - a + 1) }, (_, i) => a + i);
   const name = (t, b, c) => olBook(t, b, c || ST !== 'b');
-  const lastTr = () => { const t = LS.get('ol-tr'); return LANGS[t] ? t : 'ru'; };
+  const lastTr = () => { if (E.src) return E.src.lastTr(); const t = LS.get('ol-tr'); return LANGS[t] ? t : 'ru'; };
   /* Стихи выбранных номеров, если книга уже загружена; иначе null */
   function versesNow(r){
     const j = BDONE[r.lang + '/' + r.book];
-    if (!r.sel.length) return [];
+    if (E.src || !r.sel.length) return [];   // во вкладке «Текст» стихи подставляет форма: в них бывают правки
     if (!j) return null;
     const m = new Map(j[r.chapter] || []);
     return r.sel.map(n => ({ num:String(n), text:m.get(n) || '' }));
@@ -75,6 +75,7 @@ function olBar(E){
   /* Дотянуть текст, если его ещё нет. Правка не человека: в отмену не попадает */
   function fill(id){
     const r = E.row(id);
+    if (E.src){ fillSrc(id, r); return; }
     if (!r || r.type !== 'scripture' || !r.book || !r.sel.length || r.verses.length === r.sel.length) return;
     const same = () => { const q = E.row(id); return q && q.type === 'scripture' && q.lang === r.lang && q.book === r.book && q.chapter === r.chapter ? q : null; };
     ERR.delete(id);
@@ -84,9 +85,16 @@ function olBar(E){
       if (ed === id){ E.sync(id); paint(); } else E.draw(true);
     }, () => { if (same()){ ERR.add(id); if (ed === id) paint(); else E.draw(true); } });
   }
+  function fillSrc(id, r){
+    if (!r || !r.book || !r.sel.length || r.verses.length) return;
+    ERR.delete(id);
+    const mine = () => { const q = E.row(id); return E.on() && q && q.lang === r.lang && q.book === r.book && q.chapter === r.chapter; };
+    E.src.load(r).then(() => { if (mine()) E.src.fill(); }, () => { if (mine()){ ERR.add(id); if (ed === id) paint(); else E.draw(true); } });
+  }
   const fillAll = () => E.rows().forEach(r => { if (r.type === 'scripture') fill(r.id); });
-  window.addEventListener('online', () => { if (E.on()){ fillAll(); if (ed) load(E.row(ed).lang); } });
-  const VT = r => r.sel.length && r.verses.length ? r.verses.map(v => '<p><i>' + esc(v.num) + '</i>' + (v.text ? esc(v.text) : '<span class="mrg">Стих объединён с\u00a0соседним</span>') + '</p>').join('')
+  window.addEventListener('online', () => { if (E.on()){ if (E.src) fill(ed); else fillAll(); if (ed) load(E.row(ed).lang); } });
+  const part = r => r.vs ? r.verses.slice(r.vs[0], r.vs[1]) : r.verses;   // у части отрывка — её стихи
+  const VT = r => r.sel.length && r.verses.length ? part(r).map(v => '<p><i>' + esc(v.num) + '</i>' + (v.text ? v.h || esc(v.text) : '<span class="mrg">Стих объединён с\u00a0соседним</span>') + '</p>').join('')
     : r.sel.length && ERR.has(r.id) ? '<p class="fail">Текст не\u00a0загрузился. Проверьте интернет.</p>' : '';
 
   /* ----- Правка места ----- */
@@ -134,7 +142,7 @@ function olBar(E){
         sel = sel.length ? [...new Set(refs.filter(x => x[0] === c).map(x => x[1]))].sort((a, b) => a - b) : [];
       }
     }
-    LS.set('ol-tr', t); TM = false; reset(); had = new Set();
+    E.src ? E.src.setTr(t) : LS.set('ol-tr', t); TM = false; reset(); had = new Set();
     set({ lang:t, book:o.book, chapter:c, sel }, true);
     const n = cur();
     ORG.set(id, { lang:o.lang, book:o.book, chapter:o.chapter, sel:o.sel, now:n });
@@ -191,7 +199,7 @@ function olBar(E){
     const H = VT(r);
     if (X._h !== H){
       X.innerHTML = H; X._h = H;
-      if (r.verses.length) [...X.children].forEach((q, i) => { if (r.verses[i] && !had.has(+r.verses[i].num)) q.className = 'new'; });
+      if (r.verses.length) [...X.children].forEach((q, i) => { const v = part(r)[i]; if (v && !had.has(+v.num)) q.className = 'new'; });
       had = new Set(r.sel);
     }
     A.classList.toggle('has', !!H);
@@ -285,10 +293,10 @@ function olBar(E){
   /* Свернуть: ничего не выбрали — снова пустая строка */
   function fold(hold){
     const id = ed, r = E.row(id); ed = null;
-    if (empty(r)){ E.blank(id); E.changed(); }
+    if (empty(r) && !E.keep(id)){ E.blank(id); E.changed(); }
     E.draw(hold); E.place();
   }
-  function done(){ const id = ed, r = cur(); ed = null; if (empty(r)){ E.toText(id); return; } E.draw(); E.after(id); }
+  function done(){ const id = ed, r = cur(); ed = null; if (empty(r) && !E.keep(id)){ E.toText(id); return; } E.draw(); E.after(id); }
 
   /* Место из набранного или выделенного текста → поля строки. Стихов нет — вся глава */
   async function fromText(id, p){

@@ -57,6 +57,7 @@ function refreshLang(lang){
   state.blocks.forEach(b => {
     if (b.type !== 'scripture' || !b.items.some(it => it.kind === 'scripture' && !it.manual && srcKey(it.lang) === lang)) return;
     b.items.forEach(it => { if (it.kind === 'scripture' && !it.manual && srcKey(it.lang) === lang) syncVerses(it); });
+    if (txOn()){ txLate(); return; }
     if (!inSlides()) return;
     schedulePreview(b);   // миниатюра в ленте и слайд на сцене
     if (b.id !== srcId(selId)) return;   // выбрана часть отрывка — тоже этот блок
@@ -66,7 +67,11 @@ function refreshLang(lang){
 }
 const bibleData = lang => { const k = srcKey(lang); return bibles[k] && bibles[k].status === 'ready' ? bibles[k].data : null; };
 function chapterVerses(it){
-  const d = bibleData(it.lang); if (!d || !it.book || !it.chapter) return null;
+  const d = bibleData(it.lang); if (!it.book || !it.chapter) return null;
+  if (!d){   // перевод целиком ещё не загружен: книга могла прийти отдельно — из data/bible/, как в «Библии» (вкладка «Текст», этап 11.6)
+    const j = typeof BDONE !== 'undefined' && BDONE[it.lang + '/' + it.book], a = j && j[it.chapter]; if (!a) return null;
+    return Object.fromEntries(a);
+  }
   return (d[it.book] || {})[it.chapter] || null;
 }
 function refString(it){

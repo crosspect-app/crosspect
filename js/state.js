@@ -2,11 +2,9 @@
 
 /* ========= Состояние ========= */
 let state, sheetAt = 0, draftTimer = null;
-/* Экран: главная со списком проповедей или сама проповедь (вид «Слайды» или «Текст»). Адрес: #s=<id>&v=text */
-let screen = 'home', view = 'slides';
+/* Экран: главная со списком проповедей или сама проповедь (вид «Слайды» или «Текст»). Адрес: #s=<id> — «Текст», &v=slides — «Слайды» */
+let screen = 'home', view = 'text';
 let selId = null, speechOpen = false;   // выбранный слайд в ленте; «Текст к слайду» развёрнут во всю высоту
-let viewOpts = { showText:true, size:1 };
-try { Object.assign(viewOpts, JSON.parse(LS.get('swp-view') || '{}')); } catch(e){}
 
 function readDraft(id){
   const key = id || LS.get('swp-sermon:last');

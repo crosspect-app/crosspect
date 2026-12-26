@@ -85,6 +85,47 @@ function drawHistory(){
       back)));
 }
 
+/* Содержимое слайда текстом — для просмотра копии */
+function verSlide(b, n){
+  const c = h('div', { class:'ver-card' });
+  const desc = t => t && t.trim() ? h('div', { class:'vs-mdesc', text:t }) : null;
+  switch (b.type){
+    case 'scripture':
+      b.items.forEach((it, i) => {
+        if (i) c.append(h('div', { class:'vs-hr' }));
+        if (it.kind === 'line') return;
+        if (it.kind === 'text'){ c.append(h('div', { class:'vs-note', style:'text-align:' + it.align, html:sanitize(it.html) || '<span class="empty-v">Пусто</span>' })); return; }
+        const verses = it.verses.filter(x => plain(x.text).trim())
+          .map(x => '<span>' + (x.num ? '<sup>' + esc(x.num) + '</sup>' : '') + sanitize(x.text) + '</span>').join(' ');
+        c.append(h('div', null,
+          h('div', { class:'vs-ref' }, (b._part ? b._part.full : it.ref) || 'Место не указано', it.translation && h('span', { class:'vs-tr', text:it.translation })),
+          b._part ? h('div', { class:'vs-part', text:partPlate(b._part) }) : null,
+          h('div', { class:'vs-verses', html:verses || '<span class="empty-v">Текст не вставлен</span>' })));
+      });
+      break;
+    case 'thesis':
+      (b.parts || []).forEach(p => {
+        if (p.kind === 'line'){ c.append(h('div', { class:'vs-hr solid' })); return; }
+        c.append(h('div', { class:'vs-thesis', style:'text-align:' + (p.align || 'center'), html:sanitize(p.html) || '<span class="empty-v">Пусто</span>' }));
+      });
+      if (!(b.parts || []).length) c.append(h('div', { class:'vs-thesis', html:'<span class="empty-v">Пусто</span>' }));
+      break;
+    case 'quote':
+      c.append(h('blockquote', { class:'vs-quote', html:'«' + sanitize(b.text) + '»' }));
+      if (quoteAuthor(b) || b.caption) c.append(h('div', { class:'vs-author', text:'— ' + [quoteAuthor(b), b.caption].filter(Boolean).join(', ') }));
+      break;
+    default: {
+      const M = mediaInfo(b, n);
+      c.classList.add('media');
+      c.append(h('div', { class:'vs-name' + (M.name ? '' : ' empty-v'), text:M.name || 'Без названия' }),
+        h('div', { class:'vs-media' }, ic(M.icon), h('div', null, h('div', { class:'vs-mtitle', text:M.title }), M.lines.map(desc))));
+    }
+  }
+  wrapScripts(c);
+  return c;
+}
+
+
 /* Копия текстом: название, дата и автор, слайды по порядку и «Текст к слайду» */
 function verPreview(v){
   const s = normalize({ id:state.id, v:v.v, meta:v.meta, settings:v.settings, blocks:v.blocks });
@@ -98,7 +139,7 @@ function verPreview(v){
     const k = b.type === 'splash' ? (sp || (sp = ++n)) : ++n;
     const card = h('div', { class:'ver-slide' }, h('div', { class:'ver-cap', text:k + ' · ' + T.label }));
     if (b.type === 'splash') card.append(h('div', { class:'vs-name', text:m.title || 'Без названия' }));
-    else card.append(tvSlide(b, k));
+    else card.append(verSlide(b, k));
     const sp2 = plain(b.speech || '').trim();
     if (sp2) card.append(h('div', { class:'ver-speech', text:sp2 }));
     out.append(card);

@@ -577,6 +577,7 @@ function refreshSlides(){
   document.querySelectorAll('.sl-stage').forEach(st => { if (!st.closest('.scfg')) Object.keys(v).forEach(k => st.style.setProperty(k, v[k])); });
   if (slidesCfgHook) slidesCfgHook();   // открыто окно «Настройки слайдов»: обновить список форматов
   if (state && screen === 'sermon') state.blocks.forEach(b => { if (PREVIEW[b.type]) schedulePreview(b); });
+  txRestyle();   // превью на вкладке «Текст»
   if (inSlides()){
     applyLayout();   // порядок панелей пространства мог измениться (этап 7.4)
     const cur = curBlock(); if (cur && cur.type === 'splash') renderSide();   // у заставки справа видно, показывается ли низ слайда

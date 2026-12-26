@@ -1,0 +1,236 @@
+/* Лист и стол вокруг него: общие для «Конспектов» и вкладки «Текст» в форме (этап 11.6; js/texttab.js, docs/arch/text.md).
+   Всё действует внутри .cols (её ставит OL_PANELS.cols), :where не прибавляет веса. Цвета — у .olp: в «Конспектах» это <html>, в форме — .cols.
+   В форме свои стили (css/style.css) стоят раньше: класс с её именем (.side, .sheet, .cap…) здесь не заводить */
+.olp{
+  color-scheme:light;
+  --bg:#f7f6f3; --card:#fff; --ink:#1d1c1a; --mut:#69645b; --line:#dfdbd1; --soft:#e9e6de;
+  --blk:#fff0b3; --bmut:#6b5a1c; --op:#6a4c93; --op-b:var(--op); --tic:#b07d00; --sc:#f4f1ea; --sc-on:#ebe6da; --sc-m:#7a7365; --sc-b:#fff; --mk:#ffcf33; --mk-c:inherit;   /* строка-слайд и заметка оператору */
+  --accent:#ffde59; --on-accent:#1d1c1a; --ring:#d9a800;
+  --ok:#2f7a45; --on-ok:#fff; --bad:#b3261e;
+  --lg:#1d1c1a; --lg-c:#d9a800; --shade:rgba(30,24,12,.22);
+  --mini:rgba(255,255,255,.7); --pl:#ffe183; --sep:rgba(120,90,0,.22); --cell:rgba(255,255,255,.75); --pls:rgba(47,122,69,.5);
+  --clip:#1d1c1a; --on-clip:#ffde59; --cal-bg:#fff; --cal-d:#1d1c1a; --cal-out:#b5aea1; --cal-sun:#8a6500; --cal-dot:#2f7a45; --cal-shade:rgba(30,24,12,.3);
+  --desk:#eae7e0; --paper:#fff; --lift:0 1px 2px rgba(60,50,30,.08),0 10px 34px rgba(60,50,30,.09); --hov:rgba(120,100,50,.1);   /* серый фон, лист и его тень (компьютер) */
+}
+[data-theme=dark].olp,[data-theme=dark] .olp{   /* ставит ol-theme.js: выбор в меню или тема системы */
+  color-scheme:dark;
+  --bg:#171614; --card:#24211e; --ink:#f0ebe1; --mut:#aaa294; --line:#3a3631; --soft:#2b2824;
+  --blk:#38311a; --bmut:#c9b980; --op:#7d5cab; --op-b:#bfa5e6; --tic:#e8c54a; --sc:#272420; --sc-on:#322e28; --sc-m:#a39b8c; --sc-b:rgba(255,255,255,.08); --mk:#ffde59; --mk-c:#1d1c1a; 
+  --ring:#ffde59; --ok:#7ccf93; --on-ok:#12301b; --bad:#ff9d94;
+  --lg:#ecdfcf; --lg-c:#ffde59; --shade:rgba(0,0,0,.6);
+  --mini:rgba(255,255,255,.09); --pl:#4d431c; --sep:rgba(255,222,89,.2); --cell:rgba(255,255,255,.1); --pls:rgba(124,207,147,.5);
+  --clip:#ffde59; --on-clip:#1d1c1a; --cal-bg:#24211e; --cal-d:#f0ebe1; --cal-out:#6f685d; --cal-sun:#ffde59; --cal-dot:#7ccf93; --cal-shade:rgba(0,0,0,.6);
+  --desk:#131210; --paper:#1e1c19; --lift:0 0 0 1px rgba(255,240,210,.045),0 10px 34px rgba(0,0,0,.35); --hov:rgba(255,235,190,.07);
+}
+:where(.cols) :where(*){box-sizing:border-box}
+:where(.paper,.pan) :where(*){min-width:0}
+:where(.paper) :where(p,h1,h2){margin:0}
+.cols [hidden]{display:none!important}
+:where(.cols) :where(a){color:inherit}
+:where(.cols) :focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+:where(.cols) .icon{flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:none;color:var(--mut)}
+@media (hover:hover){:where(.cols) .icon:hover{background:var(--soft);color:var(--ink)}}
+
+/* ----- лист: один в один с прототипом docs/mockups/11 (у него ширина считается от окна прототипа, здесь — от окна браузера).
+   Первая строка любого блока стоит ровно там же и той же высоты, что пустая строка текста ----- */
+:where(.cols) .scr{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none;scrollbar-gutter:stable;padding:24px max(28px, env(safe-area-inset-right)) 45vh max(28px, env(safe-area-inset-left));cursor:text;line-height:1.6}
+:where(.cols) .scr .msg{max-width:720px;margin:0 auto}
+:where(.cols) .doc{position:relative;max-width:720px;margin:0 auto}
+:where(.cols) .rows{outline:0;min-height:36px}
+:where(.cols) .ln{margin:0 0 12px}
+:where(.cols) .lip{height:0;overflow:hidden}
+:where(.cols) .x{flex:1;min-height:36px;padding:3px 0;outline:0;font-size:18px;line-height:30px;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
+:where(.cols) .x.e::before{content:attr(data-ph);float:left;max-width:100%;height:30px;margin-bottom:-30px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--bmut);pointer-events:none}   /* места не занимает: курсор — в начале строки */
+:where(.cols) .ti .x{font-size:clamp(26px,6vw,38px);line-height:1.2;font-weight:700;letter-spacing:-.02em}
+:where(.cols) .ti .x.e::before{height:1.2em;margin-bottom:-1.2em;color:var(--mut)}
+:where(.cols) .sub{color:var(--mut);font-size:15px;margin:2px 0 26px}
+:where(.cols) .dt{margin:-8px 0;padding:8px 0;border:0;background:none;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;color:var(--ink)}
+:where(.cols) .dt:focus-visible{outline-offset:0;border-radius:6px}
+:where(.cols) .box{position:relative;display:flow-root;margin:0 -14px;padding:0 44px 0 14px;border-radius:8px;background:var(--blk);box-shadow:inset 0 0 0 1.5px transparent}
+:where(.cols) .cur .box{box-shadow:inset 0 0 0 1.5px var(--ring)}
+:where(.cols) .row{display:flex;align-items:flex-start;gap:10px}
+/* Цвет заметки — переменная --op (палитра выше) */
+:where(.cols) .nt .box{padding-top:10px;padding-bottom:6px;background:var(--op);color:#fff}:where(.cols) .nt .x{min-height:32px;font-weight:800;font-size:16px;line-height:26px;text-transform:uppercase}
+:where(.cols) .nt .x.e::before{color:#fff;opacity:.85;height:26px;margin-bottom:-26px}:where(.cols) .nt .rm{color:#fff}:where(.cols) .nt.cur .box{box-shadow:inset 0 0 0 2px rgba(0,0,0,.35)}
+/* Подпись «Оператору» — из CSS: в текст, копирование и выделение не попадает */
+:where(.cols) .ntag{display:flex;align-items:center;gap:7px;font-size:12px;line-height:16px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;user-select:none;-webkit-user-select:none}
+:where(.cols) .ntag svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}:where(.cols) .ntag::after{content:attr(data-l)}
+:where(.cols) :is(.th,.im,.vi) .row{gap:9px}:where(.cols) .tic{flex:none;width:21px;height:21px;margin-top:7px;fill:none;stroke:var(--tic);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+:where(.cols) .rm.only .d{opacity:1}
+/* Писание в покое — нейтральное, границ слайдов не видно; жёлтое и с делением — под мышью или с курсором в нём, пока лист правят (.hot).
+   Высота от этого не меняется */
+:where(.cols) .sc .box{background:var(--sc);transition:background-color .15s}:where(.cols) .sc.sel .box{background:var(--sc-on)}:where(.cols) .sc :is(.rm,.v i:first-child),:where(.cols) .sc .mini{color:var(--sc-m)}:where(.cols) .sc .mini{background:var(--sc-b)}
+:where(.cols) .sc.hot .box{background:var(--blk)}:where(.cols) .sc.hot :is(.rm,.v i:first-child),:where(.cols) .sc.hot .mini{color:var(--bmut)}:where(.cols) .sc.hot .mini{background:var(--mini)}
+:where(.cols) .ln.join .v{padding-bottom:0}:where(.cols) .ln.cont .v{padding-top:0}
+:where(.cols) .cut{position:relative;height:10px}:where(.cols) .cut::before{content:"";position:absolute;left:0;right:0;top:4px;border-top:2px dashed var(--ring);opacity:0;transition:opacity .15s}
+:where(.cols) .cut button{position:absolute;right:-32px;top:-7px;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:none;color:var(--bmut);font-size:17px;line-height:22px;opacity:0;pointer-events:none;transition:opacity .15s}
+:where(.cols) .hot .cut::before,:where(.cols) .hot .cut button{opacity:1;pointer-events:auto}
+@media (hover:hover){:where(.cols) .cut button:hover{background:var(--mini)}}
+/* Слайды подряд: между плашками 20 px (отступ внутри строки — поля не складываются). Части одного отрывка — одна плашка */
+:where(.cols) .ln:not(.t)+.ln:not(.t):not(.cont){padding-top:8px}
+:where(.cols) .th .x{font-weight:600}
+:where(.cols) .fix{display:block;width:100%;height:36px;border:0;background:none;padding:0;text-align:left;font-size:18px;font-weight:600;line-height:30px}
+:where(.cols) span.fix{padding-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:where(.cols) .fix:focus-visible,:where(.cols) .rt:focus-visible{outline:0}
+:where(.cols) .rm{position:absolute;right:4px;top:0;width:36px;height:36px;border:0;border-radius:8px;background:none;padding:0;display:grid;place-items:center;color:var(--bmut)}
+:where(.cols) .rm.fxd{pointer-events:none}
+:where(.cols) .rm svg{grid-area:1/1;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+:where(.cols) .rm .d{opacity:0}
+:where(.cols) .cur button.rm .d,:where(.cols) .rm:focus-visible .d{opacity:1}:where(.cols) .cur button.rm .k,:where(.cols) .rm:focus-visible .k{opacity:0}
+@media (hover:hover){:where(.cols) .box:hover button.rm .d{opacity:1}:where(.cols) .box:hover button.rm .k{opacity:0}}
+:where(.cols) .mini{flex:none;height:28px;margin-top:4px;border:0;border-radius:6px;background:var(--mini);padding:0 10px;font-size:14px;font-weight:600;line-height:28px;color:var(--bmut);white-space:nowrap}
+/* Цитата: полоса вдоль текста и подписи, автор — под текстом */
+:where(.cols) .qu .box::before{content:"";position:absolute;left:14px;top:9px;bottom:11px;width:3px;border-radius:3px;background:var(--ring)}
+:where(.cols) .qu .row{padding-left:16px}
+:where(.cols) .auth{display:flex;margin:0 0 6px 6px}
+:where(.cols) .au{display:inline-flex;flex-wrap:wrap;max-width:100%;border-radius:8px;transition:background-color .2s}
+:where(.cols) .cur .au,:where(.cols) .au:focus-within{background:var(--mini)}
+:where(.cols) .nm{position:relative;display:inline-grid;max-width:100%;overflow:hidden;--h:32px;font-size:16px;line-height:var(--h)}
+:where(.cols) .nm::after{content:attr(data-v);grid-area:1/1;height:var(--h);visibility:hidden;white-space:pre}
+:where(.cols) .nm.f::after{padding:0 3px 0 10px}:where(.cols) .nm.l::after{padding:0 10px 0 2px}
+:where(.cols) .nm.l{font-weight:700;text-transform:uppercase}:where(.cols) .nm.l.e{font-weight:400;text-transform:none}
+:where(.cols) .nm input{position:absolute;inset:0;width:100%;height:var(--h);margin:0;border:0;border-radius:0;background:none;-webkit-appearance:none;appearance:none;outline:0;font:inherit;text-transform:inherit;text-overflow:ellipsis;cursor:text}
+:where(.cols) .nm.f input{padding:0 1px 0 10px}:where(.cols) .nm.l input{padding:0 8px 0 2px}   /* справа на 2 px меньше копии: место для курсора */
+:where(.cols) .nm input::placeholder{color:transparent;opacity:1;transition:color .2s}:where(.cols) .cur .nm input::placeholder,:where(.cols) .nm input:focus::placeholder{color:var(--bmut)}
+:where(.cols) .nm::before{content:"";position:absolute;bottom:3px;height:2px;border-radius:2px;transition:background-color .15s}:where(.cols) .nm.f::before{left:10px;right:3px}:where(.cols) .nm.l::before{left:2px;right:10px}
+:where(.cols) .nm:focus-within::before{background:var(--ring)}
+:where(.cols) .sig{padding:4px 10px;font-size:16px;line-height:24px;overflow-wrap:anywhere}:where(.cols) .sig .up{text-transform:uppercase}
+:where(.cols) .rt{flex:1;height:36px;border:0;background:none;padding:0;text-align:left;font-size:18px;font-weight:600;line-height:30px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:where(.cols) .fnm{margin:0;padding:0 0 9px;font-size:15px;color:var(--bmut);overflow-wrap:anywhere}
+:where(.cols) .clip svg,:where(.cols) span.clip{display:none}
+:where(.cols) .pic{display:block;margin:0 0 12px;border-radius:6px}
+:where(.cols) .tile{display:flex;align-items:center;gap:14px;width:min(100%,340px);aspect-ratio:16/9;margin:0 0 12px;border:0;border-radius:6px;background:#1d1c1a;color:#f3ece0;padding:18px;text-align:left;text-decoration:none;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+:where(.cols) .tile svg{flex:none}
+:where(.cols) .tile span{max-height:100%;overflow:hidden}
+@media (pointer:coarse){:where(.cols) .nm{--h:36px}:where(.cols) .sig{padding-block:6px}}
+
+/* Выбор и подсказки лежат поверх листа и места в нём не занимают */
+:where(.cols) #opts{position:absolute;z-index:4;left:10px;height:36px;display:flex;align-items:center;gap:0;font-size:15px;white-space:nowrap}
+:where(.cols) #opts button{height:32px;border:0;border-radius:8px;background:none;padding:0 9px;color:var(--mut);font-weight:500}
+:where(.cols) #opts [data-add=note]{color:var(--op-b);font-weight:600}
+:where(.cols) #opts [data-add=thesis] svg{width:17px;height:17px;margin:0 5px 0 0;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+:where(.cols) #opts.pick{height:auto;min-height:0;padding:4px;border-radius:12px;background:#2b2925;box-shadow:0 0 0 1px var(--line),0 8px 22px var(--shade)}
+:where(.cols) #opts.pick button{height:36px;color:#fff;font-weight:600}:where(.cols) #opts.pick [data-add=note]:not(:hover,:active){color:#bfa5e6}
+:where(.cols) #opts button.on,:where(.cols) #opts button:active,:where(.cols) #opts.pick button:active{background:var(--accent);color:var(--on-accent)}
+@media (hover:hover){:where(.cols) #opts button:hover,:where(.cols) #opts.pick button:hover{background:var(--accent);color:var(--on-accent)}}
+
+/* Место Писания: полоса постоянной высоты, под ней текст, который растёт вместе с выбранными стихами */
+:where(.cols) .sc .row{height:44px;align-items:center}:where(.cols) .sc .rm{top:4px}:where(.cols) .sc .mini{margin-top:0}:where(.cols) .sc .rt{line-height:36px}
+:where(.cols) .box.op{padding:0;box-shadow:none!important}
+:where(.cols) .box.op::after{content:"";position:absolute;inset:0;border-radius:8px;box-shadow:inset 0 0 0 1.5px var(--ring);pointer-events:none}
+:where(.cols) .bar{display:flex;height:44px;outline:0;border-bottom:1px solid transparent;user-select:none;-webkit-user-select:none}
+:where(.cols) .bar.has{border-color:var(--sep)}
+:where(.cols) .pl{flex:none;display:flex;align-items:stretch;max-width:52%;background:var(--pl);border-radius:8px 0 0 8px;font-size:18px;font-weight:600;border-right:1px solid var(--sep)}
+:where(.cols) .bar.has .pl,:where(.cols) .bar.has .lgs{border-bottom-left-radius:0}
+:where(.cols) .pl button,:where(.cols) .pl span{border:0;background:none;padding:0 5px 0 14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:where(.cols) .pl button+button{flex:none;padding:0 12px 0 3px}:where(.cols) .pl button:only-child,:where(.cols) .pl span{padding-right:14px}:where(.cols) .pl span{line-height:43px}
+:where(.cols) .pl button.cur,:where(.cols) .lgs button.on{text-decoration:underline;text-decoration-color:var(--ring);text-decoration-thickness:2px;text-underline-offset:6px}
+:where(.cols) .stp{flex:1 1 0;display:flex;align-items:center;gap:3px;padding:0 6px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent)}
+:where(.cols) .stp::-webkit-scrollbar{display:none}:where(.cols) .stp.end{-webkit-mask-image:none;mask-image:none}
+:where(.cols) .stp button{flex:none;height:34px;min-width:38px;border:0;border-radius:8px;background:none;padding:0 5px;font-size:16px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+:where(.cols) .stp.w button{padding:0 11px}
+:where(.cols) .stp button.on{background:var(--accent);color:var(--on-accent);font-weight:700}:where(.cols) .stp button.hi{box-shadow:inset 0 0 0 1.5px var(--ring)}
+:where(.cols) .stp .no{padding:0 6px;color:var(--bmut);white-space:nowrap}
+@media (hover:hover){:where(.cols) .stp button:hover:not(.on){background:var(--cell)}}
+:where(.cols) .bar .trb{flex:none;border:0;border-left:1px solid var(--sep);background:none;padding:0 14px;font-size:15px;font-weight:600;color:var(--bmut)}
+:where(.cols) .lgs{flex:none;display:flex;background:var(--pl);border-radius:8px 0 0 8px;border-right:1px solid var(--sep);padding:0 4px}
+:where(.cols) .lgs button{border:0;background:none;padding:0 8px;font-size:15px;font-weight:600;color:var(--bmut)}:where(.cols) .lgs button.on{color:var(--ink)}
+:where(.cols) .v{margin:0;padding:6px 0 9px;font-size:17px;line-height:1.55;cursor:default}:where(.cols) .v:empty{display:none}:where(.cols) .op .v{padding:6px 44px 9px 14px}
+:where(.cols) .v p{margin:0 0 3px;padding-left:24px;text-indent:-24px;overflow-wrap:anywhere}
+:where(.cols) .v p i{display:inline-block;width:24px;text-indent:0;font-style:normal;font-size:12px;font-weight:600;color:var(--bmut)}
+:where(.cols) .v p.fail{padding:0;text-indent:0;color:var(--bad)}:where(.cols) .v .mrg{color:var(--bmut)}
+:where(.cols) .v p.new{animation:vin .24s ease-out}
+@keyframes clsp{to{transform:rotate(360deg)}}
+@keyframes vin{from{opacity:0;transform:translateY(-5px)}}
+:where(.cols) .tr .s{display:none}
+
+/* ----- компьютер: лист на сером фоне, слева «Мои конспекты», справа «Слайды» (ol-panels.js; образец — docs/mockups/11/layout, вариант 4).
+   html[data-cols]: 0 — только лист во всю ширину, как на телефоне; 1 — лист, 2 — лист и «Слайды», 3 — всё ----- */
+.cols{display:contents}
+:where(.cols) .pan,:where(.cols) .veil{display:none}
+html.ed:not([data-cols="0"]) :where(.cols) .hd{background:var(--paper)}
+html.ed:not([data-cols="0"]) .cols{--side:210px;--px:40px;--py:4px;position:relative;flex:1;min-height:0;overflow:hidden;display:grid;grid-template:minmax(0,1fr)/var(--grid);background:var(--desk);--grid:60px minmax(0,1fr)}
+html.ed[data-cols="1"] .cols{--py:clamp(4px, 50vw - 460px, 24px)}
+/* «Мои конспекты» свёрнуты: лист сдвигается влево, «Слайды» чуть шире. Все колонки — длины, иначе переход не плавный */
+html.ed[data-cols="2"] .cols{--grid:60px calc(100% - 60px - var(--side)) var(--side)}
+html.ed[data-cols="3"].mine-off .cols{--wide:min(340px, 100% - 885px);--grid:60px calc(100% - 60px - var(--wide)) var(--wide)}
+html.ed[data-cols="3"]:not(.mine-off) .cols{--grid:var(--side) calc(100% - 2*var(--side)) var(--side)}
+html.ed .cols.mv{transition:grid-template-columns .26s cubic-bezier(.3,.7,.3,1)}
+@media (min-width:1400px){html.ed[data-cols] .cols{--side:240px;--px:52px;--py:24px}}
+@media (min-width:1500px){html.ed[data-cols] .cols{--side:270px;--px:70px}}
+html:not([data-cols="0"]) .cols .scr{grid-area:1/2;height:100%;padding:28px var(--py) 60px;cursor:default;scrollbar-color:var(--line) transparent}
+html:not([data-cols="0"]) .cols .paper{display:flex;flex-direction:column;max-width:860px;min-height:100%;margin:0 auto;border-radius:14px;background:var(--paper);box-shadow:var(--lift);cursor:text}
+html:not([data-cols="0"]) .cols .ro .paper{cursor:auto}
+html:not([data-cols="0"]) .cols .doc{flex:1 0 auto;width:100%;max-width:none;padding:56px var(--px) max(100px,30vh)}
+html:not([data-cols="0"]) .cols .msg{width:100%;padding:60px var(--px);animation:late .4s .4s both}   /* «Загружаю…» — если ждать долго */
+@keyframes late{from{opacity:0}}
+html:not([data-cols="0"]) :where(.cols) #opts{left:calc(var(--px) + 10px)}
+html:not([data-cols="0"]) :where(.cols) .pan{grid-row:1;display:flex;flex-direction:column;min-height:0;padding:28px 0 0;font-size:15px;line-height:1.4}
+html:not([data-cols="0"]) :where(.cols) .mine{grid-column:1}html:not([data-cols="0"]) :where(.cols) .plan{grid-column:3}
+html[data-cols="1"] :where(.cols) .plan{display:none!important}
+:where(.cols) .pan .lst{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none;padding:0 14px 28px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+:where(.cols) .pnh{flex:none;display:flex;align-items:center;min-height:40px;margin-bottom:6px;padding:0 14px 0 26px;font-weight:600;font-size:14px;color:var(--mut)}
+:where(.cols) .mine .pnh{padding-left:14px}:where(.cols) .mine{overflow:hidden}:where(.cols) .mine>*{width:var(--side)}
+:where(.cols) .pnh span{white-space:nowrap}
+:where(.cols) .pnh .tgl{margin-right:6px}:where(.cols) .pnh .add{margin-left:auto}
+:where(.cols) .pnh svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+:where(.cols) .pan .lst>*{width:100%;border:0;border-radius:10px;background:none;text-align:left;text-decoration:none;color:var(--mut);overflow-wrap:anywhere}
+:where(.cols) .pan .lst>:focus-visible{outline-offset:-2px}
+:where(.cols) .mine .lst>*{display:block;padding:11px 14px;margin-bottom:4px}
+:where(.cols) .mine b{display:block;font-weight:600;color:var(--ink)}:where(.cols) .mine .lst span{font-size:14px}:where(.cols) .mine .lst span+span{white-space:nowrap}:where(.cols) .mine .lst .ready{color:var(--ok);font-weight:600}
+:where(.cols) .plan .lst>*{display:flex;gap:10px;padding:9px 12px}
+:where(.cols) .plan i{flex:none;min-width:16px;font-style:normal;font-variant-numeric:tabular-nums;opacity:.8}
+:where(.cols) .plan .lst span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+:where(.cols) .pan .lst>.on{background:var(--pl);color:var(--ink)}
+@media (hover:hover){:where(.cols) .pan .lst>:hover:not(.on),:where(.cols) .pnh .icon:hover{background:var(--hov)}}
+:where(.cols) .mine .lst,:where(.cols) .mine .pnh span,:where(.cols) .mine .pnh .add{transition:opacity .2s,visibility .2s}
+html[data-cols="3"].mine-off :where(.cols) .mine .lst,html[data-cols="3"].mine-off :where(.cols) .mine .pnh :is(span,.add),html:is([data-cols="1"],[data-cols="2"]):not(.mine-over) :where(.cols) .mine :is(.lst,.pnh>span,.add){opacity:0;visibility:hidden}
+@media (max-width:1399px){html[data-cols="3"] :where(.cols) :is(.lst,.mine .pnh){padding-left:6px;padding-right:6px}html[data-cols="3"] :where(.cols) .mine .lst>*{padding-inline:12px}html[data-cols="3"] :where(.cols) .tgl{margin-right:0}html[data-cols="3"] :where(.cols) .plan .pnh{padding-left:18px}}
+/* Узкое окно: «Мои конспекты» — поверх листа, кнопка на том же месте */
+html:is([data-cols="1"],[data-cols="2"]) :where(.cols) .mine{position:absolute;z-index:7;left:0;top:0;bottom:0;width:60px}html:is([data-cols="1"],[data-cols="2"]) :where(.cols) .mine>*{width:290px}
+html:is([data-cols="1"],[data-cols="2"]).mine-over :where(.cols) .mine{width:290px;background:var(--desk);box-shadow:0 0 40px var(--shade)}
+html:is([data-cols="1"],[data-cols="2"]).mine-over :where(.cols) .veil{display:block;position:absolute;inset:0;z-index:6}
+:where(.cols) .ln.hit .box{animation:hit 1s ease-out}
+@keyframes hit{0%,40%{box-shadow:0 0 0 3px var(--ring)}}
+
+@media (max-width:760px){
+  :where(.cols) .scr{padding:12px max(20px, env(safe-area-inset-right)) 40vh max(20px, env(safe-area-inset-left))}
+  :where(.cols) #opts:not(.pick){right:-20px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent)}
+  :where(.cols) #opts:not(.pick).end{-webkit-mask-image:none;mask-image:none}:where(.cols) #opts::-webkit-scrollbar{display:none}
+  :where(.cols) #opts button{flex:none;height:36px;padding:0 9px}:where(.cols) #opts.pick{left:-8px;right:auto;flex-wrap:wrap}
+  :where(.cols) .mini{height:36px;margin-top:0;border:solid transparent;border-width:4px 0;border-radius:10px;background-clip:padding-box}
+  :where(.cols) .nm{--h:36px}:where(.cols) .sig{padding:6px 0}
+  :where(.cols) .pic{display:none}
+  /* Картинка: описание — ровная колонка, справа скрепка и значок слайда по первой строке; ширина колонки не зависит от того, есть ли файл */
+  :where(.cols) .clip,:where(.cols) span.clip{display:grid;place-items:center;width:36px;padding:0;border-width:4px;color:var(--bmut);background-color:transparent}
+  :where(.cols) .clip>span{display:none}
+  :where(.cols) .clip svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  :where(.cols) .clip.on{background-color:var(--clip);color:var(--on-clip)}
+  :where(.cols) .clip .r{display:none;stroke-dasharray:30 21;transform-origin:12px 12px}
+  :where(.cols) .clip.busy .p{display:none}:where(.cols) .clip.busy .r{display:block;animation:clsp .8s linear infinite}
+  :where(.cols) .tr .l{display:none}:where(.cols) .tr .s{display:inline}:where(.cols) .tr{padding:0 9px}
+  :where(.cols) .stp button{height:36px;min-width:36px}
+  :where(.cols) .pl{font-size:17px}:where(.cols) .pl button,:where(.cols) .pl span{padding-left:12px}:where(.cols) .pl button+button{padding-right:9px}
+  :where(.cols) .bar .trb{padding:0 11px}:where(.cols) .lgs button{padding:0 6px;min-width:34px}
+}
+@media (prefers-reduced-motion:reduce){:where(.cols) .v p.new,:where(.cols) .clip .r{animation:none!important}
+  :where(.cols) .ln.hit .box{animation:none;box-shadow:0 0 0 3px var(--ring)}
+  html.ed .cols.mv{transition:none}
+  :where(.cols) :is(.au,.nm input,.mine .lst,.mine .pnh span,.mine .pnh .add),:where(.cols) .nm::before,:where(.cols) .nm input::placeholder{transition:none}}
+
+/* ----- только во вкладке «Текст» (этап 11.6): оформление, части отрывка, слайды, которых текстом не показать ----- */
+:where(.cols) .by{padding:0;border:0;background:none;color:inherit}:where(.cols) button.by:hover{color:var(--ink)}
+:where(.cols) .x mark,:where(.cols) .v mark{padding:0 1px;border-radius:3px;background:var(--mk);color:var(--mk-c)}
+:where(.cols) .x :is(b,strong),:where(.cols) .v b{font-weight:700}:where(.cols) .th .x :is(b,strong){font-weight:800}
+:where(.cols) .x .up,:where(.cols) .v .up{text-transform:uppercase}
+:where(.cols) .x u,:where(.cols) .v u{text-decoration-thickness:1.5px;text-underline-offset:3px}
+:where(.cols) .v p>:where(b,u,mark,span),:where(.cols) .v p>i>i{text-indent:0}
+:where(.cols) .v p i i,:where(.cols) .v p i:not(:first-child){display:inline;width:auto;font:inherit;font-style:italic;color:inherit}
+:where(.cols) .v.cx{padding-top:0}:where(.cols) .v.cx .rf{padding:4px 0 2px;text-indent:0;font-weight:600}:where(.cols) .v.cx .tx{padding:2px 0;text-indent:0;white-space:pre-wrap}:where(.cols) .v.cx hr{height:0;margin:8px 0;border:0;border-top:1.5px dashed var(--sep)}
+:where(.cols) .ln.join{margin-bottom:0}:where(.cols) .ln.join .box{border-bottom-left-radius:0;border-bottom-right-radius:0}:where(.cols) .ln.cont .box{border-top-left-radius:0;border-top-right-radius:0}
+:where(.cols) .ln:not(.join)+.ln.cont .box{border-radius:8px}:where(.cols) .ln.cont.join .box{border-radius:0}
+:where(.cols) #fmt{position:absolute;z-index:6;display:flex;gap:2px;padding:4px;border-radius:12px;background:#2b2925;color:#fff;box-shadow:0 0 0 1px var(--line),0 8px 22px var(--shade)}
+:where(.cols) #fmt button{min-width:38px;height:36px;padding:0 6px;border:0;border-radius:8px;background:none;color:#fff;font-size:16px}
+:where(.cols) #fmt button b{font-weight:700}:where(.cols) #fmt sub{font-size:.7em}:where(.cols) #fmt .mk{display:inline-block;width:18px;height:18px;border-radius:5px;background:#ffde59;vertical-align:-3px}
+:where(.cols) #fmt [aria-pressed=true]{background:rgba(255,255,255,.24)}
+@media (hover:hover){:where(.cols) #fmt button:hover{background:rgba(255,255,255,.16)}}

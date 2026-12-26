@@ -44,9 +44,9 @@ def test_sheet_on_desk(browser, base_url, size, theme):
     ctx, pg = desk(browser, base_url, size, color_scheme=theme)
     w = size["viewport"]["width"]
     neat(pg, False)
-    s, scr = box(pg, ".sheet"), box(pg, ".scr")
+    s, scr = box(pg, ".paper"), box(pg, ".scr")
     assert s["width"] <= 860 and box(pg, ".rows")["width"] >= 720 and s["x"] >= scr["x"] and s["x"] + s["width"] <= scr["x"] + scr["width"]
-    desk_c, sheet_c = rgb(pg, ".cols"), rgb(pg, ".sheet")
+    desk_c, sheet_c = rgb(pg, ".cols"), rgb(pg, ".paper")
     assert desk_c != sheet_c and lum(sheet_c) > lum(desk_c) and rgb(pg, ".hd") == sheet_c
     assert texts(pg, ".plan .lst span") == NAMES and texts(pg, ".plan i") == [str(i + 1) for i in range(len(NAMES))]
     assert box(pg, ".plan")["x"] >= s["x"] + s["width"]
@@ -74,8 +74,8 @@ def test_no_horizontal_scroll(browser, base_url, w):
                          ids=["iphone", "android", "боком", "ipad", "ipad-pro"])
 def test_phone_and_upright_tablet_as_before(browser, base_url, size):
     ctx, pg = desk(browser, base_url, size)
-    assert pg.locator(".side").first.is_hidden() and pg.locator(".plan").is_hidden()
-    assert rgb(pg, ".hd") == "rgb(247, 246, 243)" and rgb(pg, ".sheet") == "rgba(0, 0, 0, 0)" and box(pg, ".doc")["width"] <= 720 and box(pg, ".scr")["x"] == 0
+    assert pg.locator(".pan").first.is_hidden() and pg.locator(".plan").is_hidden()
+    assert rgb(pg, ".hd") == "rgb(247, 246, 243)" and rgb(pg, ".paper") == "rgba(0, 0, 0, 0)" and box(pg, ".doc")["width"] <= 720 and box(pg, ".scr")["x"] == 0
     neat(pg, size in (IPHONE, ANDROID))
     done(ctx, pg)
 
@@ -84,29 +84,29 @@ def test_phone_and_upright_tablet_as_before(browser, base_url, size):
 def test_hide_mine(browser, base_url, size):
     ctx, pg = desk(browser, base_url, size)
     put(pg, 1, 5)
-    s, b, text, pw = box(pg, ".sheet"), box(pg, ".tgl"), pg.locator(".tgl"), box(pg, ".plan")["width"]
+    s, b, text, pw = box(pg, ".paper"), box(pg, ".tgl"), pg.locator(".tgl"), box(pg, ".plan")["width"]
     wide = size["viewport"]["width"] >= 1280
     assert text.get_attribute("aria-label") == ("Скрыть конспекты" if wide else "Показать конспекты")
     text.click()
     pg.wait_for_timeout(500)
     assert box(pg, ".tgl") == b
     if wide:   # колонка свернулась: лист левее, «Слайды» шире
-        n, q = box(pg, ".sheet"), box(pg, ".plan")
+        n, q = box(pg, ".paper"), box(pg, ".plan")
         assert n["x"] < s["x"] - 80 and n["width"] >= s["width"] and q["width"] > pw + 40 and n["x"] + n["width"] <= q["x"]
         assert abs(q["x"] + q["width"] - size["viewport"]["width"]) < 1
         neat(pg, False)
     else:
-        assert box(pg, ".sheet") == s
+        assert box(pg, ".paper") == s
     assert pg.locator(".mine b").first.is_visible() != wide
     assert text.get_attribute("aria-label") == ("Показать конспекты" if wide else "Скрыть конспекты")
     assert caret(pg) == [1, 5] and pg.evaluate("document.activeElement.className") == "rows"
     if wide:   # выбор помнит браузер
         pg.reload()
         ready(pg)
-        assert pg.locator(".mine b").first.is_hidden() and pg.locator(".mine .add").is_hidden() and box(pg, ".sheet") == n
+        assert pg.locator(".mine b").first.is_hidden() and pg.locator(".mine .add").is_hidden() and box(pg, ".paper") == n
         text.click()
         pg.wait_for_timeout(500)
-        assert pg.locator(".mine b").first.is_visible() and box(pg, ".sheet") == s
+        assert pg.locator(".mine b").first.is_visible() and box(pg, ".paper") == s
     else:      # поверх листа; касание мимо закрывает, курсор на месте
         neat(pg, False)
         pg.mouse.click(s["x"] + s["width"] - 60, s["y"] + 300)
@@ -304,7 +304,7 @@ def test_typing_is_fast_on_300_lines(browser, base_url):
 def test_click_below_text_and_on_desk(browser, base_url, size):
     ctx, pg = desk(browser, base_url, size, outs=[outline("a", rows=T("Первая", "Последняя"))])
     put(pg, 1, 2)
-    s, scr = box(pg, ".sheet"), box(pg, ".scr")
+    s, scr = box(pg, ".paper"), box(pg, ".scr")
     pg.mouse.click(scr["x"] + 1, s["y"] + 200)            # серый фон слева от листа
     pg.mouse.click(s["x"] + 200, s["y"] - 10)              # над листом
     pl = box(pg, ".plan")
@@ -320,7 +320,7 @@ def test_click_below_text_and_on_desk(browser, base_url, size):
 @BIG
 def test_options_bar_and_date_stay_on_sheet(browser, base_url, size):
     ctx, pg = desk(browser, base_url, size, outs=[outline("a", rows=T("Первая", ""))])
-    s = box(pg, ".sheet")
+    s = box(pg, ".paper")
     inside = lambda b: b["x"] >= s["x"] and b["x"] + b["width"] <= s["x"] + s["width"]
     put(pg, 2, 0)
     pg.wait_for_selector("#opts [data-add=note]")
@@ -341,7 +341,7 @@ def test_options_bar_and_date_stay_on_sheet(browser, base_url, size):
 
 # ----- Цитата -----
 
-GEO = """() => [...document.querySelectorAll('.ln.qu')].map(l => [l, l.querySelector('.x'), ...l.querySelectorAll('.who,.au,.nm,.nm input')].map(n => { const r = n.getBoundingClientRect(), t = document.querySelector('.rows').getBoundingClientRect(); return [r.left, r.top - t.top, r.width, r.height].map(v => Math.round(v * 100) / 100); }))"""
+GEO = """() => [...document.querySelectorAll('.ln.qu')].map(l => [l, l.querySelector('.x'), ...l.querySelectorAll('.auth,.au,.nm,.nm input')].map(n => { const r = n.getBoundingClientRect(), t = document.querySelector('.rows').getBoundingClientRect(); return [r.left, r.top - t.top, r.width, r.height].map(v => Math.round(v * 100) / 100); }))"""
 LONG = ("Александр-Константин Вениаминович", "Рождественский-Преображенский-Задунайский")
 
 

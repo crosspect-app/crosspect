@@ -131,6 +131,7 @@ function startListen(){
   cloud.unsub = cloud.api.listen(cloud.space, restrict, (items, fromCache) => {
     cloud.list = new Map(items.map(r => [r.id, r])); cloud.fromCache = !!fromCache; cloud.listError = '';
     if (screen === 'home' && cloudOn()) renderHomeList();
+    if (txOn()) OL_PANELS.paint();   // «Мои презентации» на вкладке «Текст»
     renderTrash();   // окно «Корзина» открыто — обновить (trash.js)
     renderOutlinePick();   // окно «Из конспекта»: пометки «Есть презентация» (fromoutline.js)
     renderSpaceSheet();   // окно «Пространства»: можно ли удалить серию (space.js)
@@ -255,6 +256,7 @@ function copyOf(src, space){
 }
 function saveAsCopy(o){
   o = o || {};
+  txLeave();
   const old = state, copy = copyOf(state, cloud.space);
   copy.meta.title = (copy.meta.title || 'Проповедь') + ' (копия)';
   endCloud({ discard:!o.keep });   // замок оригинала отпускаем; keep — его правки сохраняются, иначе уходят только в копию
@@ -263,7 +265,7 @@ function saveAsCopy(o){
   if (cloudOn()) beginCloud(null);
   histReset();
   persistDraft();
-  history.replaceState(null, '', sermonHash(state.id) + (view === 'text' ? '&v=text' : ''));
+  history.replaceState(null, '', sermonHash(state.id, view));
   renderAll();
   if (cloudOn()) saveNow();
 }

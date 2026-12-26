@@ -91,9 +91,9 @@ function bqDecode(buf){
 }
 /* Книга модуля → номер 1–66: по названию («Ин», «Иоанна»), иначе по месту в списке, если в модуле все книги подряд */
 function bqBookNumber(bk, i, total){
-  const names = [bk.FullName].concat((bk.ShortName || '').split(/\s+/)).map(normName).filter(Boolean);
+  const names = [bk.FullName].concat((bk.ShortName || '').split(/\s+/)).map(bkNorm).filter(Boolean);
   for (let b = 1; b <= 66; b++){
-    const mine = [BOOKS.ru[b - 1], ABBR[b - 1]].map(normName);
+    const mine = [BOOKS.ru[b - 1], ABBR[b - 1]].map(bkNorm);
     if (names.some(n => mine.includes(n))) return b;
   }
   return total >= 66 && i < 66 ? i + 1 : 0;

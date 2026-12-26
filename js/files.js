@@ -39,6 +39,7 @@ function writeFile(data){
 }
 function newSermon(){
   if (!cloudOn()) return;
+  txLeave();
   endCloud();   // прежнюю проповедь — сохранить и отпустить
   state = blank(); selId = null;
   state.cloudSpace = cloud.space;   // черновик принадлежит пространству: до первой записи он виден только на его главной

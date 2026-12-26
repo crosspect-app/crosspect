@@ -134,7 +134,7 @@ async function openOutline(space, id){
     cur.o = Object.assign({}, doc, { rows:s.o.rows, title:s.o.title, date:s.o.date, status:s.o.status });
     const mine = doc.owner === AUTH.user.email;
     render();
-    OL_EDITOR.open(cur.shell, cur.o, { id, mine, pics:img => OL_SYNC.pics.get(s, img),
+    OL_EDITOR.open(cur.shell, cur.o, { id, mine, wide:OL_PANELS.wide, pics:img => OL_SYNC.pics.get(s, img),
       session:{ add:p => OL_SYNC.pics.add(s, p), now:() => OL_SYNC.now(s) },
       onChange:o => { cur.o = o; OL_SYNC.edit(s, olContent(o)); paintStatus(); setTitle(); OL_PANELS.touch(); },
       onHist:(u, r) => { const h = document.querySelectorAll('.hd .hist'); if (h.length){ h[0].disabled = !u; h[1].disabled = !r; } } });
@@ -211,6 +211,12 @@ function setStatus(k){
   if (k === 'ready') document.querySelector('.st').classList.add('go');
 }
 
+/* ----- Стол: «Мои конспекты» и «Слайды» (ol-panels.js) ----- */
+OL_PANELS.use({ words:['Мои конспекты', 'Скрыть конспекты', 'Показать конспекты', 'Новый конспект'], add:() => openNew(),
+  rows:() => OL.cur && OL.cur.o ? OL.cur.o.rows : null,
+  sig(){ const o = OL.cur && OL.cur.o; return o ? [o.title, o.date, o.status].join('\n') : ''; },
+  list(){ const c = OL.cur; return olList(c && c.o).map(o => ({ k:o.space + '|' + o.id, href:olHref(o), title:olTitle(o), day:o.date ? olDay(o.date) : '', st:o.status, stText:OL_STATUS[o.status], on:!!c && c.id === o.id && c.space === o.space })); } });
+
 /* ----- Экран ----- */
 function setTitle(){
   const o = OL.cur && OL.cur.o;
@@ -221,7 +227,7 @@ function render(){
   if (AUTH.mode !== 'in'){ app.replaceChildren(gate()); return; }
   const cur = OL.cur;
   document.documentElement.classList.toggle('ed', !!cur);   // конспект — во всю высоту окна, прокручивается лист
-  if (cur) cur.shell = h('div', { class:'sheet' }, cur.o ? null : h('p', { class:'msg', role:'status', text:'Загружаю…' }));
+  if (cur) cur.shell = h('div', { class:'paper' }, cur.o ? null : h('p', { class:'msg', role:'status', text:'Загружаю…' }));
   const main = cur && h('main', { class:'scr' }, cur.shell), cols = cur && app.querySelector('.cols');
   if (cols){   // из конспекта в конспект: панели остаются на месте
     app.firstElementChild.replaceWith(topBar(cur)); cols.querySelector('.scr').replaceWith(main);

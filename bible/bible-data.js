@@ -5,7 +5,7 @@
    tools/bible_data.py из data/bibles/ при выкладке: data/bible/<перевод>/index.json (книги и главы) и <книга>.json.
    Модель места: { t: перевод, b: книга (1–66, синодальная нумерация как в XML), c: глава, v: [стихи] } */
 const BV_BUILD = (document.currentScript && /[?&]v=([^&]+)/.exec(document.currentScript.src || '') || [])[1] || 'dev';
-const BV_DATA = new URL('../data/', document.baseURI).href;
+const BV_DATA = new URL('../data/', (document.currentScript && document.currentScript.src) || document.baseURI).href;   // от самого файла: его подключает и форма
 const TR = { list:[], groups:[], byId:{} };   // переводы: { id, label, abbr, group, books, note }
 
 async function loadTranslations(){
@@ -67,16 +67,16 @@ function placeRef(t, b, c, v){
 
 /* Поиск книги по началу названия на языке перевода, по-русски и по синодальному сокращению: «ин», «Иоан», «1 кор», «Jn».
    «ин 3», «ин 3:16» и «мф 2 5» — ещё и глава со стихами. Возвращает [{ b, c, v }] — подходящие книги по порядку */
-const normName = s => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[.\s]+/g, ' ').trim();
+const bkNorm = s => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[.\s]+/g, ' ').trim();
 function findPlaces(t, query){
-  const q = normName(query);
+  const q = bkNorm(query);
   if (!q) return [];
   const m = /^(.+?)\s*(\d+)(?:\s*[:\s]\s*([\d,\s–—-]+))?$/.exec(q);   // «ин 3:16» и «мф 2 5»
   let name = q, c = 0, v = [];
   if (m && /[^\d\s]/.test(m[1])){ name = m[1].trim(); c = +m[2]; v = m[3] ? parseSel(m[3]) : []; }
   const out = [], byWord = [];
   BOOK_SEQ.forEach(b => {
-    const names = [bookName(t, b), bookRefName(t, b), BOOKS.ru[b - 1], ABBR[b - 1]].map(normName);
+    const names = [bookName(t, b), bookRefName(t, b), BOOKS.ru[b - 1], ABBR[b - 1]].map(bkNorm);
     if (names.some(n => n.startsWith(name) || n.replace(/ /g, '').startsWith(name.replace(/ /g, '')))) out.push({ b, c, v });
     /* «иоанн» — «От Иоанна», «1 Иоанна»…: начало любого слова названия (после совпадений с начала) */
     else if (!/^\d/.test(name) && names.some(n => n.split(' ').some(w => w.startsWith(name)))) byWord.push({ b, c, v });

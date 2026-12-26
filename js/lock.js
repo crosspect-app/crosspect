@@ -336,6 +336,7 @@ async function beat(){
    сохранить, отпустить замок, остаться в просмотре. Возвращает 'ok' или причину, почему не вышло */
 async function closeEdit(reason){
   if (!editing()) return 'none';
+  if (txOn()) OL_EDITOR.commit();
   const s = state;
   if (ed.pending) await ed.pending;
   if (!editing() || state !== s) return 'none';
@@ -531,7 +532,7 @@ function lockMark(d){
 /* ----- События страницы ----- */
 ['pointerdown', 'keydown', 'wheel'].forEach(t => document.addEventListener(t, () => { if (ed.mode === 'edit') ed.lastAct = Date.now(); }, { passive:true, capture:true }));
 /* В просмотре щелчок по настройкам слайда или тексту — подсказка про «Редактировать» */
-mainEl.addEventListener('pointerdown', e => { if (readOnly() && e.target.closest && e.target.closest('.side, .speech, .tv .cont')) roHint(); });
+mainEl.addEventListener('pointerdown', e => { if (readOnly() && e.target.closest && e.target.closest('.side .bbody, .speech')) roHint(); });   // на листе «Текста» — txRead (texttab.js)
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && editing() && isDirty() && !ed.saving){ clearTimeout(ed.saveT); ed.saveT = null; autoSave(); } });
 window.addEventListener('online', () => { if (editing() && isDirty()){ ed.offline = false; scheduleSave(0); } });
 window.addEventListener('pagehide', () => { if (editing()) LS.set('swp-sermon:' + state.id, JSON.stringify(state)); });
