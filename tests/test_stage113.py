@@ -837,6 +837,21 @@ def test_live_update_keeps_caret(browser, base_url):
     done(ctx, pg)
 
 
+def test_undo_works_after_update_from_other_device(browser, base_url):
+    """Писали, конспект обновился с другого устройства, пишем дальше — новая правка отменяется (набор не склеивается со старым)"""
+    ctx, pg = sheet(browser, base_url, WEB, "Первая", "Вторая")
+    put(pg, 2, 6)
+    pg.keyboard.type("а")
+    saved(pg)
+    pg.evaluate("() => { const d = fakeCloud.db(), o = d.outlines.a; o.rev += 1; o.rows[1].text = 'Первая с телефона'; fakeCloud.put(d); }")
+    pg.wait_for_function("OL_EDITOR.doc().rows[1].text === 'Первая с телефона'")
+    pg.keyboard.type("б")
+    assert lines(pg)[1] == "Втораяаб"
+    pg.keyboard.press("Control+z")
+    assert lines(pg)[:2] == ["Первая с телефона", "Втораяа"]
+    done(ctx, pg)
+
+
 def test_save_mark_and_status_motion(browser, base_url):
     for motion, on in (("no-preference", True), ("reduce", False)):
         ctx, pg = sheet(browser, base_url, WEB, reduced_motion=motion)

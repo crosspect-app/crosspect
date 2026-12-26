@@ -1901,7 +1901,7 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
   .topbar:not(.is-home) .hd-title{order:1;flex:1 1 0;min-width:0;max-width:none}
   .topbar:not(.is-home) .hd-name{max-width:100%;font-size:16px}
   .topbar:not(.is-home) .hd-show{order:2;margin-left:auto;padding:0 10px}
-  .topbar:not(.is-home) .hd-show span{display:none}
+  .topbar:not(.is-home) .hd-show span:not(.ic){display:none}
   .topbar:not(.is-home) .actions{order:2;margin-left:0}
   .topbar:not(.is-home) .hd-break{display:block;order:3;flex:0 0 100%;height:0}
   .topbar:not(.is-home) .seg{order:4;flex:none}

@@ -187,6 +187,14 @@ def test_sermon_header_two_rows_and_film_in_place(browser, base_url, sermon):
     ctx.close()
 
 
+def test_show_button_has_icon(browser, base_url, sermon):
+    """«Показ» в шапке на телефоне — значком, а не пустой кнопкой"""
+    ctx, page = phone_page(browser, base_url)
+    open_sermon(page, sermon)
+    assert page.locator(".hd-show .ic svg").is_visible() and not page.locator(".hd-show", has_text="Показ").locator("span:not(.ic)").is_visible()
+    ctx.close()
+
+
 def test_sermon_header_in_edit_and_undo_redo_in_menu(browser, base_url, sermon):
     ctx, page = phone_page(browser, base_url)
     open_sermon(page, sermon, edit=True)

@@ -738,7 +738,8 @@ const OL_EDITOR = (() => {
     const a = document.activeElement, here = D.contains(a), c = car;
     const wip = bar.ed && row(bar.ed);
     o = doc; hist = []; redoS = [];
-    if (wip && olNoPlace(wip)) setRows(rows().map(r => r.id === wip.id && r.type === 'text' && !r.text ? wip : r));   // здесь как раз выбирают место: в облаке это пока пустая строка grp = null; saved = null;
+    if (wip && olNoPlace(wip)) setRows(rows().map(r => r.id === wip.id && r.type === 'text' && !r.text ? wip : r));   // здесь как раз выбирают место: в облаке это пока пустая строка
+    grp = null; saved = null;
     if (bar.ed && !(row(bar.ed) && row(bar.ed).type === 'scripture')) bar.stop();
     draw(true); if (mine) bar.fillAll(); tellHist();
     const s = D.querySelector('.doc-sub'); if (s && s.lastChild.nodeType === 3 && s.lastChild !== s.firstChild) s.lastChild.data = olName(o) ? ' · ' + olName(o) : '';
