@@ -215,7 +215,6 @@ function setView(v){
 function renderTopbar(){
   if (screen === 'op'){ topbar.className = 'topbar is-op'; topbar.innerHTML = ''; MOTION.ui.id = ''; return; }   // у страницы оператора шапки нет (этап 9)
   fillMenu();
-  motionBeforeTopbar();   // запомнить, где стоял статус, чтобы подложка переехала (motion.js)
   topbar.innerHTML = '';
   const more = h('div', { class:'actions' },
     iconBtn('more', 'Ещё', e => { e.stopPropagation(); toggleMenu(); }, 'hd-more'), menuEl);
@@ -258,31 +257,28 @@ function renderTopbar(){
       more);
     return;
   }
-  topbar.className = 'topbar' + (view === 'text' ? ' is-text' : '');
+  /* Шапка проповеди (этап 11.6, вариант «С названием»): слева назад, название и статус, посередине вкладки, справа отмена, «Поделиться» и правка.
+     Одна на обеих вкладках; просмотр и правка — на тех же местах. Остальное («Показ», «Экспорт»…) — в «⋯» (fillMenu). Вид — css/text.css */
+  topbar.className = 'topbar is-doc';
   const m = state.meta, st = sermonStatus(state);
   topbar.append(
-    h('a', { class:'logo logo-only', href:LIST_HASH, title:'Crosspect: к списку презентаций', 'aria-label':'Crosspect: к списку презентаций' }, logoMark()),   // здесь знак мигает при сохранении (logo.js)
-    h('a', { class:'btn ghost hd-back', href:LIST_HASH, title:'К списку презентаций' }, ic('back'), 'Презентации'),   // на телефоне скрыта: к списку ведёт знак
-    h('span', { class:'vsep' }),
-    h('button', { type:'button', class:'hd-title', title:readOnly() ? 'О проповеди' : 'Изменить название, дату, автора', onclick:() => openMeta() },
-      h('span', { class:'hd-name' + (m.title ? '' : ' empty'), text:m.title || 'Без названия' }),
-      h('span', { id:'hd-sub', class:'hd-sub', 'data-meta':[fmtDay(m.date), preacherName(m)].filter(Boolean).join(' · ') || (m.noAuthor ? 'Дата не указана' : 'Дата и автор не указаны') })),   // в правке — ход сохранения (updateStatus)
-    cloudSermon() ? statusSwitch() : h('span', { class:'stchip st-' + st.key, text:st.label }),   // переключатель статуса (editor.js)
+    h('div', { class:'z z1' },
+      h('a', { class:'icon-btn hd-back', href:LIST_HASH, 'aria-label':'К списку презентаций' }, ic('back')),
+      h('button', { type:'button', class:'hd-title', title:readOnly() ? 'О проповеди' : 'Изменить название, дату, автора', onclick:() => openMeta() },
+        h('span', { class:'hd-name' + (m.title ? '' : ' empty'), text:m.title || 'Без названия' })),
+      cloudSermon() ? statusSwitch() : h('span', { class:'stchip st-' + st.key }, h('i', { class:'st-dot' }), st.label)),   // статус и список (editor.js)
     h('span', { class:'hd-break', 'aria-hidden':'true' }),   // только на телефоне: перенос на вторую строку шапки (css)
-    h('div', { class:'grow' }),
     h('div', { class:'seg', role:'group', 'aria-label':'Вид презентации' },
       h('button', { type:'button', class:view === 'text' ? 'on' : '', 'aria-pressed':String(view === 'text'), onclick:() => setView('text') }, 'Текст'),
       h('button', { type:'button', class:view === 'slides' ? 'on' : '', 'aria-pressed':String(view === 'slides'), onclick:() => setView('slides') }, 'Слайды')),
-    h('div', { class:'grow' }),
-    histTools() || '',   // ↶ ↷ — пока проповедь правится (history.js)
-    showButton(),   // «Показ» (show.js) — на обеих вкладках (этап 11.6)
-    ...(view === 'text' ? headTools() : []),   // «Поделиться» и «Экспорт» (texttab.js)
-    checkEl(),   // галочка автосохранения (motion.js)
-    h('span', { id:'hd-save', class:'hd-save' }),
-    headAction(),   // «Редактировать» / «Готово» (закончить правку, lock.js, этап 9.8)
-    more);
+    h('div', { class:'z z3' },
+      h('div', { class:'hd-info' }, histTools(),   // ↶ ↷ — пока проповедь правится (history.js)
+        h('span', { id:'hd-sub', class:'hd-sub', role:'status' }), h('span', { id:'hd-save', class:'hd-save' })),   // ход сохранения; почему нельзя править (updateStatus)
+      h('button', { type:'button', class:'btn ghost hd-share', onclick:() => openShare() }, ic('share'), 'Поделиться'),
+      headAction(),   // «Редактировать» / «Сохранить» (lock.js)
+      more));
   updateStatus();
-  motionAfterTopbar();   // подложка статуса, замок, вспышка клина, галочка (motion.js)
+  motionAfterTopbar();   // замок, вспышка клина, галочка (motion.js)
 }
 
 /* Пространство в шапке главной: название, а у кого их несколько (и у админа) — выбор. Смена — сразу на главную нового */
@@ -310,9 +306,8 @@ function spaceMenu(anchor){
 function updateStatus(){
   if (!state || screen !== 'sermon') return;
   histButtons();
-  syncStatusSwitch();   // пустой конспект: дальше «Черновика» нельзя (editor.js, этап 7.8)
   const sub = $('#hd-sub');
-  if (sub){ const e = editing(); sub.textContent = e ? editSub() : sub.dataset.meta; sub.classList.toggle('editing', e); }   // «Правка · сохранено в 15:20» (этап 9.8)
+  if (sub){ const t = editing() ? editSub() : ''; if (sub.textContent !== t) sub.textContent = t; sub.title = t === 'Сохранено' ? 'Сохранено в ' + fmtTime(state.savedAt || state.cloudAt) : ''; }
   const s = $('#hd-save');
   if (s){
     if (cloudSermon()){

@@ -4,17 +4,36 @@ html.ed,html.ed body{height:100%;overflow:hidden}
 html.ed #app{position:fixed;left:0;right:0;top:var(--vt,0px);height:var(--vh,100vh);display:flex;flex-direction:column}
 @supports (height:100dvh){html.ed #app{height:var(--vh,100dvh)}}
 html.ed .app-main{flex:1;min-height:0;display:flex;flex-direction:column}
-html.ed .topbar{position:relative;flex:none}
+html.ed .topbar{position:relative;flex:none;border-bottom-color:transparent}
 
-/* ----- шапка: просмотр и правка — на одних и тех же местах ----- */
-.topbar.is-text{border-bottom:0;background:#fff;gap:10px}
-body:not(.light) .topbar.is-text{background:#1e1c19}
-.topbar .hist.off{visibility:hidden}
-@media (min-width:761px){.topbar.is-text .hd-act{min-width:142px;justify-content:center}.topbar.is-text .hd-title{flex:0 1 250px}.topbar.is-text .seg{width:auto;flex:none}.topbar.is-text .seg button{min-width:84px}}
-@media (max-width:1700px){.is-text .stswitch{display:none}.is-text .stdrop{display:inline-flex}}
-@media (max-width:1700px){.is-text :is(.hd-share,.hd-export) span:not(.ic){display:none}.is-text :is(.hd-share,.hd-export){width:36px;padding:0;justify-content:center}}
-@media (max-width:1380px){.topbar.is-text .hd-title{flex-basis:180px}.is-text .hd-show span:not(.ic){display:none}.is-text .hd-show{width:36px;padding:0;justify-content:center}}
-@media (max-width:760px){.topbar.is-text :is(.hd-share,.hd-export){display:none}}
+/* ----- шапка проповеди, обе вкладки: название и статус — слева, вкладки — посередине, действия — справа (app.js, renderTopbar) ----- */
+.hd-info{flex:1 1 0;display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
+.hd-sub{flex:0 0 78px;font-size:13px;color:var(--muted);white-space:nowrap}
+.hist.off{visibility:hidden}
+@media (min-width:761px){
+  .topbar.is-doc{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:0 20px;min-height:64px;padding:0 max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left))}
+  .is-doc .z{display:flex;align-items:center;gap:8px;min-width:0}.is-doc .z1{gap:4px}.is-doc .z3{justify-content:flex-end}
+  .is-doc .hd-back{flex:none;width:40px;height:40px}.is-doc .hd-back .ic{width:20px;height:20px}
+  .is-doc .hd-title{flex:0 1 auto;margin:0;padding:8px}
+  .is-doc .hd-name{max-width:100%;font-size:16px;line-height:24px}
+  .is-doc .stwrap,.is-doc .stchip{flex:none}
+  .is-doc .stdrop{height:34px;padding:0 8px;border-color:transparent;border-radius:10px;font:600 14px/1 'Inter',sans-serif;color:var(--muted)}
+  .is-doc .stdrop:hover{border-color:transparent;background:var(--surface-3)}
+  .is-doc .seg{width:auto;padding:3px;border:0;border-radius:11px;background:var(--surface-3)}
+  .is-doc .seg button{min-width:78px;height:34px;padding:0 18px;border-radius:8px;font-size:15px;font-weight:600}
+  .is-doc .seg button.on{background:#3a3834}body.light .is-doc .seg button.on{background:#fff;box-shadow:0 1px 3px rgba(60,50,30,.18)}
+  .is-doc .btn{flex:none;height:40px;padding:0 14px;border-radius:10px;font:600 15px/1 'Inter',sans-serif}.is-doc .btn .ic{width:19px;height:19px}
+  .is-doc .hd-share{padding:0 10px;color:var(--text)}
+  .is-doc .hd-act{min-width:174px;justify-content:center}.is-doc .hd-act::after{border-radius:14px}
+  .is-doc .hd-more{width:40px;height:40px}
+  .is-doc .hd-save{display:-webkit-box;max-width:260px;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .hd-info:has(.hd-save:not(:empty)) :is(.hist.off,.hd-sub:empty){display:none}
+}
+@media (min-width:761px) and (max-width:1400px){.topbar.is-doc{column-gap:14px}.is-doc .seg button{min-width:0;padding:0 14px}.is-doc :is(.z,.hd-info){gap:4px}.is-doc .hist{gap:0}.is-doc .hd-sub{flex-basis:74px}}
+@media (min-width:761px) and (max-width:1240px){.is-doc .hd-sub{flex-basis:0;overflow:hidden}.is-doc .hd-share{width:40px;padding:0;justify-content:center;font-size:0;gap:0}.is-doc .hd-act{min-width:0}.is-doc .seg button{min-width:0;padding:0 12px}}
+@media (min-width:761px) and (max-width:1000px){.topbar.is-doc{column-gap:8px}.is-doc .hd-act{padding:0 10px;font-size:13px}.is-doc .hd-act .ic{display:none}}
+body.light .topbar.is-doc{background:#fff;border-color:#e3dfd6}
+html[data-theme=dark].ed .topbar.is-doc{background:#1e1c19}
 
 /* ----- лист и слайды ----- */
 .cols.olp{color:var(--ink);font:400 16px/1.5 'Inter','Segoe UI',Arial,sans-serif;letter-spacing:normal}
@@ -26,7 +45,7 @@ html.ed[data-cols="3"]:not(.mine-off) .cols.olp{--grid:var(--side) calc(100% - v
 html.ed[data-cols="3"].mine-off .cols.olp{--grid:60px calc(100% - 60px)}
 html.ed:not([data-cols="0"]) .cols.olp .scr{padding:26px 24px 60px}
 html.ed:is([data-cols="2"],[data-cols="3"]) .pg{max-width:calc(900px + 36px + var(--rw));min-height:100%;margin:0 auto;padding-right:calc(var(--rw) + 36px)}
-html.ed:not([data-cols="0"]) .cols.olp .paper{max-width:900px;min-height:calc(100vh - var(--hd,57px) - 86px)}
+html.ed:not([data-cols="0"]) .cols.olp .paper{max-width:900px;min-height:calc(100vh - var(--hd,64px) - 86px)}
 html.ed:is([data-cols="2"],[data-cols="3"]) .rail{position:absolute;inset:0 0 0 auto;z-index:3;display:block;width:var(--rw);pointer-events:none;overflow-x:visible;overflow-y:clip}
 .rh{position:sticky;top:-26px;z-index:2;display:flex;align-items:center;gap:2px;height:50px;margin:-8px -8px 0 -26px;padding:4px 8px 0 38px;background:linear-gradient(var(--desk) 82%,transparent);font-weight:600;font-size:14px;color:var(--mut);pointer-events:auto}
 .rh span{flex:1}

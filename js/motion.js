@@ -23,8 +23,7 @@ const MOTION = {
     return isNaN(v) ? dflt : v;
   },
   ease:'cubic-bezier(.22,.61,.36,1)',
-  checkUntil:0,   // галочка автосохранения горит до этого времени
-  ui:{ id:'', lock:false, swPrev:null, flare:false }   // шапка проповеди: что было на прошлой отрисовке
+  ui:{ id:'', lock:false, flare:false }   // шапка проповеди: что было на прошлой отрисовке
 };
 
 /* ----- Заставка при открытии формы (этап 7.7) -----
@@ -167,32 +166,7 @@ function viewTransition(run, o){
   return true;
 }
 
-/* ----- Галочка автосохранения: рядом со статусом в шапке, прорисовывается и гаснет через ~1,5 с ----- */
-const CHECK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="ck" pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-function checkEl(){ return h('span', { id:'hd-check', class:'hd-check', html:CHECK_SVG, title:'Сохранено в облаке' }); }
-function motionCheck(){
-  const el = $('#hd-check'); if (!el) return;
-  MOTION.checkUntil = Date.now() + 1500;
-  el.classList.remove('gone'); el.classList.add('on');
-  const p = el.querySelector('.ck');
-  if (p && p.getAnimations) p.getAnimations().forEach(a => a.cancel());
-  const d = MOTION.ms('--motion-slow', 250);
-  motionAnimate(p, [{ strokeDashoffset:1 }, { strokeDashoffset:0 }], Math.max(d, 280));
-  clearTimeout(el._ckT);
-  el._ckT = setTimeout(() => {
-    const out = motionAnimate(el, [{ opacity:1 }, { opacity:0 }], MOTION.ms('--motion', 200), { fill:'forwards' });
-    const end = () => { el.classList.remove('on'); el.classList.add('gone'); };
-    if (out) out.addEventListener('finish', end); else end();
-  }, 1500);
-}
-
-/* ----- Шапка проповеди: переезд подложки статуса, замок, вспышка клина -----
-   Шапка перерисовывается целиком, поэтому до перерисовки запоминаем положение выбранного статуса (`motionBeforeTopbar`),
-   а после неё (`motionAfterTopbar`) рисуем подложку, которая переезжает на новое место. */
-function motionBeforeTopbar(){
-  const on = document.querySelector('.stswitch .sw-opt.on');
-  MOTION.ui.swPrev = on ? { r:on.getBoundingClientRect(), bg:getComputedStyle(on).backgroundColor, key:on.className } : null;
-}
+/* ----- Шапка проповеди: замок, вспышка клина ----- */
 function motionAfterTopbar(){
   const ui = MOTION.ui, same = typeof state !== 'undefined' && state && ui.id === state.id;
   const lock = document.querySelector('.lockbadge'), had = ui.lock;
@@ -210,29 +184,8 @@ function motionAfterTopbar(){
       }
     }
   }
-  // подложка статуса
-  const prev = ui.swPrev; ui.swPrev = null;
-  const sw = document.querySelector('.stswitch'), on = sw && sw.querySelector('.sw-opt.on');
-  if (prev && on && same && !MOTION.off() && prev.key !== on.className && sw.offsetWidth){   // свёрнутый переключатель (этап 10.1) скрыт: подложке ездить негде
-    const cs = getComputedStyle(on), nr = on.getBoundingClientRect(), sr = sw.getBoundingClientRect();
-    const bgNew = cs.backgroundColor;
-    const pill = h('span', { class:'sw-pill' });
-    pill.style.cssText = 'left:' + (nr.left - sr.left - sw.clientLeft) + 'px;top:' + (nr.top - sr.top - sw.clientTop) + 'px;width:' + nr.width + 'px;height:' + nr.height + 'px';
-    sw.prepend(pill);
-    on.classList.add('pill-wait');
-    const dx = prev.r.left - nr.left, sx = prev.r.width / nr.width;
-    const a = motionAnimate(pill, [
-      { transform:'translateX(' + dx + 'px) scaleX(' + sx + ')', backgroundColor:prev.bg },
-      { transform:'none', backgroundColor:bgNew }], MOTION.ms('--motion', 200));
-    const end = () => { pill.remove(); on.classList.remove('pill-wait'); };
-    if (a) a.addEventListener('finish', end); else end();
-    setTimeout(end, 500);
-  }
-  // вспышка клина: только когда человек сам переключил на «Готова к вёрстке»
+  // вспышка клина: только когда человек сам переключил на «Готов»
   if (ui.flare){ ui.flare = false; motionFlare(); }
-  // галочка не пропадает, если шапку перерисовали, пока она горит
-  const ck = $('#hd-check');
-  if (ck && Date.now() < MOTION.checkUntil) ck.classList.add('on');
 }
 /* Жёлтый клин знака в шапке один раз коротко вспыхивает (~400 мс) */
 function motionFlare(){

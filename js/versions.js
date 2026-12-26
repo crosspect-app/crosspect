@@ -62,7 +62,7 @@ function drawHistory(){
   let body;
   if (ver.loading) body = h('p', { class:'hint ver-empty', text:'Открываю историю…' });
   else if (ver.error) body = h('p', { class:'hint ver-empty', text:ver.error });
-  else if (!list.length) body = h('p', { class:'hint ver-empty', text:'Копий пока нет. Форма откладывает копию, когда вы нажимаете «Готово» или Ctrl+S, а во время долгой правки — раз в 10 минут. Хранятся последние ' + VER_KEEP + '.' });
+  else if (!list.length) body = h('p', { class:'hint ver-empty', text:'Копий пока нет. Форма откладывает копию, когда вы нажимаете «Сохранить» или Ctrl+S, а во время долгой правки — раз в 10 минут. Хранятся последние ' + VER_KEEP + '.' });
   else {
     const i = Math.min(ver.pick, list.length - 1), v = list[i];
     body = h('div', { class:'ver-body' },

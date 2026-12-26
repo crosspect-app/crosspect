@@ -44,7 +44,7 @@
   const denied = () => fail('permission-denied', 'Missing or insufficient permissions');
   const toB64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
   const fromB64 = b => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
-  const atEditor = r => !!r && (r.status === 'work' || r.status === 'done' || r.status === 'ready');   // ready — «Презентация готова» (этап 9.7)
+  const atEditor = () => false;   // с этапа 11.6 статус автору ничего не закрывает — как в правилах
   const authorBlocked = (db, email, r, status) => !isEditor(db, email) && (atEditor(r) || (status != null && !['draft', 'submitted'].includes(status)));
   function notify(){ listeners.forEach(f => { try { f(); } catch(e){} }); }   // слушатель удалённого пространства молчит, как в Firestore
   window.addEventListener('storage', e => { if (e.key === KEY) notify(); });   // «база» общая у всех вкладок этого браузера: чужая запись доходит и сюда
@@ -463,7 +463,7 @@
       const db = load(), x = S(db, space), cur = x.sermons[id], my = who.email;
       if (!cur) throw fail('missing', 'Этой презентации уже нет в облаке');
       if (cur.deletedAt) return { shareKey:cur.shareKey || '' };
-      if (!isEditor(x, my) && (cur.owner !== my || cur.status !== 'draft')) throw denied();
+      if (!isEditor(x, my) && (cur.owner !== my)) throw denied();
       const l = cur.lock || null;
       if (l && l.email !== my && live(x, l)) throw fail('locked', 'Презентацию сейчас правят', { lock:l });
       if (cur.shareKey && db.shares) delete db.shares[cur.shareKey];   // снимок уходит, ключ остаётся
@@ -475,7 +475,7 @@
       const db = load(), x = S(db, space), cur = x.sermons[id], u = me();
       if (!cur) throw fail('missing', 'Этой презентации уже нет в облаке');
       if (!cur.deletedAt) return view(x, cur);
-      if (!u || (!isEditor(x, u.email) && (cur.owner !== u.email || cur.status !== 'draft'))) throw denied();
+      if (!u || (!isEditor(x, u.email) && (cur.owner !== u.email))) throw denied();
       delete cur.deletedAt; delete cur.deletedBy;
       store(db); notify(); return view(x, cur);
     },
@@ -483,7 +483,7 @@
       calls.remove = (calls.remove || 0) + 1; offline();
       const db = load(), x = S(db, space), u = me(), cur = x.sermons[id];
       if (cur && !cur.deletedAt) throw denied();   // насовсем — только из корзины (этап 9.1)
-      if (u && cur && !isEditor(x, u.email) && (cur.owner !== u.email || cur.status !== 'draft')) throw denied();   // автор удаляет только свой черновик
+      if (u && cur && !isEditor(x, u.email) && (cur.owner !== u.email)) throw denied();   // автор удаляет только свой конспект
       const key = cur && cur.shareKey;
       if (key && db.shares) delete db.shares[key];   // ссылка для оператора уходит вместе с конспектом
       delete x.sermons[id]; if (x.flags) delete x.flags[id]; if (x.versions) delete x.versions[id]; if (x.slideImages) delete x.slideImages[id]; store(db); notify(); },

@@ -162,31 +162,21 @@ mark{background:var(--mark);color:inherit;border-radius:5px;padding:0 3px;-webki
 .seg button{flex:1;height:30px;border:0;background:transparent;padding:0 12px;border-radius:999px;font-size:13px;font-weight:500;color:var(--muted);transition:.15s}
 .seg button.on{background:var(--surface-3);color:var(--text)}
 .stchip{display:inline-flex;align-items:center;padding:6px 10px;border-radius:999px;font:600 12px/1 'Inter',sans-serif;white-space:nowrap}
-/* Переключатель статуса конспекта (editor.js, statusSwitch): три положения — «Черновик», «Готова к вёрстке», «У редактора».
-   Цвета статусов одни и те же в шапке, на карточках и в таблице главной */
-.stswitch{position:relative;display:inline-flex;gap:2px;padding:3px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface)}
-.stswitch .sw-opt{position:relative;z-index:1;padding:5px 10px;border:0;border-radius:999px;background:transparent;font:600 12px/1 'Inter',sans-serif;white-space:nowrap;color:var(--faint);cursor:pointer}
-.stswitch .sw-opt:disabled{cursor:not-allowed;opacity:.55}
-.stswitch .sw-opt:hover:not(:disabled):not(.on){color:var(--text)}
-.stswitch.view .sw-opt:not(.on){opacity:.7}
-.stswitch .sw-opt.on.st-draft,.stchip.st-draft,.stdrop.st-draft{background:#3a2c08;color:#ffde59}
-.stswitch .sw-opt.on.st-submitted,.stchip.st-submitted,.stdrop.st-submitted{background:#13301d;color:#5ad17a}
-.stswitch .sw-opt.on.st-work,.stchip.st-work,.stdrop.st-work{background:#13263d;color:#8cbcff}
-.stswitch .sw-opt.on.st-ready,.stchip.st-ready,.stdrop.st-ready{background:#2a1d42;color:#c6a6ff}   /* «Готова» (этап 9.7) */
-body.light .stswitch .sw-opt.on.st-draft,body.light .stchip.st-draft,body.light .stdrop.st-draft{background:#fbeeb8;color:#6b4e00}
-body.light .stswitch .sw-opt.on.st-submitted,body.light .stchip.st-submitted,body.light .stdrop.st-submitted{background:#d9f0e0;color:#17693a}
-body.light .stswitch .sw-opt.on.st-work,body.light .stchip.st-work,body.light .stdrop.st-work{background:#dce9fb;color:#1d4f8f}
-body.light .stswitch .sw-opt.on.st-ready,body.light .stchip.st-ready,body.light .stdrop.st-ready{background:#ebe0fb;color:#5a3596}
-/* Просмотр (этап 10.1.3): статус в шапке без цвета — выбранное положение на светлой нейтральной подложке, остальные приглушены.
-   В правке и на главной цвета прежние */
-.stswitch.view .sw-opt.on,.stdrop.view,.topbar:not(.is-home) .stchip{background:var(--surface-3)!important;color:var(--text)!important}
-.stswitch.view .sw-opt:not(.on){opacity:.45}
+/* Статус (editor.js, statusSwitch): точка и текущий статус, список — dropdown(). «Готов» — зелёная точка */
+.stchip.st-draft{background:#3a2c08;color:#ffde59}
+.stchip.st-submitted{background:#13301d;color:#5ad17a}
+.stchip.st-work{background:#13263d;color:#8cbcff}
+.stchip.st-ready{background:#2a1d42;color:#c6a6ff}   /* «Готова» (этап 9.7) */
+body.light .stchip.st-draft{background:#fbeeb8;color:#6b4e00}
+body.light .stchip.st-submitted{background:#d9f0e0;color:#17693a}
+body.light .stchip.st-work{background:#dce9fb;color:#1d4f8f}
+body.light .stchip.st-ready{background:#ebe0fb;color:#5a3596}
+.topbar:not(.is-home) .stchip{background:var(--surface-3)!important;color:var(--text)!important}
 .stwrap{display:contents}
-/* Свёрнутый переключатель статуса (этап 10.1): кнопка с текущим статусом и стрелкой, список — dropdown() */
-.stdrop{display:none;align-items:center;gap:6px;padding:7px 9px 7px 12px;border:1px solid var(--line-2);border-radius:999px;font:600 12px/1 'Inter',sans-serif;white-space:nowrap;cursor:pointer;transition:background-color .2s,color .2s}
+.stdrop{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 9px 0 12px;color:var(--text);background:transparent;border:1px solid var(--line-2);border-radius:999px;font:600 12px/1 'Inter',sans-serif;white-space:nowrap;cursor:pointer;transition:background-color .2s,color .2s}
+.st-dot{flex:none;width:8px;height:8px;border-radius:50%;background:#c79a2e}.st-submitted .st-dot{background:var(--ok)}.stchip .st-dot{margin-right:7px}
 .stdrop .ic{width:14px;height:14px;opacity:.8}
 .stdrop:hover{border-color:currentColor}
-.stdrop.view{opacity:.85}
 .hist{display:inline-flex;gap:2px}
 
 /* ---------- Шапка ---------- */
@@ -199,7 +189,6 @@ body.light .stswitch .sw-opt.on.st-ready,body.light .stchip.st-ready,body.light 
 .logo{display:inline-flex;align-items:center;gap:9px;font:700 17px/1 'Unbounded',sans-serif;text-transform:uppercase;color:#ffde59;text-decoration:none;letter-spacing:-.01em}
 body.light .logo{color:var(--text)}
 .logo .logo-mark{height:24px}
-.logo.logo-only .logo-mark{height:26px}
 /* Знак (logo.js, этап 7.4): цвета — переменными; `data-lg` ≥ 1 — анимация сохранения: погасли, потом по очереди зелёные */
 .logo-mark{display:inline-flex;flex:none;--lg-cream:#ecdfcf;--lg-yellow:#ffde59;--lg-off:#2e2e2e;--lg-on:#5ad17a}
 body.light .logo-mark{--lg-cream:#1d1c1a;--lg-yellow:#e0a800;--lg-off:#d6d2c7;--lg-on:#2fae5b}
@@ -224,7 +213,6 @@ button.org-pick{display:block;white-space:nowrap;overflow:hidden;text-overflow:e
 .hd-title:hover{background:var(--surface-2)}
 .hd-name{font-weight:600;font-size:15px;line-height:1.15;max-width:min(36ch, 100%);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hd-name.empty{color:var(--muted);font-weight:400}
-.hd-sub{font-size:12px;color:var(--muted);line-height:1.15;max-width:min(44ch, 100%);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hd-save{font-size:12px;line-height:1.3;color:var(--muted);max-width:250px;text-align:right;text-wrap:balance}   /* длинное сообщение — в две строки, а не перенос всей шапки */
 .hd-save.warn{color:var(--warn)}
 .search{display:flex;align-items:center;gap:8px;height:38px;padding:0 14px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line-2);min-width:260px;color:var(--muted)}
@@ -507,17 +495,10 @@ button.chk{width:100%;border:0;background:none;text-align:left}button.chk:hover{
 @media (min-width:1024px){
   .topbar:not(.is-home){flex-wrap:nowrap}
   .topbar:not(.is-home) > *{flex-shrink:0}
-  .topbar:not(.is-home) > .hd-title{flex-shrink:1;min-width:80px}
-  .topbar:not(.is-home) > .grow{flex-shrink:1;min-width:0}
 }
 @media (min-width:1024px) and (max-width:1200px){   /* самое тесное место: промежутки и переключатель вида уже, сообщение — до двух строк (полностью — во всплывающей подписи) */
   .topbar:not(.is-home){gap:8px}
-  .topbar:not(.is-home) .seg{width:168px}
   .topbar:not(.is-home) .hd-save{max-width:170px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-}
-@media (max-width:1400px){
-  .stswitch{display:none}
-  .stdrop{display:inline-flex}
 }
 
 /* ---------- Узкие экраны ---------- */
@@ -532,7 +513,6 @@ button.chk{width:100%;border:0;background:none;text-align:left}button.chk:hover{
 @media (max-width:760px){
   .topbar{gap:8px;padding-left:max(10px, env(safe-area-inset-left));padding-right:max(10px, env(safe-area-inset-right))}
   .hd-save,.hd-sub,.stchip,.hide-sm{display:none}
-  .stswitch .sw-opt{padding:5px 7px;font-size:11px}
   .hd-title{max-width:46vw}
   .seg{width:auto}
   .home{padding:20px 16px 48px}
@@ -931,17 +911,11 @@ body.light .toggle button.on{background:#ffde59;color:#141414}
 .film-ghost .st-box{width:100%}
 .film-ghost .st-acts{display:none}
 /* Статус: подложка переезжает на новое место и меняет цвет */
-.sw-pill{position:absolute;z-index:0;border-radius:999px;transform-origin:left center;pointer-events:none}
-.stswitch .sw-opt.pill-wait{background:transparent!important}
 .hd-edit{position:relative}
 .lockbadge{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--surface-3);color:var(--text);border:1px solid var(--line-2);pointer-events:none}
 .lockbadge .ic{width:11px;height:11px}
 .lockbadge .ic svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 /* Галочка автосохранения у статуса */
-.hd-check{display:none;align-items:center;color:var(--ok);flex:none}
-.hd-check.on{display:inline-flex}
-.hd-check svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-.hd-check .ck{stroke-dasharray:1;stroke-dashoffset:0}
 /* Переход «Слайды ↔ Текст» */
 ::view-transition-group(root){animation-duration:var(--motion-slow)}
 ::view-transition-group(sel-slide){animation-duration:var(--motion-slow);animation-timing-function:var(--ease-out)}
@@ -1063,6 +1037,9 @@ html.no-motion *:not(path),html.no-motion *::before,html.no-motion *::after{anim
 .dd-list button{border:0;background:transparent;text-align:left;padding:10px 12px;border-radius:10px;font:500 14px 'Inter',sans-serif;color:#d8cdbd;cursor:pointer}
 .dd-list button:hover,.dd-list button:focus-visible{background:var(--surface-2);color:var(--text);outline:none}
 .dd-list button.on{background:var(--surface-3);color:var(--text)}
+.dd-list .dd-st{display:flex;align-items:center;gap:10px;min-width:180px;background:transparent}.dd-list .dd-st:hover{background:var(--surface-2)}
+.dd-st::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:#c79a2e}.dd-st.st-submitted::before{background:var(--ok)}.dd-st.on::after{content:"✓";margin-left:auto;font-weight:600}
+body.light .dd-list{background:#fff;box-shadow:0 14px 40px rgba(60,50,30,.18)}body.light .dd-list button{color:var(--text)}
 .dd-list button:disabled{opacity:.45;cursor:not-allowed;background:transparent;color:#d8cdbd}
 .dd-list.dd-fit{width:max-content;max-width:calc(100vw - 16px);overflow-x:hidden}   /* этап А: список статусов — по самому длинному пункту, без переносов и горизонтальной прокрутки */
 .dd-list.dd-fit button{white-space:nowrap}
@@ -1204,11 +1181,6 @@ button.olp-row:hover:not(:disabled),button.olp-row:focus-visible{background:var(
   .ver-body{grid-template-columns:1fr}
   .ver-list{max-height:30vh}
 }
-@media (max-width:440px){   /* четыре статуса (этап 9.7) на телефоне: уже, а если не влезают — прокрутка внутри переключателя */
-  .stswitch{max-width:100%;overflow-x:auto;scrollbar-width:none}
-  .stswitch::-webkit-scrollbar{display:none}
-  .stswitch .sw-opt{padding:5px 6px;font-size:10.5px}
-}
 
 /* ---------- Правка и просмотр (этап 9.8) ----------
    Просмотр: поля правой панели и «Текст к слайду» серые, без рамки, текст приглушён, но читается; переключатели и выбранное
@@ -1244,8 +1216,6 @@ button.olp-row:hover:not(:disabled),button.olp-row:focus-visible{background:var(
 .btn.hd-done:hover{background:#fff4e6;border-color:#fff4e6}
 body.light .btn.hd-done{color:#fff}   /* «Текст» светлый: --text тёмный, кнопка — тёмная со светлой надписью (этап 10.1.3) */
 body.light .btn.hd-done:hover{background:#3a3834;border-color:#3a3834}
-.hd-sub.editing{color:var(--accent)}
-.hd-sub.editing::after{content:"Правка · изменения сохранятся сами";display:block;height:0;overflow:hidden;visibility:hidden}   /* место под самую длинную строку (editSub, lock.js): статус и «Слайды / Текст» не сдвигаются при сохранении */
 /* Попытка править в просмотре: мягкая подсветка кнопки в шапке (lock.js, nudgeHead) — только opacity и transform */
 .hd-act{position:relative}
 .hd-act::after{content:"";position:absolute;inset:-5px;border-radius:999px;border:2px solid var(--accent);opacity:0;pointer-events:none}
@@ -1566,7 +1536,6 @@ body.light .btn.hd-done:hover{background:#3a3834;border-color:#3a3834}
 .pk-kind.k-bg{color:var(--text)}
 
 /* ---------- Показ слайдов (этап 10.5.1, show.js): весь экран, чёрные поля; классы .show-*, не .sl-*, чтобы правила не попали в JPEG ---------- */
-.hd-show{flex:none;gap:6px}
 .slideshow{position:fixed;inset:0;height:100dvh;z-index:100000;background:#000;color:#fff;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .slideshow.idle{cursor:none}
 .show-view{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
@@ -1833,17 +1802,16 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
 
   /* конспект: две строки. 1-я — знак, название, «⋯»; 2-я — «Слайды / Текст», статус, «Редактировать / Готово» */
   .topbar:not(.is-home){flex-wrap:wrap;gap:8px 6px;min-height:0;padding:8px max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left))}
-  .topbar:not(.is-home) .hd-back,.topbar:not(.is-home) .vsep,.topbar:not(.is-home) .grow,.topbar:not(.is-home) .hist,.topbar:not(.is-home) .hd-check{display:none!important}
-  .topbar:not(.is-home) .logo-only{order:0}
+  .topbar.is-doc :is(.hist,.hd-share,.hd-info){display:none!important}
+  .topbar.is-doc .z{display:contents}
+  .topbar.is-doc .hd-back{order:0;margin-left:-6px}
   .topbar:not(.is-home) .hd-title{order:1;flex:1 1 0;min-width:0;max-width:none}
   .topbar:not(.is-home) .hd-name{max-width:100%;font-size:16px}
-  .topbar:not(.is-home) .hd-show{order:2;margin-left:auto;padding:0 10px}
-  .topbar:not(.is-home) .hd-show span:not(.ic){display:none}
   .topbar:not(.is-home) .actions{order:2;margin-left:0}
   .topbar:not(.is-home) .hd-break{display:block;order:3;flex:0 0 100%;height:0}
   .topbar:not(.is-home) .seg{order:4;flex:none}
   .topbar:not(.is-home) .seg button{padding:0 9px}
-  .topbar:not(.is-home) .stdrop,.topbar:not(.is-home) .stswitch{order:5;flex:1 1 0;min-width:96px;max-width:max-content}   /* длинный статус («Готова») ужимается с многоточием, а не переносит кнопку на третью строку */
+  .topbar:not(.is-home) .stdrop{order:5;flex:1 1 0;min-width:96px;max-width:max-content}   /* длинный статус («Готова») ужимается с многоточием, а не переносит кнопку на третью строку */
   .topbar:not(.is-home) .stdrop{padding:7px 8px 7px 10px}
   .topbar:not(.is-home) .stdrop .dtext{overflow:hidden;text-overflow:ellipsis}
   .topbar:not(.is-home) .hd-act{order:6;flex:none;margin-left:auto;padding-left:10px;padding-right:10px}

@@ -74,13 +74,14 @@ function blockSummary(b){
 }
 
 
-/* Статус конспекта (этап 7.3) — «Черновик» (в облаке `draft`, новый конспект), «Готова к вёрстке» (`submitted`, автор закончил),
-   «У редактора» (`work`, конспект взял редактор; старое `done` считается так же) и с этапа 9.7 «Готова» (`ready`,
-   редактор сделал слайды). Последние два ставит только редактор или админ, автор при них конспект не правит.
-   Переключатель — на экране проповеди (editor.js) */
-const STATUS_KEYS = ['draft', 'submitted', 'work', 'ready'];
-const STATUS_LABELS = { draft:'Черновик', submitted:'Готова к вёрстке', work:'У редактора', ready:'Готова' };
-const statusKey = st => st === 'submitted' || st === 'ready' ? st : st === 'work' || st === 'done' ? 'work' : 'draft';
-const EDITOR_ONLY = ['work', 'ready'];   // ставит и снимает только редактор или админ; автор при них не правит
+/* Статус — сигнал редактору, что проповедь можно обрабатывать (этап 11.6): «В работе» (в облаке `draft`) и «Готов» (`submitted`).
+   Права и правку он не ограничивает, меняется и в просмотре. Переключатель — editor.js.
+   До 11.6 статусов было четыре: ещё «У редактора» (`work`, старое `done`) и «Готова» (`ready`) — их ставил только редактор, и автор при них
+   не правил. Эта логика выключена флагом STATUS_TWO; в старых документах такие статусы остаются как есть и видны как «Готов» */
+const STATUS_TWO = true;
+const STATUS_KEYS = STATUS_TWO ? ['draft', 'submitted'] : ['draft', 'submitted', 'work', 'ready'];
+const STATUS_LABELS = STATUS_TWO ? { draft:'В работе', submitted:'Готов' } : { draft:'Черновик', submitted:'Готова к вёрстке', work:'У редактора', ready:'Готова' };
+const statusKey = st => STATUS_TWO ? (!st || st === 'draft' ? 'draft' : 'submitted') : st === 'submitted' || st === 'ready' ? st : st === 'work' || st === 'done' ? 'work' : 'draft';
+const EDITOR_ONLY = STATUS_TWO ? [] : ['work', 'ready'];   // ставит и снимает только редактор или админ; автор при них не правит
 const atEditor = d => !!d && EDITOR_ONLY.includes(statusKey(d.cloudStatus));
 function sermonStatus(d){ const k = statusKey(d.cloudStatus); return { key:k, label:STATUS_LABELS[k] }; }

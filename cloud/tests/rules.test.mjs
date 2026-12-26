@@ -505,29 +505,28 @@ describe('«У редактора» (этап 7.3)', () => {
     await assertFails(updateDoc(ref, edit('petr', { status: 'work' })));
     await assertFails(setDoc(sermon(as('petr'), 'sw', 'new1'), newSermon('petr', { status: 'work' })));
   });
-  test('пока конспект у редактора, автор его не правит, не берёт замок, не меняет статус и не удаляет', async () => {
-    await setStatus('sw', 'petr1', 'work');
-    const ref = sermon(as('petr'), 'sw', 'petr1');
-    await assertSucceeds(getDoc(ref));   // смотреть можно
-    await assertFails(updateDoc(ref, edit('petr')));
-    await assertFails(updateDoc(ref, takeLock('petr')));
-    await assertFails(updateDoc(ref, st('petr', 'draft')));
-    await assertFails(updateDoc(ref, st('petr', 'submitted')));
-    await assertFails(deleteDoc(ref));
+  // Этап 11.6: статус — только сигнал. В старых документах остались work, done и ready — автору они ничего не закрывают
+  test('при старых статусах work, done и ready автор свой конспект правит, берёт замок, меняет статус и убирает в корзину', async () => {
+    for (const status of ['work', 'done', 'ready']) {
+      await setStatus('sw', 'petr1', status);
+      const ref = sermon(as('petr'), 'sw', 'petr1');
+      await assertSucceeds(updateDoc(ref, takeLock('petr')));
+      await assertSucceeds(updateDoc(ref, edit('petr')));                              // статус остаётся прежним
+      await assertSucceeds(updateDoc(ref, edit('petr', { status: 'submitted', lock: null })));
+      await assertSucceeds(updateDoc(ref, st('petr', 'draft')));
+      await assertFails(updateDoc(ref, st('petr', status)));                           // а поставить старый статус автор не может
+    }
+    await setStatus('sw', 'petr1', 'ready');
+    await assertSucceeds(updateDoc(sermon(as('petr'), 'sw', 'petr1'), toTrash('petr')));
   });
-  test('старое «done» для автора — так же закрыто', async () => {
-    await setStatus('sw', 'petr1', 'done');
-    const ref = sermon(as('petr'), 'sw', 'petr1');
-    await assertFails(updateDoc(ref, edit('petr')));
-    await assertFails(updateDoc(ref, takeLock('petr')));
-    await assertFails(updateDoc(ref, st('petr', 'draft')));
-  });
-  test('свой замок, взятый до «У редактора», автору тоже не помогает', async () => {
-    await setLock('sw', 'petr1', 'petr', 1);
-    await setStatus('sw', 'petr1', 'work');
-    const ref = sermon(as('petr'), 'sw', 'petr1');
-    await assertFails(updateDoc(ref, edit('petr')));
-    await assertFails(updateDoc(ref, { 'lock.beat': serverTimestamp() }));
+  test('чужой конспект статус автору не открывает', async () => {
+    for (const status of ['draft', 'submitted', 'work', 'ready']) {
+      await setStatus('sw', 'ivan1', status);
+      const ref = sermon(as('petr'), 'sw', 'ivan1');
+      await assertFails(updateDoc(ref, edit('petr')));
+      await assertFails(updateDoc(ref, st('petr', 'draft')));
+      await assertFails(updateDoc(ref, toTrash('petr')));
+    }
   });
   test('редактор ставит «У редактора» и правит; вернул «Черновик» — автор снова правит', async () => {
     const edRef = sermon(as('ed'), 'sw', 'petr1');
@@ -558,15 +557,6 @@ describe('«Презентация готова» (этап 9.7)', () => {
     await assertFails(updateDoc(ref, st('petr', 'ready')));
     await assertFails(updateDoc(ref, edit('petr', { status: 'ready' })));
     await assertFails(setDoc(sermon(as('petr'), 'sw', 'new1'), newSermon('petr', { status: 'ready' })));
-  });
-  test('пока стоит, автор конспект не правит, не берёт замок, не меняет статус и не удаляет', async () => {
-    await setStatus('sw', 'petr1', 'ready');
-    const ref = sermon(as('petr'), 'sw', 'petr1');
-    await assertSucceeds(getDoc(ref));
-    await assertFails(updateDoc(ref, edit('petr')));
-    await assertFails(updateDoc(ref, takeLock('petr')));
-    await assertFails(updateDoc(ref, st('petr', 'draft')));
-    await assertFails(updateDoc(ref, toTrash('petr')));
   });
   test('редактор и админ ставят и снимают', async () => {
     const edRef = sermon(as('ed'), 'sw', 'petr1');
@@ -670,14 +660,15 @@ describe('проповеди: удаление насовсем (с этапа 9
     await assertFails(deleteDoc(sermon(as('ed'), 'sw', 'guest')));
     await assertFails(deleteDoc(sermon(as('admin'), 'sw', 'ivan1')));
   });
-  test('из корзины: проповедник — только свой черновик, редактор и админ — любую', async () => {
+  test('из корзины: проповедник — только свою, редактор и админ — любую', async () => {
     for (const id of ['ivan1', 'petr1', 'guest']) await putInTrash('sw', id);
-    await assertFails(deleteDoc(sermon(as('ivan'), 'sw', 'ivan1')));   // подана
     await assertFails(deleteDoc(sermon(as('ivan'), 'sw', 'petr1')));   // чужая
     await assertSucceeds(deleteDoc(sermon(as('petr'), 'sw', 'petr1')));
     await assertSucceeds(deleteDoc(sermon(as('ed'), 'sw', 'guest')));
-    await assertSucceeds(deleteDoc(sermon(as('admin'), 'sw', 'ivan1')));
+    await assertSucceeds(deleteDoc(sermon(as('ivan'), 'sw', 'ivan1')));   // своя, статус «Готов» (этап 11.6)
     await assertFails(deleteDoc(sermon(as('stranger'), 'other', 'o1')));   // не в корзине
+    await putInTrash('other', 'o1');
+    await assertSucceeds(deleteDoc(sermon(as('admin'), 'other', 'o1')));
   });
   test('вместе с черновиком проповедник удаляет и отметки редактора', async () => {
     await putInTrash('sw', 'petr1', 'petr');
@@ -692,11 +683,12 @@ describe('проповеди: удаление насовсем (с этапа 9
 });
 
 describe('корзина (этап 9.1)', () => {
-  test('автор убирает в корзину только свой черновик; редактор и админ — любую', async () => {
-    await assertFails(updateDoc(sermon(as('ivan'), 'sw', 'ivan1'), toTrash('ivan')));   // подана
+  test('автор убирает в корзину только свою, при любом статусе; редактор и админ — любую', async () => {
     await assertFails(updateDoc(sermon(as('ivan'), 'sw', 'petr1'), toTrash('ivan')));   // чужая
     await assertSucceeds(updateDoc(sermon(as('petr'), 'sw', 'petr1'), toTrash('petr')));
-    await assertSucceeds(updateDoc(sermon(as('ed'), 'sw', 'ivan1'), toTrash('ed')));
+    await assertFails(updateDoc(sermon(as('petr'), 'sw', 'ivan1'), toTrash('petr')));   // чужая
+    await assertSucceeds(updateDoc(sermon(as('ivan'), 'sw', 'ivan1'), toTrash('ivan')));   // своя, статус «Готов»
+    await putInTrash('sw', 'ivan1');
     await assertSucceeds(updateDoc(sermon(as('admin'), 'sw', 'guest'), toTrash('admin')));
     await assertFails(updateDoc(sermon(as('stranger'), 'sw', 'guest'), toTrash('stranger')));
     await assertFails(updateDoc(sermon(anon(), 'fast', 'guest'), { deletedAt: serverTimestamp(), deletedBy: 'x@y.z' }));
@@ -720,11 +712,12 @@ describe('корзина (этап 9.1)', () => {
     await setLock('sw', 'guest', 'ivan', 30);
     await assertSucceeds(updateDoc(sermon(as('ed'), 'sw', 'guest'), { ...toTrash('ed'), lock: null }));
   });
-  test('из корзины возвращает тот же, кто может убрать: автор — свой черновик, редактор — любую', async () => {
+  test('из корзины возвращает тот же, кто может убрать: автор — свою, редактор — любую', async () => {
     for (const id of ['ivan1', 'petr1', 'guest']) await putInTrash('sw', id);
-    await assertFails(updateDoc(sermon(as('ivan'), 'sw', 'ivan1'), fromTrash()));   // подана, её убрал редактор
     await assertFails(updateDoc(sermon(as('ivan'), 'sw', 'petr1'), fromTrash()));   // чужая
     await assertSucceeds(updateDoc(sermon(as('petr'), 'sw', 'petr1'), fromTrash()));
+    await assertSucceeds(updateDoc(sermon(as('ivan'), 'sw', 'ivan1'), fromTrash()));
+    await putInTrash('sw', 'ivan1');
     await assertSucceeds(updateDoc(sermon(as('ed'), 'sw', 'ivan1'), fromTrash()));
     await assertSucceeds(updateDoc(sermon(as('admin'), 'sw', 'guest'), fromTrash()));
   });
@@ -821,13 +814,13 @@ describe('история сохранений (этап 9.7)', () => {
     await assertFails(getDoc(ver(as('stranger'), 'sw', 'ivan1')));
     await assertFails(getDoc(ver(anon(), 'sw', 'ivan1')));
   });
-  test('пока конспект у редактора или презентация готова, автор историю не пишет и не читает', async () => {
+  test('старые статусы work и ready историю автору не закрывают (этап 11.6)', async () => {
     await putVersion('sw', 'petr1', 'v1');
     for (const status of ['work', 'ready']) {
       await setStatus('sw', 'petr1', status);
       const db = as('petr');
-      await assertFails(setDoc(ver(db, 'sw', 'petr1', 'v2'), copy('petr')));
-      await assertFails(getDoc(ver(db, 'sw', 'petr1')));
+      await assertSucceeds(setDoc(ver(db, 'sw', 'petr1', 'v-' + status), copy('petr')));
+      await assertSucceeds(getDoc(ver(db, 'sw', 'petr1')));
     }
   });
   test('редактор и админ — у любого конспекта', async () => {
@@ -1487,10 +1480,10 @@ describe('картинки конспекта (этап 10.9.1)', () => {
     await assertSucceeds(setDoc(SI(as('admin'), 'sw', 'guest'), pic('admin')));
     await assertSucceeds(deleteDoc(SI(as('admin'), 'sw', 'ivan1')));
   });
-  test('пока конспект у редактора или презентация готова, автор не загружает', async () => {
+  test('старые статусы work и ready картинки автору не закрывают (этап 11.6)', async () => {
     for (const status of ['work', 'ready']) {
       await setStatus('sw', 'petr1', status);
-      await assertFails(setDoc(SI(as('petr'), 'sw', 'petr1'), pic('petr')));
+      await assertSucceeds(setDoc(SI(as('petr'), 'sw', 'petr1', 'i-' + status), pic('petr')));
     }
   });
   test('размер, поля, время сервера, своя почта, имя', async () => {
@@ -1549,7 +1542,7 @@ describe('картинки конспекта (этап 10.9.1)', () => {
   test('из корзины картинку отдельно стирает тот, кто может стереть конспект; чужой — нет', async () => {
     await putImage('sw', 'ivan1');
     await putInTrash('sw', 'ivan1');
-    await assertFails(deleteDoc(SI(as('ivan'), 'sw', 'ivan1')));    // чужой статус «submitted» из корзины автор не стирает
+    await assertFails(deleteDoc(SI(as('petr'), 'sw', 'ivan1')));    // чужая
     await assertSucceeds(deleteDoc(SI(as('ed'), 'sw', 'ivan1')));
   });
   test('картинки без конспекта (стёрт насовсем) может убрать любой участник пространства', async () => {

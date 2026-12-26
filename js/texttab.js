@@ -250,9 +250,6 @@ const TX_DESK = {
   get slides(){ return TX.list; }
 };
 
-/* «Поделиться» и «Экспорт» в шапке (на телефоне — в меню «⋯») */
-const headTools = () => [h('button', { type:'button', class:'btn hd-share', 'aria-label':'Поделиться', onclick:() => openShare() }, ic('share'), h('span', { text:'Поделиться' })),
-  h('button', { type:'button', class:'btn hd-export', 'aria-label':'Экспорт', onclick:() => openExport() }, ic('save'), h('span', { text:'Экспорт' }))];
 /* Тема в меню «⋯» */
 function themeItems(){
   const g = h('div', { class:'theme-g', role:'group', 'aria-label':'Тема' }, Object.keys(THEME.NAMES).map(k =>

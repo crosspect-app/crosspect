@@ -396,8 +396,3 @@ window.addEventListener('resize', () => showRefit());
 window.addEventListener('hashchange', () => { if (showOn()) showClose({ keepSel:true }); });   // ушли на другую страницу
 window.addEventListener('pagehide', () => { if (showPopOpen()) try { SHOW.pop.close(); } catch(e){} });   // форму закрыли — второе окно тоже
 
-/* Кнопка в шапке конспекта */
-function showButton(){
-  return h('button', { type:'button', class:'btn hd-show', title:'Показ слайдов с выбранного. F5 — с первого, Shift+F5 — с выбранного. При двух экранах слайды — на втором, пульт — здесь', 'aria-label':'Показ слайдов', onclick:() => showOpen(true) },
-    ic('play'), h('span', { text:'Показ' }));
-}

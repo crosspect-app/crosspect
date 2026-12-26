@@ -237,21 +237,17 @@ service cloud.firestore {
         function canRead(d) {
           return isEditor(s) || (isPreacher(s) && (d.owner == me() || seeAll(s)));
         }
-        // «У редактора» (этап 7.3): статус work (и старое done) — конспект взял редактор,
-        // автор (проповедник) его не правит, не берёт замок, не меняет статус и не удаляет.
-        // «Презентация готова» (ready, этап 9.7) — то же самое
-        function atEditor(d) {
-          return d.status in ['work', 'done', 'ready'];
-        }
+        // Статус — только сигнал редактору (этап 11.6): правку и корзину он автору не закрывает. До этого при work, done и ready
+        // автор свой конспект не правил; такие статусы остались в старых документах, ставит их по-прежнему только редактор
         // в корзине (этап 9.1) автор не правит и в обход «Восстановить» (снять пометку правкой);
         // редактору проверка не нужна: восстановить он может и так
         function canEdit(d) {
-          return isEditor(s) || (isPreacher(s) && d.owner == me() && !atEditor(d) && !('deletedAt' in d));
+          return isEditor(s) || (isPreacher(s) && d.owner == me() && !('deletedAt' in d));
         }
         // Корзина (этап 9.1): кто убирает в корзину, восстанавливает и стирает насовсем — как прежде удаление:
-        // редактор и админ — любую, автор — свой черновик
+        // редактор и админ — любую, автор — свою
         function canTrash(d) {
-          return isEditor(s) || (isPreacher(s) && d.owner == me() && d.status == 'draft');
+          return isEditor(s) || (isPreacher(s) && d.owner == me());
         }
         function changed() {
           return request.resource.data.diff(resource.data).affectedKeys();
@@ -362,7 +358,7 @@ service cloud.firestore {
                   && request.resource.data.updatedBy == me()))
           && lockOk(resource.data.get('lock', null), request.resource.data.get('lock', null), changed()));
 
-        // Стереть насовсем (этап 9.1) — только из корзины; кто может — как с корзиной (автор — свой черновик).
+        // Стереть насовсем (этап 9.1) — только из корзины; кто может — как с корзиной (автор — свою).
         // Замка в корзине нет: его снимает перенос в корзину. Через 30 дней корзину чистит служебный скрипт.
         allow delete: if ('deletedAt' in resource.data) && canTrash(resource.data);
 
@@ -405,8 +401,8 @@ service cloud.firestore {
 
         // ---------- картинки конспекта (этап 10.9.1) ----------
         // slideImages/{img} — загруженная в слайд картинка: { img (WebP, Bytes ≤ 900 КБ), w, h, updatedAt, updatedBy }.
-        // Одноразовая и только этого конспекта: читает тот, кто видит конспект; пишет тот, кто его правит (автор — пока
-        // конспект не у редактора, и не из корзины). Сама картинка не меняется: правка — новая запись с новым id.
+        // Одноразовая и только этого конспекта: читает тот, кто видит конспект; пишет тот, кто его правит (автор — свой,
+        // и не из корзины). Сама картинка не меняется: правка — новая запись с новым id.
         // Стирают вместе с конспектом (из корзины — кто стирает конспект) и по одной, когда слайд убрали.
         match /slideImages/{img} {
           function ownerDoc() { return get(sermonPath(s, id)).data; }
