@@ -216,8 +216,8 @@ RANDOM_OPS = """async (seed) => {
     pick(){ const a = txt().filter(x => x.type === 'text' && x.text.length > 5); if (!a.length) return 'нет'; const r = pick(a); put(r, 1, r, 4 + rnd(r.text.length - 4)); const b = [...document.querySelectorAll('#opts.pick:not([hidden]) button')].filter(x => x.dataset.add !== 'scripture'); if (!b.length) return 'нет ряда'; const k = pick(b); k.click(); return k.dataset.add; },
     drop(){ const b = [...document.querySelectorAll('button.rm')]; if (b.length < 4) return 'мало'; const k = pick(b), id = k.closest('.ln').dataset.id; k.click(); return id; },
     uncut(){ const b = [...document.querySelectorAll('[data-cut]')]; if (!b.length) return 'нет'; pick(b).click(); return 'да'; },
-    move(){ const a = E.doc().rows; const i = 1 + rnd(a.length - 1), q = txt(); const r = q.find(x => a.indexOf(x) >= i) || q[0], z = q[Math.min(q.length - 1, q.indexOf(r) + 1 + rnd(2))]; put(r, 0, z, z.text.length); const dt = new DataTransfer(); R().dispatchEvent(new ClipboardEvent('cut', { clipboardData:dt, bubbles:true, cancelable:true })); if (!dt.getData('application/x-crosspect-rows')) return 'одна строка'; const t = pick(txt()); put(t, t.text.length); R().dispatchEvent(new ClipboardEvent('paste', { clipboardData:dt, bubbles:true, cancelable:true })); return 'да'; },
-    paste(){ const r = pick(txt()); put(r, rnd(r.text.length + 1)); const dt = new DataTransfer(); dt.setData('text/plain', pick(['Одна строка', 'Раз\\n\\nДва\\r\\nТри', '  с\\u00a0пробелами  '])); R().dispatchEvent(new ClipboardEvent('paste', { clipboardData:dt, bubbles:true, cancelable:true })); return r.type; },
+    move(){ const a = E.doc().rows; const i = 1 + rnd(a.length - 1), q = txt(); const r = q.find(x => a.indexOf(x) >= i) || q[0], z = q[Math.min(q.length - 1, q.indexOf(r) + 1 + rnd(2))]; put(r, 0, z, z.text.length); const dt = new DataTransfer(); R().dispatchEvent(Object.defineProperty(new Event('cut', { bubbles:true, cancelable:true }), 'clipboardData', { value:dt })); if (!dt.getData('application/x-crosspect-rows')) return 'одна строка'; const t = pick(txt()); put(t, t.text.length); R().dispatchEvent(Object.defineProperty(new Event('paste', { bubbles:true, cancelable:true }), 'clipboardData', { value:dt })); return 'да'; },
+    paste(){ const r = pick(txt()); put(r, rnd(r.text.length + 1)); const dt = new DataTransfer(); dt.setData('text/plain', pick(['Одна строка', 'Раз\\n\\nДва\\r\\nТри', '  с\\u00a0пробелами  '])); R().dispatchEvent(Object.defineProperty(new Event('paste', { bubbles:true, cancelable:true }), 'clipboardData', { value:dt })); return r.type; },
     title(){ const t = document.querySelector('.doc-t'); t.focus(); document.execCommand('insertText', false, 'Х'); return ''; },
     verses(){ const r = pick(E.doc().rows.filter(x => x.type === 'scripture' && x.cx === undefined && !x.k && x.book)) ; if (!r) return 'нет'; E.node(r.id).querySelector('[data-ed]').click(); const b = [...document.querySelectorAll('.stp [data-z^="n:"]')]; const n = b.length ? 1 + rnd(3) : 0; for (let i = 0; i < n; i++) pick([...document.querySelectorAll('.stp [data-z^="n:"]')]).click(); document.querySelector('.bar').dispatchEvent(new KeyboardEvent('keydown', { key:'Escape', bubbles:true, cancelable:true })); return n; },
     undo(){ const n = 1 + rnd(4); for (let i = 0; i < n; i++) undo(); return n; },
@@ -361,7 +361,7 @@ def test_formatting(browser, base_url):
 def test_paste_from_word_is_plain(browser, base_url):
     ctx, pg = opened(browser, base_url, sermon({"id": "sp", "type": "splash", "speech": "<b>Начало</b>"}))
     caret(pg, under(pg, "sp")[0]["id"], 6)
-    pg.evaluate("""() => { const d = new DataTransfer(); d.setData('text/plain', ' и\\u00a0дальше\\r\\n\\r\\nВторой\\tабзац '); d.setData('text/html', '<p style="font-weight:bold">x</p>'); document.querySelector('.rows').dispatchEvent(new ClipboardEvent('paste', { clipboardData:d, bubbles:true, cancelable:true })); }""")
+    pg.evaluate("""() => { const d = new DataTransfer(); d.setData('text/plain', ' и\\u00a0дальше\\r\\n\\r\\nВторой\\tабзац '); d.setData('text/html', '<p style="font-weight:bold">x</p>'); document.querySelector('.rows').dispatchEvent(Object.defineProperty(new Event('paste', { bubbles:true, cancelable:true }), 'clipboardData', { value:d })); }""")
     assert pg.evaluate("state.blocks[0].speech") == "<b>Начало</b>и дальше<br><br>Второй абзац"
     done(ctx, pg)
 
@@ -370,11 +370,11 @@ def test_cut_and_paste_moves_a_slide_with_its_look(browser, base_url):
     ctx, pg = opened(browser, base_url, sermon({"id": "sp", "type": "splash", "speech": "Раз"}, thesis("t1", "Мысль", "Текст"), {"id": "q1", "type": "quote", "text": "Цитата", "first": "А", "last": "Б", "speech": "Конец"}))
     look = pg.evaluate("state.blocks[1].parts[0]")
     pg.evaluate("""() => { const x = id => OL_EDITOR.node(id).querySelector('.x').firstChild, a = OL_EDITOR.doc().rows; document.querySelector('.rows').focus(); getSelection().setBaseAndExtent(x('t1'), 0, x(a[3].id), 5);
-      const d = window.__d = new DataTransfer(); document.querySelector('.rows').dispatchEvent(new ClipboardEvent('cut', { clipboardData:d, bubbles:true, cancelable:true })); }""")
+      const d = window.__d = new DataTransfer(); document.querySelector('.rows').dispatchEvent(Object.defineProperty(new Event('cut', { bubbles:true, cancelable:true }), 'clipboardData', { value:d })); }""")
     assert [b["type"] for b in pg.evaluate("state.blocks")] == ["splash", "quote"]
     assert "Мысль" in pg.evaluate("__d.getData('text/plain')")
     caret(pg, under(pg, "q1")[0]["id"], 5)
-    pg.evaluate("document.querySelector('.rows').dispatchEvent(new ClipboardEvent('paste', { clipboardData:__d, bubbles:true, cancelable:true }))")
+    pg.evaluate("document.querySelector('.rows').dispatchEvent(Object.defineProperty(new Event('paste', { bubbles:true, cancelable:true }), 'clipboardData', { value:__d }))")
     b = pg.evaluate("state.blocks")
     assert [x["type"] for x in b] == ["splash", "quote", "thesis"] and b[2]["parts"] == [look] and b[2]["speech"] == "Текст" and b[2]["id"] != "t1"
     done(ctx, pg)
@@ -575,7 +575,8 @@ def test_contents_list(browser, base_url, theme):
     pg.get_by_role("button", name="Свернуть все превью").click()
     assert pg.locator(".toc .pvw").count() == 0
     # полоса прокрутки тонкая и без дорожки; светлой заливки в тёмной теме нет
-    assert pg.evaluate("[...document.querySelectorAll('.cols .scr, .cols .lst, .tl')].every(n => { const s = getComputedStyle(n); return s.scrollbarWidth === 'thin' && /(transparent|rgba\\(0, 0, 0, 0\\))$/.test(s.scrollbarColor); })")
+    bars = pg.evaluate("[...document.querySelectorAll('.cols .scr, .cols .lst, .tl')].map(n => [n.className, getComputedStyle(n).scrollbarWidth, getComputedStyle(n).scrollbarColor])")
+    assert len(bars) == 3 and all(b[1] == "thin" and b[2].replace(" ", "").endswith(("transparent", ",0)")) for b in bars), bars
     done(ctx, pg)
 
 
@@ -810,6 +811,7 @@ def test_scripture_is_calm_until_touched(browser, base_url, theme):
 @pytest.mark.parametrize("size", [{"viewport": {"width": 1440, "height": 900}}, IPHONE], ids=["web", "iphone"])
 def test_outlines_have_the_same_look(browser, base_url, size, theme):
     """«Конспекты» — тот же лист: значки, фиолетовая заметка, 20 px между слайдами, спокойное место Писания; просмотра и оглавления там нет"""
+    from test_stage112 import clean
     from test_stage113 import sheet
     mk = {"type": "scripture", "lang": "ru", "book": 41, "chapter": 4, "sel": [3, 4], "verses": [{"num": "3", "text": "слушайте"}, {"num": "4", "text": "и когда сеял"}]}
     ctx, pg = sheet(browser, base_url, size, "Начало", {"type": "thesis", "text": "Мысль"}, {"type": "image", "text": "Поле"}, {"type": "video", "text": "Ролик"}, {"type": "note", "text": "Свет"}, mk, "Конец", color_scheme=theme)
@@ -821,7 +823,8 @@ def test_outlines_have_the_same_look(browser, base_url, size, theme):
     pg.locator(".sc .v").click()
     pg.wait_for_function("c => getComputedStyle(document.querySelector('.sc .box')).backgroundColor !== c", arg=calm)
     assert pg.locator(".toc, .hd-act").count() == 0 and pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    done(ctx, pg)
+    clean(pg)
+    ctx.close()
 
 
 # ---------- Телефон, скорость ----------

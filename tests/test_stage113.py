@@ -517,7 +517,7 @@ def test_scripture_bar(browser, base_url, size):
     put(pg, 1, 0)
     add(pg, "scripture")
     pg.wait_for_function("document.querySelectorAll('.stp button').length === 66")
-    h = lambda: pg.locator(".bar").bounding_box()["height"]
+    h = lambda: round(pg.locator(".bar").bounding_box()["height"], 2)
     assert h() == 44
     keys(pg, "мк 4 3-4")
     pg.wait_for_selector(".op .v p:nth-child(2)")

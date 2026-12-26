@@ -711,6 +711,8 @@ const OL_EDITOR = (() => {
       }
       return;
     }
+    const fk = ctx.rich && t === R && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && { KeyB:'b', KeyI:'i', KeyU:'u' }[e.code];
+    if (fk){ stop(); format(fk); return; }   // сами: Firefox на Ctrl+B beforeinput присылает не всегда
     if (!O.hidden && !saved && !e.shiftKey && plain){
       if (k === 'ArrowRight' || k === 'ArrowLeft'){ stop(); const n = O.children.length; mark(k === 'ArrowRight' ? hi + 1 : hi < 0 ? n - 1 : hi - 1 + n); return; }
       if (k === 'Enter' && hi >= 0){ stop(); add(O.children[hi].dataset.add); return; }
