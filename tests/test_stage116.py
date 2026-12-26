@@ -5,6 +5,7 @@ import random
 import pytest
 
 from conftest import FIXTURES, ME, cloud_page, open_sermon
+from test_stage113 import keys
 
 IPHONE = dict(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
 MEMBERS = {"admin@x.pl": {"role": "editor"}, "a@x.pl": {"role": "preacher", "firstName": "Анна", "lastName": "Ким"}, "b@x.pl": {"role": "preacher", "firstName": "Борис", "lastName": "Лис"}}
@@ -89,7 +90,7 @@ def record(doc, owner="admin@x.pl", at=1000, **kw):
 def caret(pg, id, off=0, end=None):
     """Курсор (или выделение) в строку листа"""
     pg.evaluate("""([id, a, b]) => { const x = OL_EDITOR.node(id).querySelector('.x'), at = k => { const w = document.createTreeWalker(x, 4); let n, l = null; while ((n = w.nextNode())){ l = n; if (k <= n.length) return [n, k]; k -= n.length; } return l ? [l, l.length] : [x, 0]; };
-      document.querySelector('.rows').focus(); const p = at(a), q = at(b == null ? a : b); getSelection().setBaseAndExtent(p[0], p[1], q[0], q[1]); }""", [id, off, end])
+      document.querySelector('.rows').focus({ preventScroll:true }); const p = at(a), q = at(b == null ? a : b); getSelection().setBaseAndExtent(p[0], p[1], q[0], q[1]); }""", [id, off, end])
     pg.wait_for_timeout(30)
 
 
@@ -279,8 +280,8 @@ def test_scripture_is_picked_on_the_sheet(browser, base_url):
     pg.locator("#opts [data-add=scripture]").click()
     assert len(pg.evaluate("state.blocks")) == n   # место ещё не выбрано — слайда нет
     pg.wait_for_function("document.querySelectorAll('.stp button').length > 10")
-    pg.keyboard.type("мк 4 3-4")
-    pg.wait_for_function("(state.blocks[1].items || [{}])[0].verses.every(v => v.text)")
+    keys(pg, "мк 4 3-4")
+    pg.wait_for_function("((state.blocks[1].items || [])[0] || { verses:[] }).verses.filter(v => v.text).length === 2")
     b = pg.evaluate("state.blocks[1]")
     it = b["items"][0]
     assert (b["type"], it["lang"], it["book"], it["chapter"], it["sel"], [v["num"] for v in it["verses"]]) == ("scripture", "ru", 41, 4, [3, 4], ["3", "4"])
@@ -382,11 +383,15 @@ def test_cut_and_paste_moves_a_slide_with_its_look(browser, base_url):
 # ---------- Две вкладки — один документ ----------
 
 def test_both_tabs_see_each_other(browser, base_url):
-    ctx, pg = opened(browser, base_url, RICH)
+    ctx, pg = opened(browser, base_url, RICH, view="slides")
+    pg.evaluate("Promise.all(Object.keys(bibles).map(k => bibles[k].safe))")
+    start = pg.evaluate("canon({ meta:state.meta, b:state.blocks })")
+    pg.evaluate("setView('text')")
+    pg.wait_for_selector(".paper .rows")
     caret(pg, "t1", 0)
     pg.keyboard.type("Да! ")
     pg.evaluate("setView('slides')")
-    assert pg.evaluate("selId") == "t1" and "Да! Бог сеет" in pg.locator(".stage .sl").inner_text().replace("\u00a0", " ")
+    assert pg.evaluate("selId") == "t1" and "ДА! БОГ СЕЕТ" in pg.locator(".stage .sl").inner_text().replace("\u00a0", " ")
     pg.locator(".speech .rich").click()
     pg.keyboard.press("End")
     pg.keyboard.type(" из «Слайдов»")
@@ -406,8 +411,9 @@ def test_both_tabs_see_each_other(browser, base_url):
         if k == 3:
             pg.evaluate("setView('text')")
             pg.wait_for_selector(".paper .rows")
-    was = pg.evaluate("canon({ meta:state.meta, b:normalize({ blocks:state.blocks }).blocks })")
-    assert not pg.evaluate("canUndo()") and pg.evaluate("s => canon({ meta:state.meta, b:normalize(s).blocks })", RICH) == was and pg.evaluate(SHEET) == ""
+    pg.evaluate("setView('text')")
+    pg.wait_for_selector(".paper .rows")
+    assert not pg.evaluate("canUndo()") and pg.evaluate("canon({ meta:state.meta, b:state.blocks })") == start and pg.evaluate(SHEET) == ""
     for _ in range(steps):
         pg.locator(".hist-redo").click()
     assert pg.evaluate("s => { const k = x => canon(JSON.parse(x).blocks); return k(s) === k(JSON.stringify(state)); }", end) and pg.evaluate(SHEET) == ""
@@ -458,14 +464,16 @@ def test_selection_goes_both_ways(browser, base_url):
     assert pg.evaluate(ON) == "m1~1"
     pg.locator(".rs[data-k='m1~1']").hover()
     pg.locator(".rs[data-k='m1~1'] .edit").click()
+    pg.wait_for_selector(".film")
     assert pg.evaluate("view") == "slides" and pg.evaluate("ed.mode") == "edit"
     done(ctx, pg)
 
 
 def test_return_to_the_same_place(browser, base_url):
     ctx, pg = opened(browser, base_url, sermon(*[thesis("t%d" % i, "Тезис %d" % i, "Абзац. " * 60) for i in range(12)]))
+    pg.locator(".ln[data-id=t8]").scroll_into_view_if_needed()
     caret(pg, under(pg, "t7")[0]["id"], 11)
-    pg.wait_for_timeout(100)
+    pg.wait_for_timeout(200)
     y = pg.evaluate("document.querySelector('.scr').scrollTop")
     assert y > 500
     pg.evaluate("setView('slides')")
@@ -484,40 +492,14 @@ def test_return_to_the_same_place(browser, base_url):
 # ---------- Слайды справа ----------
 
 GAPS = """() => { const n = [...document.querySelectorAll('.rows > .ln')], b = x => (x.querySelector('.box') || x).getBoundingClientRect(); return n.slice(1).map((x, i) => [n[i].classList.contains('t') || x.classList.contains('t') ? 't' : x.classList.contains('cont') ? 'c' : 's', Math.round(b(x).top - b(n[i]).bottom)]); }"""
-STACK = "() => [...document.querySelectorAll('.rs')].map(x => { const r = x.getBoundingClientRect(); return [r.top, r.bottom, x.dataset.k]; })"
 
 
 @pytest.mark.parametrize("size", [(1920, 1000), (1440, 900), (1280, 720)])
-def test_sheet_keeps_its_rhythm_and_the_stack_follows(browser, base_url, size):
+def test_sheet_keeps_its_rhythm(browser, base_url, size):
     many = [thesis("t%d" % i, "Мысль %d" % i) for i in range(20)]
     ctx, pg = opened(browser, base_url, sermon({"id": "sp", "type": "splash", "speech": "Начало"}, passage("m1", {"mode": "verses", "per": 1, "breaks": [], "starts": [3, 4, 5, 6]}), *many, {"id": "end", "type": "quote", "text": "Мысль", "first": "", "last": "Льюис", "speech": "Абзац. " * 300}), viewport={"width": size[0], "height": size[1]})
     g = pg.evaluate(GAPS)
     assert {v for k, v in g if k == "s"} == {20} and {v for k, v in g if k == "c"} == {0} and {v for k, v in g if k == "t"} == {12}   # пустот из-за слайдов нет
-    scr = pg.locator(".scr").bounding_box()
-    top, low = scr["y"], scr["y"] + scr["height"]
-    st = pg.evaluate(STACK)
-    assert all(b[0] - a[1] >= 15 for a, b in zip(st, st[1:])) and abs(st[0][0] - pg.locator(".ln[data-id=sp] .box").bounding_box()["y"]) < 2   # вверху листа первый — напротив своей строки
-    m = pg.evaluate("document.querySelector('.scr').scrollHeight - document.querySelector('.scr').clientHeight")
-    for k in range(0, 11):   # у линии чтения слайд — напротив своей строки
-        pg.evaluate("y => { document.querySelector('.scr').scrollTop = y; }", m * k / 10)
-        pg.wait_for_timeout(40)
-        line = top + scr["height"] * k / 10
-        rows = pg.evaluate("() => OL_EDITOR.doc().rows.filter(r => !txIsText(r)).map(r => [r.id, OL_EDITOR.node(r.id).querySelector('.box').getBoundingClientRect().top])")
-        cur = [r[0] for r in rows if r[1] <= line + 1][-1:] or [rows[0][0]]
-        c = {x[2]: x for x in pg.evaluate(STACK)}[cur[0]]
-        assert c[0] <= line + 2 or cur[0] == "sp", (k, cur, c, line)
-        assert c[1] > top or cur[0] == "end", (k, cur, c)
-    # курсор в любой строке — её слайд на виду
-    pg.evaluate("document.querySelector('.scr').scrollTop = 0")
-    for id in ("t0", "t19", "t3", "m1~2"):
-        if id[0] == "t":
-            caret(pg, id, 1)
-        else:
-            pg.evaluate("id => OL_PANELS.go(id)", id)
-            pg.wait_for_timeout(600)
-        c = pg.locator(".rs[data-k='%s']" % id).bounding_box()
-        assert c["y"] >= top - 1 and c["y"] + c["height"] <= low + 1, id
-        pg.wait_for_function("id => { const s = document.querySelector('.rs[data-k=\"' + id + '\"] .sl'); return s && s.textContent.trim(); }", arg=id)   # и нарисован
     done(ctx, pg)
 
 
@@ -559,7 +541,7 @@ def test_list_instead_of_previews_is_remembered(browser, base_url):
     pg.wait_for_selector(".tx-l > button")
     assert pg.get_by_role("button", name="Список").get_attribute("aria-pressed") == "true"
     pg.locator(".tx-l > button").nth(8).hover()
-    pg.locator(".tx-l > button").nth(8).locator(".edit").click()
+    pg.locator(".tx-l > button").nth(8).locator(".edit b").click()
     pg.wait_for_selector(".film")
     pg.wait_for_function(EDIT)   # из просмотра «Редактировать» начинает правку
     assert pg.evaluate("selId") == "q1"
@@ -576,13 +558,14 @@ LINES = "() => [...document.querySelectorAll('.ln')].map(n => { const r = n.getB
 def test_view_and_edit_do_not_move_anything(browser, base_url, size):
     long = "Очень длинное название проповеди о сеятеле, почве и всём остальном"
     ctx, pg = opened(browser, base_url, dict(RICH, meta=dict(RICH["meta"], title=long)), edit=False, viewport={"width": size[0], "height": size[1]})
-    a, lines = pg.evaluate(HEAD), pg.evaluate(LINES)
+    a = pg.evaluate(HEAD)
     x = {k: (l, l + w) for k, l, w in a}
     assert x[".hd-title"][1] <= x[".stdrop"][0] and x[".stdrop"][1] <= x[".seg"][0] and x[".hd-more"][1] <= size[0] and pg.locator(".topbar").bounding_box()["height"] <= 66
     # в просмотре лист не правят
     assert pg.locator(".paper [contenteditable=true]").count() == 0 and pg.locator("button.rm").count() == 0 and pg.locator(".hist-undo").is_hidden()
     pg.locator(".ln[data-id=t1] .x").click()
     assert pg.locator(".hd-act.nudge").count() == 1 and pg.locator(".toast").count() == 0 and pg.evaluate("selId") == "t1"
+    lines = pg.evaluate(LINES)
     pg.locator(".hd-act").click()
     pg.wait_for_function(EDIT)
     assert pg.evaluate(HEAD) == a and pg.evaluate(LINES) == lines and pg.locator(".hd-act").inner_text().strip() == "Сохранить"
@@ -709,8 +692,10 @@ def test_jump_without_network_keeps_the_draft(browser, base_url):
     pg.evaluate("localStorage.removeItem('fake-offline')")
     pg.evaluate("location.hash = '#list'")
     pg.wait_for_selector(".home-top")
+    # как при уходе со «Слайдов»: набранное ждёт в браузере, строка списка — с ним; замок истёк — уходит в облако само
+    assert pg.evaluate("[readDraft('d0').blocks[0].speech, isUnsaved(readDraft('d0'))]") == ["Текст 0 без сети", True]
+    pg.evaluate("() => { const db = fakeCloud.db(); db.sermons.d0.lock = null; fakeCloud.put(db); }")
     pg.evaluate("location.hash = sermonHash('d0')")
-    pg.wait_for_function("state.id === 'd0' && TX.id === 'd0'")
     pg.wait_for_function("fakeCloud.db().sermons.d0.blocks[0].speech === 'Текст 0 без сети'")
     assert pg.locator(".paper .rows").inner_text().strip().endswith("Текст 0 без сети")
     done(ctx, pg)

@@ -6,7 +6,7 @@
      OL_PANELS.use({ words: [заголовок, «скрыть», «показать», «новый»], add(),
                      list() → [{ k, href, title, day, st, stText, on }], sig() → строка: поменялась — список слева перерисовать,
                      rows() → строки листа или null, num(строка, i), slides — свой узел списка слайдов (нет — колонка справа),
-                     mark(id) — выбран слайд, spy: false — прокрутка листа выбор не меняет })
+                     mark(id) — выбран слайд, go(id) — слайд нажали в списке (нет — прокрутить лист), spy: false — прокрутка листа выбор не меняет })
      OL_PANELS.cols(main)     сетка с панелями вокруг <main class="scr">; при смене документа меняется только лист
      OL_PANELS.fit()          сколько колонок помещается: html[data-cols] — 0 (телефон, планшет в вертикали: только лист, как раньше),
                               1 — лист, 2 — лист и «Слайды», 3 — всё. При 1 и 2 левая панель открывается поверх листа (html.mine-over)
@@ -86,7 +86,7 @@ const OL_PANELS = (() => {
   };
   /* Вид «Слайдов» — только здесь: host — прокручиваемая колонка, по кнопке на слайд, data-k — id строки (ставит same) */
   function drawSlides(host, slides){
-    same(host, slides.map(r => ({ k:r.id, s:slideName(r), n:src.num ? src.num(r) : 0 })), x => h('button', { type:'button', onclick:() => go(x.k) }, h('i'), h('span')), (n, x, i) => { say(n.children[0], String(x.n || i + 1)); say(n.children[1], x.s); if (src.item) src.item(n, x); });
+    same(host, slides.map(r => ({ k:r.id, s:slideName(r), n:src.num ? src.num(r) : 0 })), x => h('button', { type:'button', onclick:() => (src.go || go)(x.k) }, h('i'), h('span')), (n, x, i) => { say(n.children[0], String(x.n || i + 1)); say(n.children[1], x.s); if (src.item) src.item(n, x); });
   }
   function paintPlan(){
     drawSlides(plan, (src.rows() || []).filter(r => r.type !== 'text' && r.type !== 'note'));

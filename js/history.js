@@ -44,7 +44,7 @@ function histRecord(){
   const now = Date.now(), a = document.activeElement;
   const typing = step !== undefined ? step : a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName)) ? a : null;
   const top = hist.undo[hist.undo.length - 1];
-  if (top && top.snap === snap){   // вернулись к прежнему (например, отменой набора в самом поле)
+  if (top && top.snap === snap && step === undefined){   // вернулись к прежнему (например, отменой набора в самом поле)
     hist.cur = hist.undo.pop();
     hist.cur.sel = selId;
   } else if (typing && typing === hist.key && (now - hist.at < HIST_GROUP_MS || /^ref\|/.test(String(step))) && top){

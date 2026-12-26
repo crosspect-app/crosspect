@@ -72,10 +72,10 @@ html.ed:is([data-cols="2"],[data-cols="3"]) .rail{position:absolute;inset:0 0 0 
 .cols .tx-l>*{position:relative;display:flex;align-items:flex-start;gap:10px;width:100%;padding:8px 12px;border:0;border-radius:10px;background:none;color:var(--mut);text-align:left;overflow-wrap:anywhere}
 .tx-l i{flex:none;min-width:18px;font-style:normal;font-variant-numeric:tabular-nums;opacity:.8}
 .tx-l span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.tx-l .edit{display:none;position:absolute;right:0;top:0;bottom:0;padding:8px 12px 0 26px;border-radius:0 10px 10px 0;background:linear-gradient(90deg,transparent,var(--eb) 20px);font-size:13px;font-weight:600;color:var(--ink)}
+.tx-l .edit{display:none;position:absolute;right:0;top:0;bottom:0;padding:8px 12px 0 22px;border-radius:0 10px 10px 0;pointer-events:none;background:linear-gradient(90deg,transparent,var(--eb) 20px);font-size:13px;font-weight:600;color:var(--ink)}
 .cols .tx-l>*{--eb:color-mix(in srgb,var(--desk) 90%,#79653a)}.cols .tx-l>:hover{background:var(--eb)}.cols .tx-l>.on{--eb:var(--pl);background:var(--pl);color:var(--ink)}
 .tx-l>:is(:hover,.on) .edit{display:block}
-.tx-l .edit:hover{text-decoration:underline;text-underline-offset:3px}
+.tx-l .edit b{font-weight:600;pointer-events:auto}.tx-l .edit b:hover{text-decoration:underline;text-underline-offset:3px}
 
 /* ----- тема в меню «⋯» ----- */
 .theme{padding:4px 6px 8px}.theme-t{padding:4px 6px 6px;font-size:12px;color:var(--muted)}

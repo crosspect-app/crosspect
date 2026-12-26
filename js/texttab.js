@@ -55,9 +55,14 @@ function txScreen(){
   TX.host = h('div', { class:'paper' });
   TX.pg = h('div', { class:'pg' }, TX.host, TX.rail);
   TX.scr = h('div', { class:'scr' }, TX.pg);
-  TX.rail.addEventListener('click', e => { const x = e.target.closest('[data-k]'); if (!x) return; if (e.target.closest('.edit')){ e.stopPropagation(); txEdit(x.dataset.k); } else if (x.classList.contains('rs')) txGo(x.dataset.k); }, true);
-  TX.rail.addEventListener('dblclick', e => { const x = e.target.closest('[data-k]'); if (x) txEdit(x.dataset.k); });
-  TX.scr.addEventListener('scroll', () => { TX.bias = Math.abs(TX.bias) < 2 ? 0 : TX.bias * 0.85; txPlace(); txSoon(); }, { passive:true });
+  TX.rail.addEventListener('click', e => { const x = e.target.closest('[data-k]'); if (!x) return; if (e.target.closest('.edit')){ e.stopPropagation(); txEdit(x.dataset.k); } else if (e.detail === 2){ e.stopPropagation(); clearTimeout(TX.goT); txEdit(x.dataset.k); } else if (x.classList.contains('rs')) txPick(x.dataset.k); }, true);
+  let y0 = 0;   // сдвиг к выбранному слайду (bias) сходит на нет за 400 px прокрутки; прокрутка сама остановилась после выбора — слайд снова на виду
+  TX.scr.addEventListener('scroll', () => {
+    const y = TX.scr.scrollTop, d = Math.abs(y - y0); y0 = y; TX.bias = Math.abs(TX.bias) < 2 ? 0 : TX.bias * Math.max(0, 1 - d / 400);
+    txPlace(); txSoon();
+    if (TX.want){ clearTimeout(TX.still); TX.still = setTimeout(() => { TX.want = false; txShow(); }, 90); }
+  }, { passive:true });
+  ['wheel', 'touchmove'].forEach(k => TX.scr.addEventListener(k, () => { TX.want = false; }, { passive:true }));
   TX.scr.addEventListener('click', txRead);
   return TX.scr;
 }
@@ -70,7 +75,7 @@ function txOpen(old){
   if (window.ResizeObserver){ TX.ro = new ResizeObserver(() => txLater()); TX.ro.observe(TX.scr); TX.ro.observe(TX.host.querySelector('.rows')); }
   OL_PANELS.fit(); OL_PANELS.fresh(); txLay();
   if (!unitById(selId)) selId = (units()[0] || {}).id || null;
-  const car = TX.car || (back && back.sel === selId ? back.car : null); TX.car = null;
+  const car = TX.car || (back && back.sel === selId && back.car && (back.car.u === selId || back.car.u === 't') ? back.car : null); TX.car = null;   // курсор был в другом слайде — остаётся выбранный
   if (back && back.sel === selId) TX.scr.scrollTop = back.top; else if (back || (selId && units()[0] && selId !== units()[0].id)) txGo(selId, true);
   const at = mine && matchMedia('(pointer:fine)').matches && !settingsOverlay.classList.contains('open') && txCarAt(car, rows);
   if (at) OL_EDITOR.focus(at.id, at.f ? at : at.off, true);
@@ -140,7 +145,7 @@ function txMark(id, quiet){
   if (TX.mark === id) return;
   const a = TX.cards.get(TX.mark), b = TX.cards.get(id); TX.mark = id;
   if (a) a.classList.remove('on'); if (b) b.classList.add('on');
-  if (!quiet) txShow();
+  if (!quiet){ TX.want = true; txShow(); }
 }
 /* Слайд выбрали справа: лист — к его строке. Курсор ставим туда же, если лист правят */
 function txGo(id, still){
@@ -152,6 +157,12 @@ function txGo(id, still){
     OL_PANELS.go(id);
   }
   txMark(id);
+}
+/* Нажали слайд: выбран сразу, а лист едет чуть позже — вдруг это двойной щелчок: тогда слайд под мышью уехать не должен */
+function txPick(id){
+  if (!unitById(id)) return;
+  selId = id; histSel(id); txMark(id, true);
+  clearTimeout(TX.goT); TX.goT = setTimeout(() => { if (txOn()) txGo(id); }, 220);
 }
 /* «Редактировать» на слайде и двойной щелчок: «Слайды» на этом слайде. В просмотре — и начать правку, если можно */
 function txEdit(id){
@@ -208,7 +219,7 @@ function txPlace(){
 }
 /* Выбранный слайд — всегда на виду */
 function txShow(){
-  const c = TX.cards.get(TX.mark); if (!c || txMode() !== 'view') return;
+  const c = TX.cards.get(TX.mark); if (!c || !c.isConnected || txMode() !== 'view') return;
   const w = TX.scr.getBoundingClientRect(), q = c.getBoundingClientRect(), d = q.top < w.top + 58 ? w.top + 58 - q.top : q.bottom > w.bottom - 16 ? w.bottom - 16 - q.bottom : 0;
   if (!d) return;
   TX.bias += d; TX.stk.classList.add('mv'); txPlace(); txSoon();
@@ -244,9 +255,9 @@ const TX_DESK = {
     return a.sort(homeOrder).map(d => { const s = sermonStatus(d); return { k:d.id, href:sermonHash(d.id), title:d.meta.title || 'Без названия', day:rowDate(d.meta.date), st:s.key, stText:s.label, on:d.id === state.id }; });
   },
   num:r => slideNums()[r.id],
-  item(n, x){ if (!n.querySelector('.edit')) n.append(h('span', { class:'edit', text:'Редактировать' })); n.classList.toggle('on', x.k === TX.mark); },
+  item(n, x){ if (!n.querySelector('.edit')) n.append(h('span', { class:'edit' }, h('b', { text:'Редактировать' }))); n.classList.toggle('on', x.k === TX.mark); },
   mark:id => { if (id !== TX.mark) txMark(id); },
-  spy:false,
+  go:txPick, spy:false,
   get slides(){ return TX.list; }
 };
 
