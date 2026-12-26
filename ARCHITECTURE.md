@@ -15,9 +15,10 @@
 | `docs/arch/tests.md` | Запуск тестов, что проверяет каждый файл `tests/` | Перед коммитом и когда пишешь новый тест |
 | `docs/arch/cloud.md` | `cloud/`: правила Firestore, их тесты, ночная копия, скрипты, CI | Трогаешь `cloud/` или правила базы |
 | `docs/arch/bible.md` | Библия (20.7): `bible/`, данные, вход, чтение | Библия |
+| `docs/arch/outlines.md` | «Конспекты» (11.2): `outlines/`, модель, права | Конспекты |
 
 ## Стек
-- Сайт без сборки: [`index.html`](index.html), [`css/style.css`](css/style.css) и модули [`js/*.js`](js). Сторонних библиотек нет. Облако (правила Firestore, тесты, скрипты) — отдельно в [`cloud/`](cloud), см. `docs/arch/cloud.md`.
+- Сайт без сборки: [`index.html`](index.html), [`css/style.css`](css/style.css) и модули [`js/*.js`](js). Сторонних библиотек нет. Облако — [`cloud/`](cloud), см. `docs/arch/cloud.md`.
 - Модули — обычные скрипты (не ES-модули): все они делят одну область видимости, как раньше делили один файл. Порядок подключения — в `index.html`, он же порядок выполнения. Функции можно вызывать откуда угодно, но на самом верху файла нельзя использовать то, что объявлено в файле ниже по списку: например, `onclick:saveFile` не сработает, а `onclick:() => saveFile()` сработает.
 - К каждому файлу в `index.html` дописано `?v=__BUILD__`: при выпуске CI подставляет номер коммита, и браузер не смешивает старые и новые файлы.
 - Шрифты — свои, `fonts/` и `css/fonts.css`: Unbounded (толщина 200–900), Inter, Noto Sans Hebrew.
@@ -56,4 +57,4 @@ state = { app:'swp-sermon', v:2, id, createdAt, updatedAt, savedAt,
 - JPEG: слайд раскладывается в скрытом контейнере тем же кодом, клонируется вместе с CSS-правилами `.sl*` и шрифтами в SVG foreignObject и рисуется в canvas. Поэтому классы режимов вешаются на `.sl-stage`, а не на `.sl`.
 
 ## Выпуск
-Файл `.github/workflows/ci.yml`: на каждый коммит идут тесты формы (`Тесты`) и правил (`Правила Firestore`); если коммит в `main` и всё прошло, сайт (`index.html`, `css`, `js`, `data`) выкладывается на GitHub Pages, а правила и индексы — в Firebase (`Выкладка правил Firestore`; без секрета `FIREBASE_SERVICE_ACCOUNT` шаг пропускается). Адрес: `https://crosspect.app`. В Settings → Pages источник должен быть «GitHub Actions».
+Файл `.github/workflows/ci.yml`: на каждый коммит идут тесты формы (`Тесты`) и правил (`Правила Firestore`); если коммит в `main` и всё прошло, сайт (`index.html`, `css`, `js`, `data`, `bible`, `outlines`) выкладывается на GitHub Pages, а правила и индексы — в Firebase (`Выкладка правил Firestore`; без секрета `FIREBASE_SERVICE_ACCOUNT` шаг пропускается). Адрес: `https://crosspect.app`. В Settings → Pages источник должен быть «GitHub Actions».

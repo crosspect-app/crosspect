@@ -1039,7 +1039,9 @@ describe('«Конспекты» (этап 11.2): запросы страниц�
     await env.withSecurityRulesDisabled(async (ctx) => { const s = await ctx.firestore().doc(path).get(); d = s.exists ? s.data() : null; });
     return d;
   };
-  const once = (watch) => new Promise((res, rej) => { let off = null; off = watch((x) => { setTimeout(() => off && off()); res(x); }, rej); });
+  /* Ответ базы, а не копия из памяти SDK: слушатель сначала может отдать то, что уже читали */
+  const once = (watch) => new Promise((res, rej) => { let off = null; off = watch((x, m) => { if (m && m.fromCache) return; setTimeout(() => off && off()); res(x); }, rej); });
+  const refused = (watch) => assert.rejects(new Promise((_, rej) => watch(() => {}, rej)), (e) => /permission-denied/.test(e.code));
   const rows = [{ id: 'r1', type: 'splash' }, { id: 'r2', type: 'text', text: 'Привет', extra: undefined }];
   const draft = (extra = {}) => ({ title: 'Сеятель', date: '2026-12-27', firstName: 'Семён', lastName: 'Проповедник', rows, ...extra });
   let S, A1, P;   // клиенты: проповедник, админ, автор
@@ -1055,9 +1057,9 @@ describe('«Конспекты» (этап 11.2): запросы страниц�
     assert.equal((await S.getSpace('sp1')).name, 'Тест');
     await S.markSeen('sp1', 'sem@x.pl');
     assert.ok((await raw('spaces/sp1/members/sem@x.pl')).seenAt);
-    await assert.rejects(once((f, e) => S.watchMembers('sp1', f, e)), (e) => /permission-denied/.test(e.code));
-    await assert.rejects(once((f, e) => S.listen('sp1', null, f, e)), (e) => /permission-denied/.test(e.code));
-    await assert.rejects(once((f, e) => S.listen('sp1', 'sem@x.pl', f, e)), (e) => /permission-denied/.test(e.code));
+    await refused((f, e) => S.watchMembers('sp1', f, e));
+    await refused((f, e) => S.listen('sp1', null, f, e));
+    await refused((f, e) => S.listen('sp1', 'sem@x.pl', f, e));
     await assert.rejects(S.save('sp1', sermon('spk1', 'Чужая форма'), me('sem@x.pl')), (e) => /permission-denied/.test(e.code));
   });
   test('создать, сохранить, статус, конфликт двух устройств', async () => {
@@ -1084,7 +1086,7 @@ describe('«Конспекты» (этап 11.2): запросы страниц�
     const all = await once((f, e) => A1.watchOutlines('sp1', null, f, e));
     assert.ok(all.some((x) => x.id === id && x.status === 'work' && x.rows === null));
     assert.equal(await A1.outline('sp1', id), null);   // «В работе» — закрыт
-    await assert.rejects(once((f, e) => P.watchOutlines('sp1', null, f, e)), (e) => /permission-denied/.test(e.code));
+    await refused((f, e) => P.watchOutlines('sp1', null, f, e));
     assert.deepEqual(await once((f, e) => P.watchOutlines('sp1', 'petr@x.pl', f, e)), []);
     await S.putOutlineImage('sp1', id, 'pic1', new Uint8Array(100).fill(7), 20, 10);
     await S.setOutlineStatus('sp1', id, 'ready');
