@@ -112,7 +112,7 @@ def test_no_empty_frame_on_open_and_duplicate(browser, base_url):
     page.evaluate("""() => { window.__empty = null; const mo = new MutationObserver(() => {
         if (window.__empty === null && document.querySelector('.film .st-box')){ window.__empty = (%s); mo.disconnect(); } });
       mo.observe(document.getElementById('app'), { childList:true, subtree:true }); }""" % EMPTY_THUMBS)
-    page.evaluate("navigate(sermonHash('s1'))")
+    page.evaluate("navigate(sermonHash('s1', 'slides'))")
     page.wait_for_function("window.__empty !== null")
     assert page.evaluate("window.__empty") == []
     start_edit(page)
@@ -250,9 +250,11 @@ def test_open_sermon_slides_in_and_back_slides_out(browser, base_url):
     page.evaluate("""() => { window.__anims = []; const o = Element.prototype.animate;
       Element.prototype.animate = function(k, t){ window.__anims.push([this.id || this.className, JSON.stringify(k)]); return o.call(this, k, t); }; }""")
     page.locator(".scard").first.click()
-    page.wait_for_selector(".film .st")
+    page.wait_for_selector(".paper .rows")
     page.wait_for_function("window.__anims.some(a => a[0] === 'main')")
     assert any("translateX(56px)" in k for _, k in page.evaluate("window.__anims"))
+    page.evaluate("setView('slides')")   # уезжают «Слайды»; лист «Текста» просто сменяется списком
+    page.wait_for_selector(".film .st")
     page.evaluate("window.__anims = []")
     page.locator(".topbar .hd-back").click()
     page.wait_for_selector(".home-top")

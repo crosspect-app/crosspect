@@ -200,8 +200,10 @@ def test_other_slides_have_even_text_too(browser, base_url, size):
     ctx, pg = sheet(browser, base_url, size, *[{"type": k, "text": LONG} for k in ("video", "free", "note", "thesis", "quote")])
     got = pg.evaluate("""() => [...document.querySelectorAll('.ln:not(.sp) .x')].map(x => { const r = x.getBoundingClientRect(), k = x.closest('.ln').querySelector('.rm').getBoundingClientRect(); return [r.left, r.width, k.left >= r.right]; })""")
     quote = got.pop()   # у цитаты слева полоса: текст правее на 16 px
-    assert len(got) == 4 and all(g == got[0] and g[2] for g in got), got
-    assert quote == [got[0][0] + 16, got[0][1] - 16, True]
+    video, free, note, thesis = got
+    assert free == note and all(g[2] for g in got), got
+    assert video == thesis == [free[0] + 30, free[1] - 30, True]   # у видео и тезиса слева значок (этап 11.6)
+    assert quote == [free[0] + 16, free[1] - 16, True]
     done(ctx, pg)
 
 

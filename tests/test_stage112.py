@@ -151,8 +151,9 @@ def test_open_outline_rows_and_status(browser, base_url, size):
     ctx, pg = start(browser, base_url, size, outlines=[outline("a", rows=rows)], hash="#o=a&sp=sp1")
     pg.wait_for_selector(".doc-t")
     body = pg.locator(".doc").inner_text()
-    for t in ("Марка 4:3–4", "слушайте", "Выключить свет", "Заставка"):
+    for t in ("Марка 4:3–4", "слушайте", "ВЫКЛЮЧИТЬ СВЕТ", "Заставка"):
         assert t in body
+    assert pg.locator(".nt .ntag").get_attribute("data-l") == "Оператору" and rows[4]["text"] == "Выключить свет"   # заглавные — только на виде
     assert pg.locator("[data-f=last]").input_value() == "Сперджен"
     if size is TEL:
         fits(pg)

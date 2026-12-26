@@ -99,16 +99,16 @@ def test_author_trash_rights(browser, base_url):
     wait_home(page)
     page.wait_for_selector(".scard")
     assert sorted(titles(page)) == ["Мой готовый", "Мой черновик"]
-    assert not page.locator(".home-trash").count()   # в корзине нет того, что автор может вернуть
+    assert page.locator(".home-trash").count()   # свою, убранную редактором, автор тоже может вернуть (этап 11.6: статус прав не меняет)
     # свой готовый убирается как любой другой (этап 11.6: статус прав не меняет)
     page.locator(".card-wrap", has_text="Мой готовый").locator(".card-del").click(force=True)
     page.wait_for_function("!!fakeCloud.db().sermons.ready.deletedAt")
-    # свои — в корзине и видны в окне; чужих и убранных редактором там нет
+    # свои — в корзине и видны в окне, чужих там нет
     page.locator(".card-wrap", has_text="Мой черновик").locator(".card-del").click(force=True)
     page.wait_for_function("!!fakeCloud.db().sermons.mine.deletedAt")
     page.locator(".home-trash").click()
     page.wait_for_selector(".trash-row")
-    assert page.locator(".trash-row .trash-title").all_inner_texts() == ["Мой черновик", "Мой готовый"]
+    assert page.locator(".trash-row .trash-title").all_inner_texts() == ["Мой черновик", "Мой готовый", "Убрал редактор"]
     assert not page.errors, page.errors
     ctx.close()
 
