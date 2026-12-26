@@ -211,6 +211,20 @@ def test_two_spaces_choice_and_missing_name(browser, base_url):
         done(ctx, pg)
 
 
+def test_no_connection_is_not_an_empty_list(browser, base_url):
+    """Пустая копия из браузера без ответа базы — это «Нет связи», а не «Конспектов пока нет»; связь появилась — список на месте."""
+    ctx, pg = start(browser, base_url, WEB, outlines=[outline("a")])
+    pg.wait_for_selector(".list")
+    pg.evaluate("() => { const f = AUTH.api.watchOutlines; AUTH.api.watchOutlines = (s, o, cb) => { cb([], { fromCache:true }); return () => {}; }; listenLists(); AUTH.api.watchOutlines = f; }")
+    assert texts(pg, ".msg") == ["Загружаю…"]
+    pg.wait_for_selector(".msg [role=alert]")
+    assert "Нет связи" in texts(pg, ".msg p")[0] and "пока нет" not in pg.locator(".page").inner_text()
+    pg.locator(".msg .btn").click()
+    pg.wait_for_selector("li[data-id=a]")
+    assert pg.locator(".msg").count() == 0
+    done(ctx, pg)
+
+
 def test_create_error_keeps_dialog(browser, base_url):
     ctx, pg = start(browser, base_url, WEB)
     pg.locator("#new").click()

@@ -67,10 +67,19 @@ async function signOut(){ closeOutline(); try { await AUTH.api.signOut(); } catc
 /* Свои списки: по слушателю на пространство */
 function listenLists(){
   stopLists();
-  OL.unsubs = OL.spaces.map(s => AUTH.api.watchOutlines(s.id, AUTH.user.email, (list, meta) => {
-    if (meta && meta.fromCache && !list.length && navigator.onLine) return;   // пустая копия из браузера — ещё не ответ базы
-    OL.lists.set(s.id, list); OL.seen.add(s.id); listChanged();
-  }, e => { OL.seen.add(s.id); OL.listError = olExplain(e); listChanged(); }));
+  const lists = OL.lists;   // слушатели этого запуска
+  OL.unsubs = OL.spaces.map(s => {
+    const failed = msg => { if (OL.lists !== lists) return; OL.seen.add(s.id); OL.listError = msg; listChanged(); };
+    return AUTH.api.watchOutlines(s.id, AUTH.user.email, (list, meta) => {
+      if (OL.lists !== lists) return;
+      if (meta && meta.fromCache && !list.length){   // пустая копия из браузера — ещё не ответ базы: «Конспектов пока нет» было бы неправдой
+        setTimeout(() => { if (!OL.seen.has(s.id)) failed('Нет связи с\u00a0облаком. Проверьте интернет.'); }, 3000);
+        return;
+      }
+      if (!(meta && meta.fromCache)) OL.listError = '';
+      lists.set(s.id, list); OL.seen.add(s.id); listChanged();
+    }, e => failed(olExplain(e)));
+  });
   if (!OL.cur) render();
 }
 function stopLists(){
@@ -113,9 +122,10 @@ function openOutline(space, id){
   const gone = 'Этот конспект не\u00a0открыть: его нет или он ещё в\u00a0работе';
   render();
   window.scrollTo(0, 0);
+  setTimeout(() => { if (OL.cur === cur && !cur.o) leave('Не\u00a0удалось загрузить конспект. Проверьте интернет.'); }, 15000);
   const off = AUTH.api.watchOutline(space, id, (doc, meta) => {
     if (OL.cur !== cur) return;
-    if (!doc){ if (!(meta && meta.fromCache && navigator.onLine)) leave(gone); return; }
+    if (!doc){ if (!(meta && meta.fromCache)) leave(gone); return; }   // «нет в копии браузера» — ещё не ответ базы
     if (doc.deletedAt){ leave('Конспект «' + olTitle(doc) + '» в\u00a0корзине'); return; }
     const first = !cur.o;
     cur.o = normOutline(doc);
