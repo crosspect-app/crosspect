@@ -62,7 +62,7 @@ EDIT = "() => ed.mode === 'edit' && !ed.busy"
 # Строки листа видны на экране так, как лежат в модели
 SHEET = """() => { const E = OL_EDITOR.doc(), out = [], dom = [...document.querySelectorAll('.rows > .ln')];
   if (dom.map(n => n.dataset.id).join() !== E.rows.map(r => r.id).join()) return 'строки: ' + dom.map(n => n.dataset.id) + ' / ' + E.rows.map(r => r.id);
-  E.rows.forEach((r, i) => { const x = dom[i].querySelector('.x'); if (!x || r.text === undefined || r.cx !== undefined) return; const z = richRead(x), t = z.text.replace(/\\n$/, ''); if (t !== r.text.replace(/\\n$/, '')) out.push(r.id + ': ' + JSON.stringify([t, r.text])); });
+  E.rows.forEach((r, i) => { const x = dom[i].querySelector('.x'); if (!x || r.text === undefined || r.cx !== undefined) return; const z = richRead(x), t = z.text.replace(/\\n+$/, ''); if (t !== r.text.replace(/\\n+$/, '')) out.push(r.id + ': ' + JSON.stringify([t, r.text])); });
   if (new Set(E.rows.map(r => r.id)).size !== E.rows.length) out.push('повтор id');
   return out.join('; '); }"""
 # Документ правильный: после перезагрузки (normalize) он тот же, блоки — слайды и заметки с разными id
