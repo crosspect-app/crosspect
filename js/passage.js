@@ -103,7 +103,7 @@ function liveUnit(b, p){
     const u = {};
     Object.defineProperty(u, 'speech', { enumerable:true, configurable:true,
       get:() => partSpeech(b, p.k),
-      set:v => { if (!p.k){ b.speech = v; return; } const sp = b.split || (b.split = normSplit({})); const a = sp.speech || (sp.speech = []); while (a.length <= p.k) a.push(''); a[p.k] = v; } });
+      set:v => { if (!p.k){ b.speech = v; return; } const sp = b.split || (b.split = normSplit({})); const a = sp.speech || (sp.speech = []); while (a.length <= p.k) a.push(''); a[p.k] = v; if (!a.some(Boolean)) delete sp.speech; } });
     Object.defineProperty(u, 'todo', { enumerable:true, configurable:true, get:() => partTodo(b, p.k), set:v => setPartTodo(b, p.k, v) });
     e = { b, u }; UNITS.set(id, e);
   }

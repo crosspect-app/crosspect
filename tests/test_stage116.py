@@ -193,3 +193,585 @@ def test_text_above_the_first_slide_gets_a_splash(browser, base_url):
     b = pg.evaluate("state.blocks")
     assert [(x["type"], x["speech"]) for x in b] == [("splash", "Начало")] and pg.evaluate(SHEET) == ""
     done(ctx, pg)
+
+
+# ---------- Случайная работа на обеих вкладках ----------
+
+RANDOM_OPS = """async (seed) => {
+  let s = seed; const rnd = n => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) % n; }, pick = a => a[rnd(a.length)], sleep = ms => new Promise(r => setTimeout(r, ms));
+  const log = window.__log = [], E = OL_EDITOR, R = () => document.querySelector('.rows'), txt = () => E.doc().rows.filter(r => r.text !== undefined && r.cx === undefined);
+  const at = (x, k) => { const w = document.createTreeWalker(x, 4); let n, l = null; while ((n = w.nextNode())){ l = n; if (k <= n.length) return [n, k]; k -= n.length; } return l ? [l, l.length] : [x, 0]; };
+  const put = (r1, a, r2, b) => { const X = id => E.node(id).querySelector('.x'); R().focus(); const p = at(X(r1.id), a), q = at(X((r2 || r1).id), b == null ? a : b); getSelection().setBaseAndExtent(p[0], p[1], q[0], q[1]); document.dispatchEvent(new Event('selectionchange')); };
+  const ev = (type, data) => { const e = new InputEvent('beforeinput', { inputType:type, data:data == null ? null : data, bubbles:true, cancelable:true }); R().dispatchEvent(e); return e.defaultPrevented; };
+  const type = t => { for (const c of t) if (!ev('insertText', c)) document.execCommand('insertText', false, c); };
+  const TEXT = {
+    type(){ const r = pick(txt()); put(r, rnd(r.text.length + 1)); type(pick(['слово ', 'Ы', ' и ', '«да»', '- '])); return r.type; },
+    enter(){ const r = pick(txt()); put(r, rnd(r.text.length + 1)); if (!ev('insertParagraph')) document.execCommand('insertParagraph'); if (rnd(2)) type('новое'); return r.type; },
+    back(){ const r = pick(txt()); put(r, rnd(3) ? 0 : rnd(r.text.length + 1)); if (!ev('deleteContentBackward')) document.execCommand('delete'); return r.type; },
+    del(){ const r = pick(txt()); put(r, r.text.length); if (!ev('deleteContentForward')) document.execCommand('forwardDelete'); return r.type; },
+    range(){ const a = txt(); let i = rnd(a.length), j = Math.min(a.length - 1, i + rnd(4)); put(a[i], rnd(a[i].text.length + 1), a[j], rnd(a[j].text.length + 1)); if (getSelection().isCollapsed) return 'пусто'; if (rnd(2)) ev('deleteContentBackward') || document.execCommand('delete'); else ev('insertText', 'я') || document.execCommand('insertText', false, 'я'); return i + '-' + j; },
+    fmt(){ const a = txt(); let i = rnd(a.length), j = Math.min(a.length - 1, i + rnd(3)); put(a[i], 0, a[j], a[j].text.length); const b = [...document.querySelectorAll('#fmt button:not([hidden])')]; if (document.querySelector('#fmt').hidden || !b.length) return 'нет'; const k = pick(b); k.click(); return k.dataset.f; },
+    add(){ const r = txt().find(x => x.type === 'text' && !x.text) || null; if (!r) return 'нет места'; put(r, 0); const b = [...document.querySelectorAll('#opts:not([hidden]) button')].filter(x => x.dataset.add !== 'scripture'); if (!b.length) return 'нет ряда'; const k = pick(b); k.click(); type(pick(['Новый слайд', ''])); return k.dataset.add; },
+    pick(){ const a = txt().filter(x => x.type === 'text' && x.text.length > 5); if (!a.length) return 'нет'; const r = pick(a); put(r, 1, r, 4 + rnd(r.text.length - 4)); const b = [...document.querySelectorAll('#opts.pick:not([hidden]) button')].filter(x => x.dataset.add !== 'scripture'); if (!b.length) return 'нет ряда'; const k = pick(b); k.click(); return k.dataset.add; },
+    drop(){ const b = [...document.querySelectorAll('button.rm')]; if (b.length < 4) return 'мало'; const k = pick(b), id = k.closest('.ln').dataset.id; k.click(); return id; },
+    uncut(){ const b = [...document.querySelectorAll('[data-cut]')]; if (!b.length) return 'нет'; pick(b).click(); return 'да'; },
+    move(){ const a = E.doc().rows; const i = 1 + rnd(a.length - 1), q = txt(); const r = q.find(x => a.indexOf(x) >= i) || q[0], z = q[Math.min(q.length - 1, q.indexOf(r) + 1 + rnd(2))]; put(r, 0, z, z.text.length); const dt = new DataTransfer(); R().dispatchEvent(new ClipboardEvent('cut', { clipboardData:dt, bubbles:true, cancelable:true })); if (!dt.getData('application/x-crosspect-rows')) return 'одна строка'; const t = pick(txt()); put(t, t.text.length); R().dispatchEvent(new ClipboardEvent('paste', { clipboardData:dt, bubbles:true, cancelable:true })); return 'да'; },
+    paste(){ const r = pick(txt()); put(r, rnd(r.text.length + 1)); const dt = new DataTransfer(); dt.setData('text/plain', pick(['Одна строка', 'Раз\\n\\nДва\\r\\nТри', '  с\\u00a0пробелами  '])); R().dispatchEvent(new ClipboardEvent('paste', { clipboardData:dt, bubbles:true, cancelable:true })); return r.type; },
+    title(){ const t = document.querySelector('.doc-t'); t.focus(); document.execCommand('insertText', false, 'Х'); return ''; },
+    verses(){ const r = pick(E.doc().rows.filter(x => x.type === 'scripture' && x.cx === undefined && !x.k && x.book)) ; if (!r) return 'нет'; E.node(r.id).querySelector('[data-ed]').click(); const b = [...document.querySelectorAll('.stp [data-z^="n:"]')]; const n = b.length ? 1 + rnd(3) : 0; for (let i = 0; i < n; i++) pick([...document.querySelectorAll('.stp [data-z^="n:"]')]).click(); document.querySelector('.bar').dispatchEvent(new KeyboardEvent('keydown', { key:'Escape', bubbles:true, cancelable:true })); return n; },
+    undo(){ const n = 1 + rnd(4); for (let i = 0; i < n; i++) undo(); return n; },
+    redo(){ const n = 1 + rnd(3); for (let i = 0; i < n; i++) redo(); return n; }
+  };
+  const SLIDES = {
+    move(){ const b = pick(state.blocks); moveTo(b, rnd(state.blocks.length + 1)); return b.id; },
+    dup(){ const b = pick(state.blocks); if (state.blocks.length > 40) return ''; duplicate(b); return b.id; },
+    remove(){ if (state.blocks.length < 4) return ''; const b = pick(state.blocks); removeBlock(b); return b.id; },
+    add(){ const t = pick(Object.keys(TYPES)); addBlock(t, rnd(state.blocks.length + 1)); return t; },
+    speech(){ const u = pick(units().filter(x => TYPES[x.type].slide)); u.speech = pick(['Из «Слайдов»<br>вторая<br><br>абзац', '', '<b>жирно</b>']); change(); renderMain(); return u.id; },
+    split(){ const b = state.blocks.find(x => splitItem(x)); if (!b) return ''; setSplitMode(b, pick(['whole', 'verses', 'manual']), 1 + rnd(3)); change(); renderMain(); return b.split.mode; },
+    undo(){ undo(); return ''; }, redo(){ redo(); return ''; }
+  };
+  const check = """ + GOOD + """, sheet = """ + SHEET + """;
+  for (let i = 0; i < 45; i++){
+    const text = view === 'text', M = text ? TEXT : SLIDES, k = rnd(9) === 0 ? 'tab' : pick(Object.keys(M));
+    try { log.push((text ? 'Т.' : 'С.') + k + ' ' + (k === 'tab' ? (setView(text ? 'slides' : 'text'), await sleep(30), '') : M[k]())); }
+    catch(e){ return log.join(' | ') + ' → ' + e.stack; }
+    await sleep(8);
+    const bad = check() || (view === 'text' ? sheet() : ''); if (bad) return log.slice(-6).join(' | ') + ' → ' + bad;
+  }
+  return '';
+}"""
+SEEDS = range(3)
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_random_work_in_both_tabs(browser, base_url, seed):
+    ctx, pg = opened(browser, base_url, RICH)
+    pg.evaluate("Promise.all([trIndex('ru'), bookText('ru', 41)])")
+    pg.evaluate("setView('slides')")
+    pg.evaluate("Promise.all(Object.keys(bibles).map(k => bibles[k].safe))")
+    pg.evaluate("setView('text')")
+    pg.wait_for_selector(".paper .rows")
+    pg.evaluate("OL_EDITOR.focus(OL_EDITOR.doc().rows.find(r => r.type === 'text').id, 0)")
+    bad = pg.evaluate(RANDOM_OPS, seed * 7919 + 17)
+    assert bad == "", bad
+    assert pg.errors == []
+    # сохранить, перезагрузить — документ и лист те же
+    pg.evaluate("setView('text')")
+    pg.wait_for_selector(".paper .rows")
+    pg.locator(".hd-act", has_text="Сохранить").click()
+    pg.wait_for_function("ed.mode === 'view' && !ed.saving")
+    strip = "() => canon(state.blocks.map(b => { const z = JSON.parse(JSON.stringify(b)); delete z.collapsed; if (z.layers && !z.layers.length) delete z.layers; if (z.items) z.items = z.items.map(i => Object.assign({ translation:'' }, i)); return z; })) + canon(state.meta)"
+    was = pg.evaluate(strip)
+    pg.reload()
+    pg.wait_for_selector(".paper .rows")
+    assert pg.evaluate(strip) == was and pg.evaluate(SHEET) == ""
+    done(ctx, pg)
+
+
+# ---------- Правка ----------
+
+def test_scripture_is_picked_on_the_sheet(browser, base_url):
+    ctx, pg = opened(browser, base_url, sermon({"id": "sp", "type": "splash", "speech": "Начало"}, thesis("t1", "Мысль")))
+    caret(pg, under(pg, "sp")[0]["id"], 6)
+    pg.keyboard.press("Enter")
+    n = len(pg.evaluate("state.blocks"))
+    pg.locator("#opts [data-add=scripture]").click()
+    assert len(pg.evaluate("state.blocks")) == n   # место ещё не выбрано — слайда нет
+    pg.wait_for_function("document.querySelectorAll('.stp button').length > 10")
+    pg.keyboard.type("мк 4 3-4")
+    pg.wait_for_function("(state.blocks[1].items || [{}])[0].verses.every(v => v.text)")
+    b = pg.evaluate("state.blocks[1]")
+    it = b["items"][0]
+    assert (b["type"], it["lang"], it["book"], it["chapter"], it["sel"], [v["num"] for v in it["verses"]]) == ("scripture", "ru", 41, 4, [3, 4], ["3", "4"])
+    assert it["ref"] == "От Марка 4:3–4" and it["verses"][0]["text"].startswith("слушайте") and it["verses"][0]["orig"] == it["verses"][0]["text"]
+    pg.keyboard.press("Enter")
+    pg.keyboard.type("После чтения")
+    assert pg.evaluate("state.blocks[1].speech") == "После чтения" and pg.evaluate(GOOD) == ""
+    # передумали: полосу открыли, места не выбрали — слайда не появилось
+    pg.keyboard.press("Enter")
+    pg.locator("#opts [data-add=scripture]").click()
+    pg.wait_for_selector(".bar")
+    pg.keyboard.press("Escape")
+    assert [x["type"] for x in pg.evaluate("state.blocks")] == ["splash", "scripture", "thesis"] and pg.evaluate(SHEET) == ""
+    pg.evaluate("setView('slides')")
+    assert pg.locator(".film .st").count() == 3
+    done(ctx, pg)
+
+
+def test_verses_added_keep_edited_ones(browser, base_url):
+    ctx, pg = opened(browser, base_url, sermon({"id": "sp", "type": "splash"}, passage("m1", {"mode": "manual", "per": 2, "breaks": [5], "starts": [3, 5]}, "Текст", True)))
+    pg.evaluate("Promise.all([trIndex('ru'), bookText('ru', 41)])")
+    pg.locator("[data-ed]").click()
+    pg.locator(".stp [data-z='n:7']").click()
+    pg.keyboard.press("Escape")
+    it = pg.evaluate("state.blocks[1].items[0]")
+    assert it["sel"] == [3, 4, 5, 6, 7] and "<b>вышел</b>" in it["verses"][0]["text"] and it["verses"][4]["text"].startswith("Иное упало в терние")
+    assert pg.evaluate("state.blocks[1].split.breaks") == [5] and pg.locator(".ln.cont").count() == 1
+    # × убирает деление, отмена возвращает
+    h = pg.evaluate("document.querySelector('.rows').offsetHeight")
+    pg.locator(".ln.sc .v p").first.hover()
+    pg.locator("[aria-label='Убрать деление']").click()
+    assert pg.locator(".ln.cont").count() == 0 and pg.evaluate("units().length") == 2
+    pg.keyboard.press("Control+z")
+    assert pg.locator(".ln.cont").count() == 1 and pg.evaluate("document.querySelector('.rows').offsetHeight") == h
+    done(ctx, pg)
+
+
+def test_formatting(browser, base_url):
+    ctx, pg = opened(browser, base_url, sermon({"id": "sp", "type": "splash", "speech": "Доброе утро<br><br>Второй абзац"}, thesis("t1", "Бог сеет щедро<br>и всюду")))
+    a, b = under(pg, "sp")
+    F = lambda k: pg.locator("#fmt [data-f='%s']" % k)
+    assert pg.locator("#fmt").is_hidden()
+    caret(pg, a["id"], 0, 6)
+    assert pg.locator("#fmt").is_visible() and F("•").is_hidden()
+    box, sel = pg.locator("#fmt").bounding_box(), pg.evaluate("getSelection().getRangeAt(0).getBoundingClientRect().top")
+    assert box["y"] + box["height"] <= sel
+    F("b").click()
+    F("i").click()
+    assert pg.evaluate("state.blocks[0].speech") == "<b><i>Доброе</i></b> утро<br><br>Второй абзац" and F("b").get_attribute("aria-pressed") == "true"
+    pg.keyboard.press("Control+b")
+    assert pg.evaluate("state.blocks[0].speech").startswith("<i>Доброе</i> утро")
+    # через два абзаца
+    pg.evaluate("""([a, b]) => { const n = id => OL_EDITOR.node(id).querySelector('.x'), w = document.createTreeWalker(n(a), 4); let l, x; while ((x = w.nextNode())) l = x; getSelection().setBaseAndExtent(l, 1, n(b).firstChild, 6); }""", [a["id"], b["id"]])
+    F("mark").click()
+    assert pg.evaluate("state.blocks[0].speech") == "<i>Доброе</i> <mark>утро</mark><br><br><mark>Второй</mark> абзац"
+    F("clear").click()
+    assert pg.evaluate("state.blocks[0].speech") == "<i>Доброе</i> утро<br><br>Второй абзац"
+    # отмена — по шагу на каждое оформление
+    pg.keyboard.press("Control+z")
+    assert "<mark>утро</mark>" in pg.evaluate("state.blocks[0].speech")
+    # тезис: заглавные, список; Enter продолжает список, второй Enter выводит из него
+    caret(pg, "t1", 0, 100)
+    F("•").click()
+    assert pg.evaluate("state.blocks[1].parts[0].html") == "• Бог сеет щедро<br>• и всюду"
+    caret(pg, "t1", 2, 5)
+    F("up").click()
+    assert pg.evaluate("state.blocks[1].parts[0].html").startswith("• <span class=\"up\">Бог</span> сеет")
+    caret(pg, "t1", 100)
+    pg.keyboard.press("Enter")
+    pg.keyboard.type("ещё")
+    assert pg.evaluate("state.blocks[1].text").endswith("<br>• ещё")
+    p = pg.evaluate("state.blocks[1].parts[0]")
+    assert (p["align"], p["scale"], p["frame"]) == ("left", 90, True) and pg.evaluate(GOOD) == ""
+    done(ctx, pg)
+
+
+def test_paste_from_word_is_plain(browser, base_url):
+    ctx, pg = opened(browser, base_url, sermon({"id": "sp", "type": "splash", "speech": "<b>Начало</b>"}))
+    caret(pg, under(pg, "sp")[0]["id"], 6)
+    pg.evaluate("""() => { const d = new DataTransfer(); d.setData('text/plain', ' и\\u00a0дальше\\r\\n\\r\\nВторой\\tабзац '); d.setData('text/html', '<p style="font-weight:bold">x</p>'); document.querySelector('.rows').dispatchEvent(new ClipboardEvent('paste', { clipboardData:d, bubbles:true, cancelable:true })); }""")
+    assert pg.evaluate("state.blocks[0].speech") == "<b>Начало</b>и дальше<br><br>Второй абзац"
+    done(ctx, pg)
+
+
+def test_cut_and_paste_moves_a_slide_with_its_look(browser, base_url):
+    ctx, pg = opened(browser, base_url, sermon({"id": "sp", "type": "splash", "speech": "Раз"}, thesis("t1", "Мысль", "Текст"), {"id": "q1", "type": "quote", "text": "Цитата", "first": "А", "last": "Б", "speech": "Конец"}))
+    look = pg.evaluate("state.blocks[1].parts[0]")
+    pg.evaluate("""() => { const x = id => OL_EDITOR.node(id).querySelector('.x').firstChild, a = OL_EDITOR.doc().rows; document.querySelector('.rows').focus(); getSelection().setBaseAndExtent(x('t1'), 0, x(a[3].id), 5);
+      const d = window.__d = new DataTransfer(); document.querySelector('.rows').dispatchEvent(new ClipboardEvent('cut', { clipboardData:d, bubbles:true, cancelable:true })); }""")
+    assert [b["type"] for b in pg.evaluate("state.blocks")] == ["splash", "quote"]
+    assert "Мысль" in pg.evaluate("__d.getData('text/plain')")
+    caret(pg, under(pg, "q1")[0]["id"], 5)
+    pg.evaluate("document.querySelector('.rows').dispatchEvent(new ClipboardEvent('paste', { clipboardData:__d, bubbles:true, cancelable:true }))")
+    b = pg.evaluate("state.blocks")
+    assert [x["type"] for x in b] == ["splash", "quote", "thesis"] and b[2]["parts"] == [look] and b[2]["speech"] == "Текст" and b[2]["id"] != "t1"
+    done(ctx, pg)
+
+
+# ---------- Две вкладки — один документ ----------
+
+def test_both_tabs_see_each_other(browser, base_url):
+    ctx, pg = opened(browser, base_url, RICH)
+    caret(pg, "t1", 0)
+    pg.keyboard.type("Да! ")
+    pg.evaluate("setView('slides')")
+    assert pg.evaluate("selId") == "t1" and "Да! Бог сеет" in pg.locator(".stage .sl").inner_text().replace("\u00a0", " ")
+    pg.locator(".speech .rich").click()
+    pg.keyboard.press("End")
+    pg.keyboard.type(" из «Слайдов»")
+    pg.evaluate("moveTo(blockById('t1'), 1); duplicate(blockById('q1')); removeBlock(blockById('v1'))")
+    pg.evaluate("selectBlock('t1'); setView('text')")
+    pg.wait_for_selector(".paper .rows")
+    rows = pg.evaluate("OL_EDITOR.doc().rows.map(r => [r.id, r.type, r.text])")
+    ids = [r[0] for r in rows]
+    assert ids[:2] == ["n0", "t1"] and rows[2][2] == "Текст тезиса из «Слайдов»" and "v1" not in ids and sum(r[1] == "quote" for r in rows) == 2
+    # отмена идёт через обе вкладки и до самого начала, повтор — обратно
+    end = pg.evaluate(DOC)
+    steps = pg.evaluate("hist.undo.length")
+    for k in range(steps):
+        pg.keyboard.press("Control+z")
+        if k == 2:
+            pg.evaluate("setView('slides')")
+        if k == 3:
+            pg.evaluate("setView('text')")
+            pg.wait_for_selector(".paper .rows")
+    was = pg.evaluate("canon({ meta:state.meta, b:normalize({ blocks:state.blocks }).blocks })")
+    assert not pg.evaluate("canUndo()") and pg.evaluate("s => canon({ meta:state.meta, b:normalize(s).blocks })", RICH) == was and pg.evaluate(SHEET) == ""
+    for _ in range(steps):
+        pg.locator(".hist-redo").click()
+    assert pg.evaluate("s => { const k = x => canon(JSON.parse(x).blocks); return k(s) === k(JSON.stringify(state)); }", end) and pg.evaluate(SHEET) == ""
+    done(ctx, pg)
+
+
+def test_undo_returns_the_caret(browser, base_url):
+    ctx, pg = opened(browser, base_url, sermon({"id": "sp", "type": "splash", "speech": "Первый<br><br>Второй"}, thesis("t1", "Мысль")))
+    a, b = under(pg, "sp")
+    caret(pg, b["id"], 3)
+    pg.keyboard.type("ЖЖ")
+    caret(pg, "t1", 2)
+    pg.keyboard.type("Я")
+    pg.keyboard.press("Control+z")
+    assert pg.evaluate("[OL_EDITOR.car().id, OL_EDITOR.car().off]") == ["t1", 2]
+    pg.keyboard.press("Control+z")
+    assert pg.evaluate("[OL_EDITOR.car().id, OL_EDITOR.car().off]") == [b["id"], 3] and pg.evaluate("state.blocks[0].speech") == "Первый<br><br>Второй"
+    pg.keyboard.type("!")
+    assert pg.evaluate("state.blocks[0].speech") == "Первый<br><br>Вто!рой"
+    done(ctx, pg)
+
+
+ON = "[...document.querySelectorAll('.rs.on')].map(x => x.dataset.k).join()"
+
+
+def test_selection_goes_both_ways(browser, base_url):
+    ctx, pg = opened(browser, base_url, RICH)
+    caret(pg, under(pg, "m1~1")[1]["id"], 1)
+    assert pg.evaluate(ON) == "m1~1" and pg.evaluate("selId") == "m1~1"
+    caret(pg, "q1", 1)
+    assert pg.evaluate(ON) == "q1"
+    card = pg.locator(".rs[data-k=q1]").bounding_box()
+    scr = pg.locator(".scr").bounding_box()
+    assert card["y"] >= scr["y"] and card["y"] + card["height"] <= scr["y"] + scr["height"] + 1   # выбранный — на виду
+    # слайд → строка
+    pg.locator(".rs[data-k=t1] .rs-b").click()
+    pg.wait_for_timeout(700)
+    n = pg.locator(".ln[data-id=t1]").bounding_box()
+    assert scr["y"] <= n["y"] <= scr["y"] + 400 and "cur" in pg.locator(".ln[data-id=t1]").get_attribute("class") and pg.evaluate("selId") == "t1"
+    # «Редактировать» и двойной щелчок — «Слайды» на этом слайде, у отрывка — на этой части
+    pg.evaluate("document.querySelector('.scr').scrollTop = 0")
+    pg.wait_for_timeout(200)
+    pg.locator(".rs[data-k='m1~1'] .rs-b").dblclick()
+    pg.wait_for_selector(".film")
+    assert pg.evaluate("selId") == "m1~1" and pg.locator(".film .st.on").get_attribute("data-id") == "m1~1"
+    pg.evaluate("setView('text')")
+    pg.wait_for_selector(".rs")
+    assert pg.evaluate(ON) == "m1~1"
+    pg.locator(".rs[data-k='m1~1']").hover()
+    pg.locator(".rs[data-k='m1~1'] .edit").click()
+    assert pg.evaluate("view") == "slides" and pg.evaluate("ed.mode") == "edit"
+    done(ctx, pg)
+
+
+def test_return_to_the_same_place(browser, base_url):
+    ctx, pg = opened(browser, base_url, sermon(*[thesis("t%d" % i, "Тезис %d" % i, "Абзац. " * 60) for i in range(12)]))
+    caret(pg, under(pg, "t7")[0]["id"], 11)
+    pg.wait_for_timeout(100)
+    y = pg.evaluate("document.querySelector('.scr').scrollTop")
+    assert y > 500
+    pg.evaluate("setView('slides')")
+    pg.wait_for_selector(".film")
+    pg.evaluate("setView('text')")
+    pg.wait_for_selector(".paper .rows")
+    assert abs(pg.evaluate("document.querySelector('.scr').scrollTop") - y) < 2 and pg.evaluate("[document.activeElement.className, OL_EDITOR.car().off]") == ["rows", 11]
+    pg.evaluate("setView('slides')")
+    pg.evaluate("selectBlock('t2')")
+    pg.evaluate("setView('text')")
+    pg.wait_for_selector(".paper .rows")
+    assert pg.evaluate(ON) == "t2" and 0 <= pg.locator(".ln[data-id=t2]").bounding_box()["y"] - pg.locator(".scr").bounding_box()["y"] <= 200
+    done(ctx, pg)
+
+
+# ---------- Слайды справа ----------
+
+GAPS = """() => { const n = [...document.querySelectorAll('.rows > .ln')], b = x => (x.querySelector('.box') || x).getBoundingClientRect(); return n.slice(1).map((x, i) => [n[i].classList.contains('t') || x.classList.contains('t') ? 't' : x.classList.contains('cont') ? 'c' : 's', Math.round(b(x).top - b(n[i]).bottom)]); }"""
+STACK = "() => [...document.querySelectorAll('.rs')].map(x => { const r = x.getBoundingClientRect(); return [r.top, r.bottom, x.dataset.k]; })"
+
+
+@pytest.mark.parametrize("size", [(1920, 1000), (1440, 900), (1280, 720)])
+def test_sheet_keeps_its_rhythm_and_the_stack_follows(browser, base_url, size):
+    many = [thesis("t%d" % i, "Мысль %d" % i) for i in range(20)]
+    ctx, pg = opened(browser, base_url, sermon({"id": "sp", "type": "splash", "speech": "Начало"}, passage("m1", {"mode": "verses", "per": 1, "breaks": [], "starts": [3, 4, 5, 6]}), *many, {"id": "end", "type": "quote", "text": "Мысль", "first": "", "last": "Льюис", "speech": "Абзац. " * 300}), viewport={"width": size[0], "height": size[1]})
+    g = pg.evaluate(GAPS)
+    assert {v for k, v in g if k == "s"} == {20} and {v for k, v in g if k == "c"} == {0} and {v for k, v in g if k == "t"} == {12}   # пустот из-за слайдов нет
+    scr = pg.locator(".scr").bounding_box()
+    top, low = scr["y"], scr["y"] + scr["height"]
+    st = pg.evaluate(STACK)
+    assert all(b[0] - a[1] >= 15 for a, b in zip(st, st[1:])) and abs(st[0][0] - pg.locator(".ln[data-id=sp] .box").bounding_box()["y"]) < 2   # вверху листа первый — напротив своей строки
+    m = pg.evaluate("document.querySelector('.scr').scrollHeight - document.querySelector('.scr').clientHeight")
+    for k in range(0, 11):   # у линии чтения слайд — напротив своей строки
+        pg.evaluate("y => { document.querySelector('.scr').scrollTop = y; }", m * k / 10)
+        pg.wait_for_timeout(40)
+        line = top + scr["height"] * k / 10
+        rows = pg.evaluate("() => OL_EDITOR.doc().rows.filter(r => !txIsText(r)).map(r => [r.id, OL_EDITOR.node(r.id).querySelector('.box').getBoundingClientRect().top])")
+        cur = [r[0] for r in rows if r[1] <= line + 1][-1:] or [rows[0][0]]
+        c = {x[2]: x for x in pg.evaluate(STACK)}[cur[0]]
+        assert c[0] <= line + 2 or cur[0] == "sp", (k, cur, c, line)
+        assert c[1] > top or cur[0] == "end", (k, cur, c)
+    # курсор в любой строке — её слайд на виду
+    pg.evaluate("document.querySelector('.scr').scrollTop = 0")
+    for id in ("t0", "t19", "t3", "m1~2"):
+        if id[0] == "t":
+            caret(pg, id, 1)
+        else:
+            pg.evaluate("id => OL_PANELS.go(id)", id)
+            pg.wait_for_timeout(600)
+        c = pg.locator(".rs[data-k='%s']" % id).bounding_box()
+        assert c["y"] >= top - 1 and c["y"] + c["height"] <= low + 1, id
+        pg.wait_for_function("id => { const s = document.querySelector('.rs[data-k=\"' + id + '\"] .sl'); return s && s.textContent.trim(); }", arg=id)   # и нарисован
+    done(ctx, pg)
+
+
+def test_previews_follow_typing_and_window(browser, base_url):
+    ctx, pg = opened(browser, base_url, sermon({"id": "sp", "type": "splash"}, thesis("t1", "Мысль"), thesis("t2", "Вторая")))
+    caret(pg, "t1", 5)
+    pg.keyboard.type(" щедрая")
+    pg.wait_for_function("document.querySelector('.rs[data-k=t1] .sl').textContent.includes('щедрая')")
+    other = pg.evaluate("document.querySelector('.rs[data-k=t2]')._fp")
+    pg.locator(".doc-t").click()
+    pg.keyboard.press("End")
+    pg.keyboard.type("!")
+    pg.wait_for_function("document.querySelector('.rs[data-k=sp] .sl').textContent.includes('!')")
+    assert pg.evaluate("document.querySelector('.rs[data-k=t2]')._fp") == other   # чужие слайды не перерисовываются
+    pg.set_viewport_size({"width": 1920, "height": 1000})
+    pg.wait_for_function("(() => { const c = document.querySelector('.rs[data-k=t1]'), s = c.querySelector('.sl'); return Math.abs(parseFloat(s.style.getPropertyValue('--s')) * 1920 - c.clientWidth) < 2; })()")
+    pg.set_viewport_size({"width": 1000, "height": 800})
+    pg.wait_for_timeout(200)
+    assert pg.locator(".rail").is_hidden() and pg.evaluate("document.documentElement.scrollWidth") == 1000
+    done(ctx, pg)
+
+
+def test_list_instead_of_previews_is_remembered(browser, base_url):
+    ctx, pg = opened(browser, base_url, RICH)
+    assert pg.get_by_role("button", name="Превью").get_attribute("aria-pressed") == "true" and pg.locator(".tx-l").is_hidden()
+    pg.get_by_role("button", name="Список").click()
+    L = pg.locator(".tx-l > button")
+    assert L.count() == 14 and pg.locator(".rs").count() == 0
+    t = [x.strip() for x in pg.evaluate("[...document.querySelectorAll('.tx-l > button')].map(b => b.children[0].textContent + ' ' + b.children[1].textContent)")]
+    assert t[:4] == ["1 Заставка", "2 Марка 4:3–4", "3 Марка 4:5–6", "4 От Марка 4:3–6 · От Марка 4:3–6"] and t[-1] == "1 Заставка" and "Цитата · Льюис" in t[8]
+    y = L.first.bounding_box()["y"]
+    pg.evaluate("document.querySelector('.scr').scrollTop = 600")
+    pg.wait_for_timeout(100)
+    assert abs(L.first.bounding_box()["y"] - y) <= 30   # лист прокручивается без него
+    L.nth(8).click()
+    pg.wait_for_timeout(600)
+    assert "on" in L.nth(8).get_attribute("class") and pg.evaluate("selId") == "q1"
+    pg.reload()
+    pg.wait_for_selector(".tx-l > button")
+    assert pg.get_by_role("button", name="Список").get_attribute("aria-pressed") == "true"
+    pg.locator(".tx-l > button").nth(8).hover()
+    pg.locator(".tx-l > button").nth(8).locator(".edit").click()
+    pg.wait_for_selector(".film")
+    pg.wait_for_function(EDIT)   # из просмотра «Редактировать» начинает правку
+    assert pg.evaluate("selId") == "q1"
+    done(ctx, pg)
+
+
+# ---------- Просмотр и правка, шапка, статус ----------
+
+HEAD = "() => ['.hd-back', '.hd-title', '.stdrop', '.seg', '.hd-share', '.hd-act', '.hd-more'].map(s => { const r = document.querySelector('.topbar ' + s).getBoundingClientRect(); return [s, Math.round(r.left), Math.round(r.width)]; })"
+LINES = "() => [...document.querySelectorAll('.ln')].map(n => { const r = n.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; })"
+
+
+@pytest.mark.parametrize("size", [(1920, 1000), (1440, 900), (1280, 800)])
+def test_view_and_edit_do_not_move_anything(browser, base_url, size):
+    long = "Очень длинное название проповеди о сеятеле, почве и всём остальном"
+    ctx, pg = opened(browser, base_url, dict(RICH, meta=dict(RICH["meta"], title=long)), edit=False, viewport={"width": size[0], "height": size[1]})
+    a, lines = pg.evaluate(HEAD), pg.evaluate(LINES)
+    x = {k: (l, l + w) for k, l, w in a}
+    assert x[".hd-title"][1] <= x[".stdrop"][0] and x[".stdrop"][1] <= x[".seg"][0] and x[".hd-more"][1] <= size[0] and pg.locator(".topbar").bounding_box()["height"] <= 66
+    # в просмотре лист не правят
+    assert pg.locator(".paper [contenteditable=true]").count() == 0 and pg.locator("button.rm").count() == 0 and pg.locator(".hist-undo").is_hidden()
+    pg.locator(".ln[data-id=t1] .x").click()
+    assert pg.locator(".hd-act.nudge").count() == 1 and pg.locator(".toast").count() == 0 and pg.evaluate("selId") == "t1"
+    pg.locator(".hd-act").click()
+    pg.wait_for_function(EDIT)
+    assert pg.evaluate(HEAD) == a and pg.evaluate(LINES) == lines and pg.locator(".hd-act").inner_text().strip() == "Сохранить"
+    assert pg.locator(".hist-undo").is_visible() and pg.locator("button.rm").count() > 5
+    r = pg.locator(".hist").bounding_box()
+    assert r["x"] >= x[".seg"][1]
+    pg.evaluate("setView('slides')")
+    b = pg.evaluate(HEAD)
+    assert b == a   # шапка одна на обеих вкладках
+    pg.locator(".hd-act").click()
+    pg.wait_for_function("ed.mode === 'view'")
+    assert pg.evaluate(HEAD) == a
+    done(ctx, pg)
+
+
+def test_rare_actions_are_in_the_menu(browser, base_url):
+    ctx, pg = opened(browser, base_url, RICH, edit=False)
+    pg.locator(".hd-share").click()
+    pg.wait_for_selector(".overlay.open [aria-label='Поделиться']")
+    pg.keyboard.press("Escape")
+    for view in ("text", "slides"):
+        pg.evaluate("v => setView(v)", view)
+        pg.locator(".hd-more").click()
+        m = [t.strip() for t in pg.locator(".menu > button:visible").all_inner_texts()]
+        assert "Показ" in m and "Экспорт" in m and "Поделиться" not in m
+        assert pg.locator(".menu .theme-g").count() == (1 if view == "text" else 0)
+        pg.keyboard.press("Escape")
+    pg.evaluate("setView('text')")
+    pg.locator(".hd-more").click()
+    pg.locator(".menu > button", has_text="Экспорт").click()
+    pg.wait_for_selector(".overlay.open [aria-label='Экспорт']")
+    pg.keyboard.press("Escape")
+    pg.locator(".hd-more").click()
+    pg.locator(".menu .theme-g button", has_text="Тёмная").click()
+    assert pg.evaluate("[document.documentElement.dataset.theme, localStorage.getItem('ol-theme'), document.body.classList.contains('light')]") == ["dark", "dark", False]
+    done(ctx, pg)
+
+
+def test_status_is_only_a_signal(browser, base_url):
+    """Два статуса, меняются и в просмотре; старые «У редактора» и «Готова» видны как «Готов» и автора не держат"""
+    db = {"w": dict(record(sermon(thesis("t1", "Мысль"), id="w"), "a@x.pl"), status="work"), "r": dict(record(sermon(thesis("t2", "Мысль"), id="r", title="Чужая"), "b@x.pl"), status="ready")}
+    ctx, pg = opened(browser, base_url, None, user={"email": "a@x.pl", "name": "Анна"}, sermons=db)
+    assert pg.locator(".srow .stchip").all_inner_texts() == ["Готов", "Готов"] and pg.locator(".hf-status button").all_inner_texts() == ["В работе", "Готов"]
+    pg.evaluate("navigate(sermonHash('w'))")
+    pg.wait_for_selector(".paper .rows")
+    S = pg.locator(".stdrop")
+    assert S.inner_text().strip() == "Готов" and pg.locator(".hd-act").inner_text().strip() == "Редактировать" and pg.locator(".hd-act").is_enabled()
+    S.click()
+    assert pg.locator(".dd-list button").all_inner_texts() == ["В работе", "Готов"]
+    pg.locator(".dd-list button").first.click()
+    pg.wait_for_function("fakeCloud.db().sermons.w.status === 'draft'")
+    assert S.inner_text().strip() == "В работе" and pg.evaluate("ed.mode") == "view" and pg.locator(".mine .on").inner_text().endswith("В работе")
+    pg.locator(".hd-act").click()
+    pg.wait_for_function(EDIT)
+    S.click()
+    pg.locator(".dd-list button").nth(1).click()
+    pg.locator(".hd-act").click()
+    pg.wait_for_function("ed.mode === 'view'")
+    assert pg.evaluate("[fakeCloud.db().sermons.w.status, fakeCloud.db().sermons.w.lock]") == ["submitted", None]
+    # чужая: только смотреть, статус — метка
+    pg.evaluate("navigate(sermonHash('r'))")
+    pg.wait_for_function("state.id === 'r' && TX.id === 'r'")
+    assert S.count() == 0 and pg.locator(".topbar .stchip").inner_text().strip() == "Готов" and pg.locator(".paper [contenteditable=true]").count() == 0
+    assert pg.locator(".hd-act").inner_text().strip() == "Сделать копию" and pg.evaluate("fakeCloud.db().sermons.r.status") == "ready"
+    done(ctx, pg)
+
+
+# ---------- «Мои презентации» ----------
+
+def many(n=5):
+    return {"d%d" % i: record(sermon({"id": "s%d" % i, "type": "splash", "speech": "Текст %d" % i}, id="d%d" % i, title="Проповедь %d" % i, date="2026-12-%02d" % (10 + i)), at=1000 + i) for i in range(n)}
+
+
+def test_other_sermon_saves_this_one(browser, base_url):
+    db = many()
+    db["x"] = record(sermon(thesis("z", "Чужая"), id="x", title="Чужая"), "b@x.pl")
+    ctx, pg = opened(browser, base_url, None, sermons=db)
+    pg.evaluate("navigate(sermonHash('d0'))")
+    pg.wait_for_selector(".mine a")
+    assert pg.evaluate("[...document.querySelectorAll('.mine .lst b')].map(b => b.textContent)") == ["Проповедь %d" % i for i in (4, 3, 2, 1, 0)]   # только свои
+    pg.locator(".hd-act").click()
+    pg.wait_for_function(EDIT)
+    caret(pg, under(pg, "s0")[0]["id"], 7)
+    pg.keyboard.type(" и ещё")
+    pg.locator(".mine a", has_text="Проповедь 2").click()
+    pg.wait_for_function("state.id === 'd2' && TX.id === 'd2'")
+    pg.wait_for_function("fakeCloud.db().sermons.d0.lock === null && fakeCloud.db().sermons.d0.blocks[0].speech === 'Текст 0 и ещё'")
+    assert pg.evaluate("ed.mode") == "view" and pg.locator(".mine .on b").inner_text() == "Проповедь 2" and pg.locator(".paper .rows").inner_text().strip().endswith("Текст 2")
+    assert pg.evaluate("document.querySelector('.scr').scrollTop") == 0
+    done(ctx, pg)
+
+
+def test_quick_jumps_lose_nothing(browser, base_url):
+    ctx, pg = opened(browser, base_url, None, sermons=many())
+    pg.evaluate("navigate(sermonHash('d0'))")
+    pg.wait_for_selector(".mine a")
+    for i in range(5):
+        pg.evaluate("id => { location.hash = sermonHash(id); }", "d%d" % i)
+        pg.wait_for_function("id => state.id === id && TX.id === id && ed.id === id", arg="d%d" % i)
+        pg.locator(".hd-act").click()
+        pg.wait_for_function(EDIT)
+        caret(pg, under(pg, "s%d" % i)[0]["id"], 7)
+        pg.keyboard.type(" плюс")
+        # сразу несколько нажатий: до следующей доходим не всегда, но набранное не теряется
+        pg.evaluate("""() => { const a = [...document.querySelectorAll('.mine a')]; a[0].click(); a[3].click(); a[1].click(); a[2].click(); }""")
+        pg.wait_for_function("state.id === 'd2' && TX.id === 'd2' && OL_EDITOR.on()")
+    pg.wait_for_function("Object.values(fakeCloud.db().sermons).every(s => s.lock === null)")
+    assert pg.evaluate("Object.values(fakeCloud.db().sermons).map(s => s.blocks[0].speech).sort()") == ["Текст %d плюс" % i for i in range(5)]
+    assert pg.evaluate("Object.values(fakeCloud.db().sermons).map(s => s.meta.title).sort()") == ["Проповедь %d" % i for i in range(5)] and pg.evaluate("ed.mode") == "view"
+    done(ctx, pg)
+
+
+def test_jump_without_network_keeps_the_draft(browser, base_url):
+    ctx, pg = opened(browser, base_url, None, sermons=many(2))
+    pg.evaluate("navigate(sermonHash('d0'))")
+    pg.wait_for_selector(".mine a")
+    pg.locator(".hd-act").click()
+    pg.wait_for_function(EDIT)
+    caret(pg, under(pg, "s0")[0]["id"], 7)
+    pg.keyboard.type(" без сети")
+    pg.evaluate("localStorage.setItem('fake-offline', '1')")
+    pg.locator(".mine a", has_text="Проповедь 1").click()
+    pg.wait_for_timeout(500)
+    pg.evaluate("localStorage.removeItem('fake-offline')")
+    pg.evaluate("location.hash = '#list'")
+    pg.wait_for_selector(".home-top")
+    pg.evaluate("location.hash = sermonHash('d0')")
+    pg.wait_for_function("state.id === 'd0' && TX.id === 'd0'")
+    pg.wait_for_function("fakeCloud.db().sermons.d0.blocks[0].speech === 'Текст 0 без сети'")
+    assert pg.locator(".paper .rows").inner_text().strip().endswith("Текст 0 без сети")
+    done(ctx, pg)
+
+
+# ---------- Вид листа: Писание, заметка, значки ----------
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_scripture_is_calm_until_touched(browser, base_url, theme):
+    ctx, pg = opened(browser, base_url, sermon({"id": "sp", "type": "splash", "speech": "Начало"}, passage("m1", {"mode": "manual", "per": 2, "breaks": [5], "starts": [3, 5]}), thesis("t1", "Мысль")), color_scheme=theme)
+    bg = lambda: pg.evaluate("[...document.querySelectorAll('.sc .box')].map(b => getComputedStyle(b).backgroundColor)")
+    cut = lambda: pg.evaluate("getComputedStyle(document.querySelector('.cut'), '::before').opacity")
+    yellow = pg.evaluate("getComputedStyle(document.querySelector('.th .box')).backgroundColor")
+    pg.mouse.move(5, 5)
+    pg.wait_for_timeout(300)
+    calm, h = bg(), pg.evaluate(LINES)
+    assert yellow not in calm and cut() == "0"
+    pg.locator(".sc.cont .v").hover()
+    pg.wait_for_timeout(300)
+    assert set(bg()) == {yellow} and cut() == "1" and pg.evaluate(LINES) == h
+    pg.mouse.move(5, 5)
+    pg.locator(".hd-act").click()
+    pg.wait_for_function("ed.mode === 'view'")
+    pg.locator(".sc.cont .v").hover()
+    pg.wait_for_timeout(300)
+    assert yellow not in bg() and cut() == "0"   # в просмотре — спокойное всегда
+    # заметка: фиолетовая, белый текст читается
+    lum = """c => { const [r, g, b] = c.match(/[\\d.]+/g).map(x => x / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; }"""
+    pg.evaluate("s => navigate(sermonHash('s1'))", 0)
+    done(ctx, pg)
+    ctx, pg = opened(browser, base_url, RICH, color_scheme=theme)
+    c = pg.evaluate("(() => { const L = " + lum + ", s = getComputedStyle(document.querySelector('.nt .box')); return [L(s.backgroundColor), L(s.color), getComputedStyle(document.querySelector('.nt .x')).textTransform]; })()")
+    assert (max(c[:2]) + .05) / (min(c[:2]) + .05) >= 4.5 and c[2] == "uppercase"
+    assert pg.evaluate("['th', 'im', 'vi'].map(k => document.querySelector('.' + k + ' .tic').getAttribute('aria-label'))") == ["Тезис", "Картинка", "Видео"]
+    assert "Тезис" not in pg.inner_text(".ln[data-id=t1]") and "Оператору" not in pg.evaluate("document.querySelector('.nt').textContent")
+    done(ctx, pg)
+
+
+# ---------- Телефон, скорость ----------
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_phone_has_only_the_sheet(browser, base_url, theme):
+    ctx, pg = opened(browser, base_url, RICH, color_scheme=theme, **IPHONE)
+    assert pg.locator(".rail").is_hidden() and pg.locator(".mine").is_hidden() and pg.evaluate("document.documentElement.scrollWidth") == 390
+    b = [pg.locator(".topbar " + s).bounding_box() for s in (".hd-back", ".hd-title", ".hd-more", ".seg", ".stdrop", ".hd-act")]
+    assert all(x["x"] >= 0 and x["x"] + x["width"] <= 390 for x in b) and b[0]["y"] < 40 < b[3]["y"] and all(not (p["x"] < q["x"] + q["width"] and q["x"] < p["x"] + p["width"]) for p, q in ((b[3], b[4]), (b[4], b[5])))
+    pg.locator(".ln[data-id=t1] .x").tap()
+    pg.keyboard.type("Ж")
+    assert "Ж" in pg.evaluate("blockById('t1').text") and pg.evaluate("window.scrollY") == 0
+    pg.locator(".seg button", has_text="Слайды").tap()
+    pg.wait_for_selector(".film")
+    pg.locator(".hd-more").tap()
+    assert [t for t in ("Показ", "Поделиться", "Экспорт") if t in pg.locator(".menu").inner_text()] == ["Показ", "Поделиться", "Экспорт"]
+    done(ctx, pg)
+
+
+def test_hundred_slides_are_quick(browser, base_url):
+    ctx, pg = opened(browser, base_url, sermon(*[thesis("t%d" % i, "Мысль %d" % i, "<br><br>".join("Абзац %d. " % k + "Слово за словом. " * 6 for k in range(2))) for i in range(100)]))
+    assert pg.evaluate("OL_EDITOR.doc().rows.length") == 300 and pg.locator(".rs .sl").count() < 20   # рисуются только близкие
+    caret(pg, under(pg, "t50")[0]["id"], 5)
+    t = pg.evaluate("""async () => { const a = []; for (let i = 0; i < 40; i++){ const t = performance.now(); document.execCommand('insertText', false, 'ж'); document.body.offsetHeight; a.push(performance.now() - t); await new Promise(r => requestAnimationFrame(r)); } a.sort((x, y) => x - y); return a[30]; }""")
+    assert t < 60, t
+    assert pg.evaluate("blockById('t50').speech.includes('жжжжж')")
+    done(ctx, pg)

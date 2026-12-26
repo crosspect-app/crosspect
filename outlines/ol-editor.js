@@ -473,7 +473,7 @@ const OL_EDITOR = (() => {
     else {
       const ta = isTxt(ra) ? part(ra, 0, a.off) : { text:'' }, tb = isTxt(rb) ? part(rb, b.off) : { text:'' };
       if (isle(ra) && (a.off || (a.i === 0 && ra.type === 'splash'))) out.push(ra);
-      m = ta.text ? Object.assign({}, ra, fits(ra.type, glue(ta, tb))) : tb.text ? Object.assign({}, rb, tb) : olRow('text', { id:isTxt(ra) ? ra.id : isTxt(rb) ? rb.id : uid() });
+      m = ta.text ? Object.assign({}, ra, fits(ra.type, glue(ta, tb))) : tb.text ? Object.assign({}, rb, tb) : olRow('text', ctx.step ? {} : { id:isTxt(ra) ? ra.id : isTxt(rb) ? rb.id : uid() });   // в «Тексте» id слайда — это его блок: строке текста он не достаётся
     }
     out.push(m);
     if (b.i > a.i && isle(rb) && !b.off) out.push(rb);

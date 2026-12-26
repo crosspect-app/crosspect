@@ -325,13 +325,16 @@ describe('корзина (этап 9.1)', () => {
     assert.equal(d.lock, null);
     assert.equal((await summary('tr2')).lock, null);
   });
-  test('автор: в корзину и обратно только свой черновик; редактор — любой', async () => {
+  test('автор: в корзину и обратно — свою при любом статусе, чужую — нет; редактор — любую (этап 11.6)', async () => {
     const ivan = await client('ivan@x.pl'), admin = await client('admin@x.pl');
     await ivan.save('sp1', sermon('tr3', 'Готов'), me('ivan@x.pl'), { status: 'submitted' });
-    await assert.rejects(ivan.trash('sp1', 'tr3', me('ivan@x.pl')), (e) => /permission-denied/.test(e.code));
+    const petr = await client('petr@x.pl');
+    await assert.rejects(petr.trash('sp1', 'tr3', me('petr@x.pl')), (e) => /permission-denied/.test(e.code));
+    await ivan.trash('sp1', 'tr3', me('ivan@x.pl'));
+    await assert.rejects(petr.restore('sp1', 'tr3'), (e) => /permission-denied/.test(e.code));
+    await assert.rejects(petr.remove('sp1', 'tr3'), (e) => /permission-denied/.test(e.code));
+    await ivan.restore('sp1', 'tr3');
     await admin.trash('sp1', 'tr3', me('admin@x.pl'));
-    await assert.rejects(ivan.restore('sp1', 'tr3'), (e) => /permission-denied/.test(e.code));
-    await assert.rejects(ivan.remove('sp1', 'tr3'), (e) => /permission-denied/.test(e.code));
     await admin.restore('sp1', 'tr3');
     assert.equal((await ivan.get('sp1', 'tr3')).deletedAt, 0);
   });
@@ -591,7 +594,7 @@ describe('статус отдельно от содержимого (этап 7.
 
 describe('«У редактора» (этап 7.3)', () => {
   const L = (at, extra = {}) => ({ name: 'Я', at, minutes: 10, ...extra });
-  test('редактор ставит «У редактора» правкой под замком; автор не берёт замок и не пишет; редактор вернул «Черновик» — автор правит', async () => {
+  test('старый статус «У редактора»: ставит только редактор, автору правку не закрывает (этап 11.6)', async () => {
     const ivan = await client('ivan@x.pl'), admin = await client('admin@x.pl');
     const a = await ivan.save('sp1', sermon('ue1', 'Автор'), me('ivan@x.pl'), { status: 'submitted' });
     // автор сам «У редактора» не ставит
@@ -600,22 +603,18 @@ describe('«У редактора» (этап 7.3)', () => {
     const b = await admin.save('sp1', sermon('ue1', 'Правит редактор', { cloudAt: l.cloudAt }), me('admin@x.pl'), { status: 'work', lock: L(l.lock.at, { release: true }) });
     assert.equal(b.cloudStatus, 'work');
     assert.equal(b.lock, null);
-    // замок свободен, но конспект у редактора: автору база не даёт ни замок, ни запись
-    await assert.rejects(ivan.lock('sp1', 'ue1', me('ivan@x.pl'), 'Иван', { minutes: 10 }), (e) => /permission-denied/.test(e.code));
-    await assert.rejects(ivan.save('sp1', sermon('ue1', 'Взлом', { cloudAt: b.cloudAt }), me('ivan@x.pl'), { status: 'draft', lock: L(0) }), (e) => /permission-denied/.test(e.code));
-    assert.equal((await ivan.get('sp1', 'ue1')).meta.title, 'Правит редактор', 'смотреть автору можно');
-    // редактор вернул «Черновик» — автор снова правит
-    const c = await admin.save('sp1', sermon('ue1', 'Правит редактор', { cloudAt: b.cloudAt }), me('admin@x.pl'), { status: 'draft' });
-    assert.equal(c.cloudStatus, 'draft');
+    // автор берёт замок и правит; статус при этом остаётся прежним, а сменить его может на «В работе» или «Готов»
     const l2 = await ivan.lock('sp1', 'ue1', me('ivan@x.pl'), 'Иван', { minutes: 10 });
-    const d = await ivan.save('sp1', sermon('ue1', 'Снова автор', { cloudAt: l2.cloudAt }), me('ivan@x.pl'), { status: 'submitted', lock: L(l2.lock.at) });
+    const c = await ivan.save('sp1', sermon('ue1', 'Автор правит', { cloudAt: l2.cloudAt }), me('ivan@x.pl'), { status: 'work', lock: L(l2.lock.at) });
+    assert.equal(c.cloudStatus, 'work');
+    const d = await ivan.save('sp1', sermon('ue1', 'Снова автор', { cloudAt: c.cloudAt }), me('ivan@x.pl'), { status: 'submitted', lock: L(l2.lock.at) });
     assert.equal(d.cloudStatus, 'submitted');
     assert.equal(d.meta.title, 'Снова автор');
   });
 });
 
 describe('этап 9.7: «Презентация готова», копии, история', () => {
-  test('«Презентация готова»: ставит редактор; автор не ставит и, пока стоит, не правит', async () => {
+  test('старый статус «Презентация готова»: ставит редактор, автору правку не закрывает (этап 11.6)', async () => {
     const ivan = await client('ivan@x.pl'), admin = await client('admin@x.pl');
     const a = await ivan.save('sp1', sermon('rd1', 'Готово'), me('ivan@x.pl'), { status: 'submitted' });
     await assert.rejects(ivan.save('sp1', sermon('rd1', 'Готово', { cloudAt: a.cloudAt }), me('ivan@x.pl'), { status: 'ready' }), (e) => /permission-denied/.test(e.code));
@@ -623,8 +622,12 @@ describe('этап 9.7: «Презентация готова», копии, и�
     assert.equal(b.cloudStatus, 'ready');
     const rows = await new Promise((res) => { const off = admin.listen('sp1', null, (list) => { off(); res(list); }); });
     assert.equal(rows.find((r) => r.id === 'rd1').cloudStatus, 'ready', 'сводка с новым статусом проходит правила');
-    await assert.rejects(ivan.lock('sp1', 'rd1', me('ivan@x.pl'), 'Иван', { minutes: 10 }), (e) => /permission-denied/.test(e.code));
-    await assert.rejects(ivan.save('sp1', sermon('rd1', 'Правка', { cloudAt: b.cloudAt }), me('ivan@x.pl'), { status: 'ready' }), (e) => /permission-denied/.test(e.code));
+    const c = await ivan.save('sp1', sermon('rd1', 'Правка', { cloudAt: b.cloudAt }), me('ivan@x.pl'), { status: 'ready' });
+    assert.equal(c.meta.title, 'Правка');
+    // статус в просмотре — отдельной записью, без замка
+    assert.equal((await ivan.setStatus('sp1', 'rd1', me('ivan@x.pl'), 'draft', { minutes: 10 })).cloudStatus, 'draft');
+    const petr = await client('petr@x.pl');
+    await assert.rejects(petr.setStatus('sp1', 'rd1', me('petr@x.pl'), 'submitted', { minutes: 10 }), (e) => /permission-denied/.test(e.code));
   });
   test('копия в другое пространство — новый черновик того, кто копирует', async () => {
     const ivan = await client('ivan@x.pl');
@@ -788,23 +791,17 @@ describe('ссылка для оператора (этап 9)', () => {
     assert.equal(r.key, KEY('e'));
     assert.equal((await raw('shares/' + KEY('e'))).createdBy, 'admin@x.pl');
   });
-  test('«У редактора»: автор новую ссылку не делает и ссылку не отключает; редактор — да', async () => {
+  test('старый статус «У редактора» ссылку автору не закрывает (этап 11.6)', async () => {
     const ivan = await client('ivan@x.pl'), admin = await client('admin@x.pl');
     await save(ivan, 'ivan@x.pl', 'op5', 'У редактора');
     await ivan.shareOn('sp1', 'op5', me('ivan@x.pl'), KEY('f'), snap('У редактора'));
     await save(ivan, 'ivan@x.pl', 'op5b', 'У редактора без ссылки');
     await admin.setStatus('sp1', 'op5', me('admin@x.pl'), 'work');
     await admin.setStatus('sp1', 'op5b', me('admin@x.pl'), 'work');
-    // запись конспекта автору закрыта: новую ссылку он не сделает, и ключ у конспекта не сотрёт
-    await assert.rejects(ivan.shareOn('sp1', 'op5b', me('ivan@x.pl'), KEY('g'), snap('x')), (e) => /permission-denied/.test(e.code));
-    assert.equal(await raw('shares/' + KEY('g')), null, 'снимок без ссылки в конспекте не появляется');
-    await assert.rejects(ivan.shareOff('sp1', 'op5', me('ivan@x.pl')), (e) => /permission-denied/.test(e.code));
-    assert.equal((await raw('spaces/sp1/sermons/op5')).shareKey, KEY('f'));
-    // (форма автору в этом случае кнопку не показывает) ключ остался, снимок успел уйти — редактор спокойно доводит отключение до конца
-    await admin.shareOff('sp1', 'op5', me('admin@x.pl'));
+    await ivan.shareOff('sp1', 'op5', me('ivan@x.pl'));
     assert.equal(await raw('shares/' + KEY('f')), null);
     assert.equal((await raw('spaces/sp1/sermons/op5')).shareKey, undefined);
-    const r = await admin.shareOn('sp1', 'op5b', me('admin@x.pl'), KEY('g'), snap('У редактора без ссылки'));
+    const r = await ivan.shareOn('sp1', 'op5b', me('ivan@x.pl'), KEY('g'), snap('У редактора без ссылки'));
     assert.equal(r.key, KEY('g'));
   });
   test('под чужим живым замком ссылку не создать и не отключить (locked), под своим — можно, замок остаётся', async () => {
