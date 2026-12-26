@@ -951,3 +951,70 @@ def test_new_outline_starts_with_caret(browser, base_url):
     pg.locator(".back").click()
     pg.wait_for_selector(".list")
     done(ctx, pg)
+
+
+# ----- Прокрутка на телефоне (замечание Виталия 26 декабря): лист не уезжает из-под пальцев -----
+LONG = " ".join(["Милость превозносится над судом, и об этом говорит вся глава."] * 45)   # абзац выше экрана
+top_of = lambda pg: pg.evaluate("Math.round(document.querySelector('.scr').scrollTop)")
+
+
+def caret_y(pg):
+    """Верх буквы перед курсором и границы листа (место самого курсора движки сообщают не всегда)."""
+    return pg.evaluate("""() => { const s = getSelection(), r = document.createRange(); r.setStart(s.focusNode, Math.max(0, s.focusOffset - 1)); r.setEnd(s.focusNode, Math.max(1, s.focusOffset));
+      const g = r.getBoundingClientRect(), w = document.querySelector('.scr').getBoundingClientRect(); return [g.top, w.top, w.bottom]; }""")
+
+
+def aim(pg, i, off, y=250):
+    """Курсор в строку i на место off, лист прокручен так, что он на высоте y."""
+    put(pg, i, off)
+    pg.evaluate("y => { const s = getSelection(), r = document.createRange(); r.setStart(s.focusNode, s.focusOffset - 1); r.setEnd(s.focusNode, s.focusOffset); document.querySelector('.scr').scrollTop += r.getBoundingClientRect().top - y; }", y)
+    pg.wait_for_timeout(80)
+
+
+@pytest.mark.parametrize("size", [IPHONE, ANDROID], ids=["iphone", "android"])
+def test_typing_inside_long_text_does_not_scroll(browser, base_url, size):
+    ctx, pg = sheet(browser, base_url, size, LONG, LONG, LONG)
+    bad = []
+    for off in list(range(700, 780, 7)) + [1500]:
+        aim(pg, 2, off)
+        was = top_of(pg)
+        pg.keyboard.type("а")
+        pg.wait_for_timeout(40)
+        if abs(top_of(pg) - was) > 2:
+            bad.append((off, top_of(pg) - was))
+        pg.keyboard.press("Backspace")
+        pg.wait_for_timeout(40)
+    assert not bad, bad
+    done(ctx, pg)
+
+
+@pytest.mark.parametrize("size", [IPHONE, ANDROID], ids=["iphone", "android"])
+def test_reading_away_from_caret_is_not_interrupted(browser, base_url, size):
+    """Вставили текст (курсор в конце), листаем вверх; полоска подсказок над клавиатурой появилась и пропала — лист на месте."""
+    ctx, pg = sheet(browser, base_url, size, "", "хвост")
+    put(pg, 1, 0)
+    pg.evaluate("""t => { const d = new DataTransfer(); d.setData('text/plain', t); document.querySelector('.rows').dispatchEvent(new ClipboardEvent('paste', { clipboardData:d, bubbles:true, cancelable:true })); }""", "\n".join([LONG] * 4))
+    pg.wait_for_timeout(200)
+    v = size["viewport"]
+    pg.evaluate("() => { document.querySelector('.scr').scrollTop = 600; }")
+    pg.wait_for_timeout(80)
+    was = top_of(pg)
+    for h in (v["height"] - 45, v["height"], v["height"] - 90):
+        pg.set_viewport_size({"width": v["width"], "height": h})
+        pg.wait_for_timeout(150)
+        assert abs(top_of(pg) - was) <= 2, (h, was, top_of(pg))
+    done(ctx, pg)
+
+
+@pytest.mark.parametrize("size", [IPHONE, ANDROID], ids=["iphone", "android"])
+def test_keyboard_keeps_caret_in_long_text_visible(browser, base_url, size):
+    """Клавиатура выехала на место курсора — лист поднимается ровно до него, а не до конца абзаца."""
+    ctx, pg = sheet(browser, base_url, size, LONG, LONG, LONG)
+    v = size["viewport"]
+    aim(pg, 2, 900, y=v["height"] - 120)
+    was = top_of(pg)
+    pg.set_viewport_size({"width": v["width"], "height": v["height"] - 340})
+    pg.wait_for_timeout(200)
+    y, a, b = caret_y(pg)
+    assert a < y < b - 20 and 0 < top_of(pg) - was < 340, (y, a, b, was, top_of(pg))
+    done(ctx, pg)
