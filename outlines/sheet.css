@@ -39,9 +39,12 @@
 :where(.cols) .rows{outline:0;min-height:36px}
 :where(.cols) .ln{margin:0 0 12px}
 :where(.cols) .lip{height:0;overflow:hidden}
-:where(.cols) .x{flex:1;min-height:36px;padding:3px 0;outline:0;font-size:18px;line-height:30px;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
-:where(.cols) .x.e::before{content:attr(data-ph);float:left;max-width:100%;height:30px;margin-bottom:-30px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--bmut);pointer-events:none}   /* места не занимает: курсор — в начале строки */
-:where(.cols) .ti .x{font-size:clamp(26px,6vw,38px);line-height:1.2;font-weight:700;letter-spacing:-.02em}
+/* Размер текста листа — меню «⋯», --k на html (SIZE в ol-theme.js). Плашки остаются 36 px, пока строка помещается. С пальца поле мельче 16 px iPhone увеличивает сам — ниже не опускаемся */
+:where(.cols){--f:calc(18px*var(--k,1));--fv:calc(17px*var(--k,1));--l:calc(30px*var(--k,1));--lv:calc(26.35px*var(--k,1));--pd:max(3px,calc((36px - var(--l))/2))}
+@media (pointer:coarse){:where(.cols){--f:max(16px,calc(18px*var(--k,1)));--fv:max(16px,calc(17px*var(--k,1)));--l:max(27px,calc(30px*var(--k,1)));--lv:max(25px,calc(26.35px*var(--k,1)))}}
+:where(.cols) .x{flex:1;min-height:36px;padding:var(--pd) 0;outline:0;font-size:var(--f);line-height:var(--l);white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
+:where(.cols) .x.e::before{content:attr(data-ph);float:left;max-width:100%;height:var(--l);margin-bottom:calc(-1*var(--l));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--bmut);pointer-events:none}   /* места не занимает: курсор — в начале строки */
+:where(.cols) .ti .x{padding:3px 0;font-size:clamp(26px,6vw,38px);line-height:1.2;font-weight:700;letter-spacing:-.02em}
 :where(.cols) .ti .x.e::before{height:1.2em;margin-bottom:-1.2em;color:var(--mut)}
 :where(.cols) .sub{color:var(--mut);font-size:15px;margin:2px 0 26px}
 :where(.cols) .dt{margin:-8px 0;padding:8px 0;border:0;background:none;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;color:var(--ink)}
@@ -50,12 +53,12 @@
 :where(.cols) .cur .box{box-shadow:inset 0 0 0 1.5px var(--ring)}
 :where(.cols) .row{display:flex;align-items:flex-start;gap:10px}
 /* Цвет заметки — переменная --op (палитра выше) */
-:where(.cols) .nt .box{padding-top:10px;padding-bottom:6px;background:var(--op);color:#fff}:where(.cols) .nt .x{min-height:32px;font-weight:800;font-size:16px;line-height:26px;text-transform:uppercase}
-:where(.cols) .nt .x.e::before{color:#fff;opacity:.85;height:26px;margin-bottom:-26px}:where(.cols) .nt .rm{color:#fff}:where(.cols) .nt.cur .box{box-shadow:inset 0 0 0 2px rgba(0,0,0,.35)}
+:where(.cols) .nt .box{padding-top:10px;padding-bottom:6px;background:var(--op);color:#fff}:where(.cols) .nt .x{min-height:32px;padding:3px 0;font-weight:800;font-size:calc(var(--f)*.89);line-height:calc(var(--l)*.87);text-transform:uppercase}
+:where(.cols) .nt .x.e::before{color:#fff;opacity:.85;height:calc(var(--l)*.87);margin-bottom:calc(var(--l)*-.87)}:where(.cols) .nt .rm{color:#fff}:where(.cols) .nt.cur .box{box-shadow:inset 0 0 0 2px rgba(0,0,0,.35)}
 /* Подпись «Оператору» — из CSS: в текст, копирование и выделение не попадает */
 :where(.cols) .ntag{display:flex;align-items:center;gap:7px;font-size:12px;line-height:16px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;user-select:none;-webkit-user-select:none}
 :where(.cols) .ntag svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}:where(.cols) .ntag::after{content:attr(data-l)}
-:where(.cols) :is(.th,.im,.vi,.fr) .row{gap:9px}:where(.cols) .tic{flex:none;width:21px;height:21px;margin-top:7px;fill:none;stroke:var(--tic);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+:where(.cols) :is(.th,.im,.vi,.fr) .row{gap:9px}:where(.cols) .tic{flex:none;width:21px;height:21px;margin-top:calc(var(--pd) + var(--l)/2 - 11px);fill:none;stroke:var(--tic);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 /* Писание в покое — нейтральное, границ слайдов не видно; жёлтое и с делением — под мышью или с курсором в нём, пока лист правят (.hot).
    Высота от этого не меняется */
 :where(.cols) .sc .box{background:var(--sc);transition:background-color .15s}:where(.cols) .sc.sel .box{background:var(--sc-on)}:where(.cols) .sc :is(.rm,.v i:first-child),:where(.cols) .sc .mini{color:var(--sc-m)}:where(.cols) .sc .mini{background:var(--sc-b)}
@@ -69,7 +72,7 @@
 /* Слайды подряд: между плашками 20 px (отступ внутри строки — поля не складываются). Части одного отрывка — одна плашка */
 :where(.cols) .ln:not(.t)+.ln:not(.t):not(.cont){padding-top:8px}
 :where(.cols) .th .x{font-weight:600}
-:where(.cols) .fix{display:block;width:100%;height:36px;border:0;background:none;padding:0;text-align:left;font-size:18px;font-weight:600;line-height:30px}
+:where(.cols) .fix{display:block;width:100%;height:36px;border:0;background:none;padding:0;text-align:left;font-size:var(--f);font-weight:600;line-height:30px}
 :where(.cols) span.fix{padding-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 :where(.cols) .fix:focus-visible,:where(.cols) .rt:focus-visible{outline:0}
 :where(.cols) .rm{position:absolute;right:4px;top:0;width:36px;height:36px;border:0;border-radius:8px;background:none;padding:0;display:grid;place-items:center;color:var(--bmut)}
@@ -98,8 +101,8 @@
 :where(.cols) .nm input::placeholder{color:transparent;opacity:1;transition:color .2s}:where(.cols) .cur .nm input::placeholder,:where(.cols) .nm input:focus::placeholder{color:var(--bmut)}
 :where(.cols) .nm::before{content:"";position:absolute;bottom:3px;height:2px;border-radius:2px;transition:background-color .15s}:where(.cols) .nm.f::before{left:10px;right:3px}:where(.cols) .nm.l::before{left:2px;right:10px}
 :where(.cols) .nm:focus-within::before{background:var(--ring)}
-:where(.cols) .sig{padding:4px 10px;font-size:16px;line-height:24px;overflow-wrap:anywhere}:where(.cols) .sig .up{text-transform:uppercase}
-:where(.cols) .rt{flex:1;height:36px;border:0;background:none;padding:0;text-align:left;font-size:18px;font-weight:600;line-height:30px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:where(.cols) .sig{padding:4px 10px;font-size:calc(var(--f)*.89);line-height:calc(var(--l)*.8);overflow-wrap:anywhere}:where(.cols) .sig .up{text-transform:uppercase}
+:where(.cols) .rt{flex:1;height:36px;border:0;background:none;padding:0;text-align:left;font-size:var(--f);font-weight:600;line-height:30px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 :where(.cols) .fnm{margin:0;padding:0 0 9px;font-size:15px;color:var(--bmut);overflow-wrap:anywhere}
 :where(.cols) .pic{display:block;margin:0 0 12px;border-radius:6px}
 :where(.cols) .tile{display:flex;align-items:center;gap:14px;width:min(100%,340px);aspect-ratio:16/9;margin:0 0 12px;border:0;border-radius:6px;background:#1d1c1a;color:#f3ece0;padding:18px;text-align:left;text-decoration:none;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
@@ -138,7 +141,7 @@
 :where(.cols) .bar .trb{flex:none;border:0;border-left:1px solid var(--sep);background:none;padding:0 14px;font-size:15px;font-weight:600;color:var(--bmut)}
 :where(.cols) .lgs{flex:none;display:flex;background:var(--pl);border-radius:8px 0 0 8px;border-right:1px solid var(--sep);padding:0 4px}
 :where(.cols) .lgs button{border:0;background:none;padding:0 8px;font-size:15px;font-weight:600;color:var(--bmut)}:where(.cols) .lgs button.on{color:var(--ink)}
-:where(.cols) .v{margin:0;padding:6px 0 9px;font-size:17px;line-height:1.55;cursor:default}:where(.cols) .v:empty{display:none}:where(.cols) .op .v{padding:6px 44px 9px 14px}
+:where(.cols) .v{margin:0;padding:6px 0 9px;font-size:var(--fv);line-height:var(--lv);cursor:default}:where(.cols) .v:empty{display:none}:where(.cols) .op .v{padding:6px 44px 9px 14px}
 :where(.cols) .v p{margin:0 0 3px;padding-left:24px;text-indent:-24px;overflow-wrap:anywhere}
 :where(.cols) .v p i{display:inline-block;width:24px;text-indent:0;font-style:normal;font-size:12px;font-weight:600;color:var(--bmut)}
 :where(.cols) .v p.fail{padding:0;text-indent:0;color:var(--bad)}:where(.cols) .v .mrg{color:var(--bmut)}
@@ -233,9 +236,9 @@ html:is([data-cols="1"],[data-cols="2"]).mine-over :where(.cols) .veil{display:b
 :where(.cols) #fmt [aria-pressed=true]{background:rgba(255,255,255,.24)}
 @media (hover:hover){:where(.cols) #fmt button:hover{background:rgba(255,255,255,.16)}}
 /* Стихи во вкладке «Текст» правятся на месте (этап 11.7): номер — слева, поле — во всю ширину; «Разделить здесь» — в промежутке между стихами */
-:where(.cols) .v p.vy{position:relative;text-indent:0}:where(.cols) .v p.vy>i{position:absolute;left:0;top:0;line-height:26px}
-:where(.cols) .y{display:block;min-height:26px;outline:0;white-space:pre-wrap}:where(.cols) .y[contenteditable]{cursor:text}:where(.cols) .v .y i{color:inherit!important}
-:where(.cols) .y.e::before{content:attr(data-ph);float:left;height:26px;margin-bottom:-26px;color:var(--bmut);pointer-events:none}
+:where(.cols) .v p.vy{position:relative;text-indent:0}:where(.cols) .v p.vy>i{position:absolute;left:0;top:0;line-height:var(--lv)}
+:where(.cols) .y{display:block;min-height:var(--lv);outline:0;white-space:pre-wrap}:where(.cols) .y[contenteditable]{cursor:text}:where(.cols) .v .y i{color:inherit!important}
+:where(.cols) .y.e::before{content:attr(data-ph);float:left;height:var(--lv);margin-bottom:calc(-1*var(--lv));color:var(--bmut);pointer-events:none}
 :where(.cols) .sc:is(.join,.cont).cur .box{box-shadow:none}   /* части отрывка разделяет пунктир: рамка легла бы на него */
 :where(.cols) .gap{position:absolute;z-index:1;left:0;right:0;bottom:-9px;height:15px;padding:0;border:0;background:none;opacity:0;pointer-events:none}:where(.cols) .hot .gap{pointer-events:auto}
 :where(.cols) .gap::before{content:"";position:absolute;left:0;right:0;top:6px;border-top:2px dashed var(--ring)}

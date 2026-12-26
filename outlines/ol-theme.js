@@ -24,3 +24,28 @@ const THEME = (() => {
   window.addEventListener('storage', e => { if (e.key === KEY || e.key === null){ read(); apply(); } });   // выбрали в другой вкладке
   return { NAMES, set, get pick(){ return pick; } };
 })();
+
+/* Размер текста листа: 80–140 %, выбор — в этом браузере (localStorage 'ol-size'). На слайды не влияет */
+const SIZE = (() => {
+  const KEY = 'ol-size', STEPS = [80, 90, 100, 110, 120, 140];
+  let pick = 100;
+  const read = () => { try { const v = +localStorage.getItem(KEY); pick = STEPS.includes(v) ? v : 100; } catch(e){} };
+  function apply(){ document.documentElement.style.setProperty('--k', pick / 100); window.dispatchEvent(new Event('resize')); }   // resize — панели над листом встают на место
+  function set(v){
+    pick = v;
+    try { if (v === 100) localStorage.removeItem(KEY); else localStorage.setItem(KEY, v); } catch(e){}
+    apply();
+  }
+  const step = d => STEPS[STEPS.indexOf(pick) + d];
+  /* Строка меню «⋯»: − 100 % + ; нажатие на число возвращает 100 % */
+  function items(){
+    const b = (label, text, go) => h('button', { type:'button', 'aria-label':label, text, onclick:e => { e.stopPropagation(); const v = go(); if (v){ set(v); draw(); } } });
+    const less = b('Уменьшить текст', '−', () => step(-1)), more = b('Увеличить текст', '+', () => step(1)), now = b('Обычный размер текста', '', () => 100);
+    const draw = () => { now.textContent = pick + ' %'; less.disabled = !step(-1); more.disabled = !step(1); };
+    draw();
+    return h('div', { class:'theme' }, h('div', { class:'theme-t', text:'Размер текста' }), h('div', { class:'size-g', role:'group', 'aria-label':'Размер текста' }, less, now, more));
+  }
+  read(); apply();
+  window.addEventListener('storage', e => { if (e.key === KEY || e.key === null){ read(); apply(); } });
+  return { set, items, get pick(){ return pick; } };
+})();

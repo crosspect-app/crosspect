@@ -677,6 +677,34 @@ def test_rare_actions_are_in_the_menu(browser, base_url):
     done(ctx, pg)
 
 
+def test_text_size_of_the_sheet(browser, base_url):
+    ctx, pg = opened(browser, base_url, RICH)
+    size = lambda: pg.evaluate("[...document.querySelectorAll('.ln[data-id=t1] .x, .v')].slice(0, 2).map(e => parseFloat(getComputedStyle(e).fontSize))")
+    box = lambda: pg.evaluate("document.querySelector('.ln[data-id=t1] .box').getBoundingClientRect().height")
+    doc, was, h0 = pg.evaluate("JSON.stringify(state.blocks)"), size(), box()
+    pg.locator(".hd-more").click()
+    pg.get_by_role("button", name="Уменьшить текст").click()
+    pg.get_by_role("button", name="Уменьшить текст").click()
+    assert pg.get_by_role("button", name="Уменьшить текст").is_disabled() and pg.locator(".size-g").inner_text().split("\n")[1] == "80 %"
+    assert [round(a / b, 2) for a, b in zip(size(), was)] == [.8, .8] and 36 <= box() < h0
+    pg.reload()
+    pg.wait_for_selector(".ln[data-id=t1] .x")
+    assert [round(a / b, 2) for a, b in zip(size(), was)] == [.8, .8] and pg.evaluate("JSON.stringify(state.blocks)") == doc
+    pg.locator(".hd-more").click()
+    pg.get_by_role("button", name="Увеличить текст").click()
+    pg.get_by_role("button", name="Обычный размер текста").click()
+    assert size() == was and pg.evaluate("localStorage.getItem('ol-size')") is None
+    done(ctx, pg)
+
+
+@pytest.mark.parametrize("theme", ["light"])
+def test_text_size_on_phone_never_zooms(browser, base_url, theme):
+    ctx, pg = opened(browser, base_url, RICH, color_scheme=theme, **IPHONE)
+    pg.evaluate("SIZE.set(80)")
+    assert min(pg.evaluate("[...document.querySelectorAll('.doc .x, .doc .y')].map(e => parseFloat(getComputedStyle(e).fontSize))")) >= 14 and pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.ln[data-id=t1] .x')).fontSize)") == 16
+    done(ctx, pg)
+
+
 def test_status_is_only_a_signal(browser, base_url):
     """Два статуса, меняются и в просмотре; старые «У редактора» и «Готова» видны как «Готов» и автора не держат"""
     db = {"w": dict(record(sermon(thesis("t1", "Мысль"), id="w"), "a@x.pl"), status="work"), "r": dict(record(sermon(thesis("t2", "Мысль"), id="r", title="Чужая"), "b@x.pl"), status="ready")}

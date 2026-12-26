@@ -47,6 +47,10 @@ h1,h2,p,ul{margin:0}
 .menu .theme-g button{flex:1 0 auto;justify-content:center;width:auto;min-height:36px;border-radius:999px;font-size:14px;font-weight:600;color:var(--mut)}
 .menu .theme-g [aria-checked=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px var(--shade)}
 :root[data-theme=dark] .menu .theme-g [aria-checked=true]{background:#4a443c}
+/* Размер текста листа (SIZE, ol-theme.js) */
+.size-g{display:flex;align-items:center;padding:3px;border-radius:999px;background:var(--soft)}
+.menu .size-g button{flex:1;justify-content:center;width:auto;min-height:36px;padding:0 10px;border-radius:999px;font-size:14px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.menu .size-g button:not(:nth-child(2)){font-size:19px;line-height:1}.menu .size-g button:disabled{opacity:.35}
 
 /* ----- список и корзина ----- */
 .page{max-width:880px;margin:0 auto;padding:28px max(24px, env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left))}

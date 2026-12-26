@@ -256,7 +256,7 @@ function userMenu(){
       h('div', { class:'menu-mail', text:(AUTH.user || {}).email || '' }),
       h('a', { role:'menuitem', href:'../bible/' }, 'Библия'),
       AUTH.form ? h('a', { role:'menuitem', href:'../#list' }, 'Презентации') : null,
-      themeSwitch(),
+      SIZE.items(), themeSwitch(),
       h('button', { type:'button', role:'menuitem', onclick:() => { closeMenu(); signOut(); } }, 'Выйти')));
 }
 function themeSwitch(){
