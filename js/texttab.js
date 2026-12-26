@@ -234,16 +234,18 @@ const txSeen = () => { const n = TX.items.get(TX.mark); if (n && n.offsetParent)
 const txSoon = () => { if (!TX.t) TX.t = setTimeout(() => { TX.t = 0; if (txOn()) txPaint(); }, 60); };
 /* Нарисовать раскрытые слайды рядом с экраном: новые и те, у которых поменялось содержимое */
 function txPaint(){
+  const wide = TX.tl.clientWidth;   // окно изменилось — у слайдов другой масштаб
   TX.items.forEach((n, id) => {
     const box = n.children[1]; if (!box || !box._vis) return;
     const u = unitById(id); if (!u) return;
-    const fp = thumbFp(u) + '|' + SLIDES_AT; if (box._fp === fp) return;
+    const fp = thumbFp(u) + '|' + SLIDES_AT + '|' + wide; if (box._fp === fp) return;
     const had = box._fp !== undefined, cur = box.firstElementChild; box._fp = fp;
     if (!slideDrawn(u)){ box.replaceChildren(thumbBody(u, 0)); return; }
     if (!cur || !cur.classList.contains('sl') || !had) box.replaceChildren(slideEl(u));
     clearTimeout(previewTimers[id]); runPreview(u);
   });
 }
+window.addEventListener('resize', () => { if (txOn()) txSoon(); });
 let SLIDES_AT = 0;   // настройки слайдов поменялись (refreshSlides): все превью — заново
 function txRestyle(){ SLIDES_AT++; if (txOn()) txSoon(); }
 

@@ -556,7 +556,8 @@ def test_contents_list(browser, base_url, theme):
     for k in ("m1", "t1"):
         b = pg.locator(IT % k + " .pv")
         assert b.get_attribute("aria-expanded") == "false"
-        b.click()
+        b.focus()
+        pg.keyboard.press("Enter")
         assert b.get_attribute("aria-expanded") == "true" and pg.evaluate("document.activeElement.className") == "tb pv"
     pg.wait_for_function("document.querySelectorAll('.toc .sl').length === 2")
     assert "СЛУШАЙТЕ" in pg.locator(IT % "m1" + " .sl").inner_text().upper() and abs(pg.locator(IT % "m1").bounding_box()["y"] - y) < 1
