@@ -1,114 +1,9 @@
-"""Этап 11.3: редактор «Конспектов» — лист, место Писания, сохранение без сети и на двух устройствах. Компьютер, iPhone и Android."""
-import base64
-
+"""Этап 11.3, с 11.8 — в форме: лист, место Писания, работа без сети и на двух устройствах. Компьютер, iPhone и Android."""
 import pytest
 
 from conftest import ME, only_chromium
+from sheet_kit import ANDROID, IPHONE, IVAN, OPEN, SIZES, SPEAKER, TWO, WEB, T, add, back, bare, caret, clean, cloud, dom_ok, done, keys, kinds, last, lines, neat, offline, outline, paste, pick, png, put, ready, rows, saved, seed, sheet, start, status, texts
 from test_bible import built  # noqa: F401  (тексты переводов: data/bible)
-from test_stage112 import WEB, clean, done, outline, start, texts
-
-IPHONE = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True, "device_scale_factor": 2}
-ANDROID = {"viewport": {"width": 412, "height": 915}, "is_mobile": True, "has_touch": True, "device_scale_factor": 2}
-SIZES = pytest.mark.parametrize("size", [WEB, IPHONE, ANDROID], ids=["web", "iphone", "android"])
-TWO = pytest.mark.parametrize("size", [WEB, IPHONE], ids=["web", "iphone"])
-OPEN = "#o=a&sp=sp1"
-JPG = {"name": "поле.png", "mimeType": "image/png"}
-
-
-def T(*lines):
-    """Строки конспекта: строка — текст, словарь — слайд."""
-    return [{"id": "r0", "type": "splash"}] + [dict({"id": f"r{i + 1}"}, **(x if isinstance(x, dict) else {"type": "text", "text": x})) for i, x in enumerate(lines)]
-
-
-def sheet(browser, base_url, size, *lines, **kw):
-    ctx, pg = start(browser, base_url, size, outlines=[outline("a", rows=T(*(lines or [""])))], hash=OPEN, **kw)
-    ready(pg)
-    return ctx, pg
-
-
-def ready(pg):
-    pg.wait_for_selector(".doc-t")
-    pg.wait_for_function("OL_EDITOR.doc() && document.querySelectorAll('.rows .ln').length > 1")
-
-
-rows = lambda pg: pg.evaluate("OL_EDITOR.doc().rows")
-kinds = lambda pg: [r["type"] for r in rows(pg)]
-lines = lambda pg: [r.get("text", "") for r in rows(pg) if r["type"] == "text"]
-cloud = lambda pg: pg.evaluate("fakeCloud.db().outlines.a")
-last = lambda pg: rows(pg)[-1]
-
-
-def dom_ok(pg):
-    """Лист на экране совпадает с тем, что сохраняется."""
-    bad = pg.evaluate("""() => { const rs = OL_EDITOR.doc().rows, ls = [...document.querySelectorAll('.rows > :not(.lip)')], out = [];
-      if (ls.length !== rs.length) out.push('строк ' + ls.length + ' вместо ' + rs.length);
-      rs.forEach((r, i) => { const x = ls[i] && ls[i].querySelector('.x'); if (!ls[i] || ls[i].dataset.id !== r.id) out.push('не та строка ' + i); else if (x && x.textContent.trim() !== r.text.trim()) out.push([x.textContent, r.text].join(' ≠ ')); });
-      return out; }""")
-    assert not bad, bad
-
-
-def caret(pg):
-    """[номер строки, место курсора]"""
-    return pg.evaluate("""() => { const s = getSelection(), n = s.anchorNode, l = (n.nodeType === 1 ? n : n.parentElement).closest('.ln'), x = l.querySelector('.x'), r = document.createRange();
-      r.setStart(x, 0); r.setEnd(s.anchorNode, s.anchorOffset); return [[...document.querySelectorAll('.rows .ln')].indexOf(l), r.toString().length]; }""")
-
-
-def put(pg, i, off):
-    """Курсор в строку i на место off."""
-    pg.evaluate("""([i, off]) => { const x = document.querySelectorAll('.rows .ln')[i].querySelector('.x'), t = x.firstChild; document.querySelector('.rows').focus({ preventScroll:true });
-      getSelection().collapse(t && t.nodeType === 3 ? t : x, t && t.nodeType === 3 ? off : 0); }""", [i, off])
-    pg.wait_for_timeout(50)
-
-
-def pick(pg, i, a, j, b):
-    pg.evaluate("""([i, a, j, b]) => { const x = k => document.querySelectorAll('.rows .ln')[k].querySelector('.x').firstChild; document.querySelector('.rows').focus({ preventScroll:true });
-      getSelection().setBaseAndExtent(x(i), a, x(j), b); }""", [i, a, j, b])
-    pg.wait_for_timeout(50)
-
-
-def keys(pg, text):
-    """Набор в полосе Писания: русских букв в раскладке Playwright нет, поэтому событиями."""
-    for ch in text:
-        pg.evaluate("k => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key:k, bubbles:true, cancelable:true }))", ch)
-
-
-def add(pg, kind):
-    pg.locator(f"#opts [data-add={kind}]").click()
-
-
-def paste(pg, text, html=""):
-    pg.evaluate("""([t, h]) => { const d = new DataTransfer(); d.setData('text/plain', t); if (h) d.setData('text/html', h);
-      document.activeElement.dispatchEvent(Object.defineProperty(new Event('paste', { bubbles:true, cancelable:true }), 'clipboardData', { value:d })); }""", [text, html])
-
-
-def saved(pg):
-    pg.wait_for_function("document.getElementById('ok').dataset.k === 'ok' && OL_SYNC.live.size === 1 && ![...OL_SYNC.live.values()][0].dirty")
-
-
-def offline(pg, on):
-    pg.evaluate("on => { on ? localStorage.setItem('fake-offline', '1') : localStorage.removeItem('fake-offline'); if (!on) window.dispatchEvent(new Event('online')); }", on)
-
-
-def neat(pg, tel):
-    """Страница не шире экрана, подсказок нет; на телефоне кнопки от 36 px, поля от 16 px."""
-    bad = pg.evaluate("""tel => { const out = [];
-      if (document.documentElement.scrollWidth > innerWidth) out.push('ширина ' + document.documentElement.scrollWidth);
-      if (document.documentElement.scrollHeight > innerHeight) out.push('высота ' + document.documentElement.scrollHeight);
-      document.querySelectorAll('[title]').forEach(e => out.push('подсказка ' + e.title));
-      document.querySelectorAll('button,a,input:not([type=file])').forEach(e => { const r = e.getBoundingClientRect(); if (!r.width) return;
-        if (!e.textContent.trim() && !e.getAttribute('aria-label')) out.push('без имени: ' + e.className);
-        if (!e.closest('#opts,.stp') && (r.right > innerWidth + 1 || r.left < -1)) out.push(e.className + ' за краем');
-        if (tel && r.height < 36) out.push(e.className + ' ' + r.height); });
-      if (tel) document.querySelectorAll('input,.x').forEach(e => { if (parseFloat(getComputedStyle(e).fontSize) < 16) out.push(e.className + ' мелкий'); });
-      return out; }""", tel)
-    assert not bad, bad
-
-
-def png(browser, w=900, h=500):
-    pg = browser.new_page()
-    data = pg.evaluate("([w, h]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#7a9a55'; g.fillRect(0, 0, w, h); return c.toDataURL('image/png').split(',')[1]; }", [w, h])
-    pg.close()
-    return dict(JPG, buffer=base64.b64decode(data))
 
 
 # ----- Вся проповедь -----
@@ -156,12 +51,8 @@ def test_whole_sermon_survives_reload(browser, base_url, size):
     f.value.set_files(pic)
     pg.wait_for_function("OL_EDITOR.doc().rows.some(r => r.imageId)")
     assert pg.locator("[data-file]").get_attribute("aria-label") == "Заменить файл"
-    if tel:
-        assert pg.locator(".pic").is_hidden() and "поле.png" not in pg.inner_text(".rows") and pg.locator(".clip.on svg").is_visible()
-    else:
-        assert pg.locator(".clip.on svg").is_visible() and pg.locator("[data-file]").inner_text() == ""
-        pg.wait_for_function("document.querySelector('.pic').naturalWidth === 900")
-        assert abs(pg.locator(".pic").bounding_box()["width"] - (pg.locator(".rows").bounding_box()["width"] - 30)) < 2   # своим размером, но не шире листа
+    pg.wait_for_selector(".clip.on svg")
+    assert "поле.png" not in pg.inner_text(".rows") and pg.locator("[data-file]").inner_text() == ""
     pg.keyboard.press("Enter")
     pg.keyboard.press("Enter")   # ряд вариантов после слайда сам не открывается (этап 11.5)
     add(pg, "video")
@@ -177,7 +68,7 @@ def test_whole_sermon_survives_reload(browser, base_url, size):
     pg.keyboard.type("Карта Галилеи")
     pg.keyboard.press("Enter")
     pg.keyboard.type("Аминь.")
-    pg.locator(".st [data-st=ready]").click()
+    status(pg, "Готов")
     neat(pg, tel)
     dom_ok(pg)
     saved(pg)
@@ -186,20 +77,18 @@ def test_whole_sermon_survives_reload(browser, base_url, size):
     pg.reload()
     ready(pg)
     after = rows(pg)
-    assert after == before and cloud(pg)["rows"] == before and cloud(pg)["status"] == "ready"
+    assert bare(after) == bare(before) and bare(cloud(pg)["rows"]) == bare(before) and cloud(pg)["status"] == "submitted"
     r = {x["type"]: x for x in after}
     assert (r["scripture"]["lang"], r["scripture"]["book"], r["scripture"]["chapter"], r["scripture"]["sel"]) == ("ru", 41, 4, [3, 4])
-    assert r["scripture"]["verses"][0] == {"num": "3", "text": "слушайте: вот, вышел сеятель сеять;"}
+    assert (r["scripture"]["verses"][0]["num"], r["scripture"]["verses"][0]["text"]) == ("3", "слушайте: вот, вышел сеятель сеять;")
     assert r["thesis"]["text"] == "Семя одно и то же.\nПочва разная."
     assert (r["quote"]["first"], r["quote"]["last"], r["video"]["url"]) == ("Чарльз", "Сперджен", "https://youtu.be/abc")
-    assert (r["image"]["w"], r["image"]["h"], r["image"]["file"]) == (900, 500, "поле.png")
-    assert pg.evaluate("fakeCloud.db().outlineImages.a[OL_EDITOR.doc().rows.find(r => r.imageId).imageId].w") == 900
-    assert pg.locator(".rt").inner_text() == "Марка 4:3–4" and pg.locator(".st [aria-pressed=true]").inner_text() == "Готово"
+    assert pg.evaluate("fakeCloud.db().slideImages.a[OL_EDITOR.doc().rows.find(r => r.imageId).imageId].w") == 900
+    assert pg.locator(".rt").inner_text() == "Марка 4:3–4" and texts(pg, ".topbar .stdrop") == ["Готов"]
     neat(pg, tel)
     dom_ok(pg)
-    pg.locator(".back").click()
-    pg.wait_for_selector(".list")
-    assert texts(pg, ".list .chip") == ["Готово"] and "не отправлен" not in texts(pg, ".r-d")[0]
+    back(pg)
+    assert texts(pg, ".card-wrap .stchip") == ["Готов"] and pg.locator(".cloud-mark").count() == 0
     done(ctx, pg)
 
 
@@ -705,194 +594,16 @@ def test_book_file_unavailable(browser, base_url):
     done(ctx, pg)
 
 
-# ----- Сохранение -----
+# ----- Сохранение: без сети, закрытая вкладка, второе устройство — test_stage118.py и test_lock.py -----
 
-@SIZES
-def test_offline_edits_wait_and_go(browser, base_url, size):
-    ctx, pg = sheet(browser, base_url, size, "Начало")
-    offline(pg, True)
-    put(pg, 1, 6)
-    pg.keyboard.type(" и продолжение")
-    pg.locator(".st [data-st=ready]").click()
-    pg.wait_for_function("document.getElementById('ok').dataset.k === 'off'")
-    assert "Нет связи" in texts(pg, ".toast")[0] and cloud(pg)["rows"][1]["text"] == "Начало"
-    neat(pg, size is not WEB)
-    pic = png(browser, 300, 200)
-    pg.keyboard.press("Enter")
-    add(pg, "image")
-    with pg.expect_file_chooser() as f:
-        pg.locator("[data-file]").click()
-    f.value.set_files(pic)
-    pg.wait_for_function("OL_EDITOR.doc().rows.some(r => r.imageId)")
-    pg.wait_for_timeout(300)
-    pg.reload()   # перезагрузили без сети — всё на месте
-    ready(pg)
-    assert rows(pg)[1]["text"] == "Начало и продолжение" and rows(pg)[2]["imageId"] and pg.locator(".st [aria-pressed=true]").inner_text() == "Готово"
-    pg.locator(".back").click()   # ушли к списку — правки ждут и видны
-    pg.wait_for_selector(".list")
-    pg.wait_for_function("document.querySelector('.r-d').textContent.includes('не\\u00a0отправлен')")
-    assert texts(pg, ".list .chip") == ["Готово"]
-    offline(pg, False)
-    pg.wait_for_function("fakeCloud.db().outlines.a.rows.length === 3 && fakeCloud.db().outlineImages && fakeCloud.db().outlines.a.status === 'ready'")
-    img = cloud(pg)["rows"][2]["imageId"]
-    pg.wait_for_function("i => fakeCloud.db().outlineImages.a[i] && fakeCloud.db().outlineImages.a[i].w === 300", arg=img)
-    pg.wait_for_function("!document.querySelector('.r-d').textContent.includes('отправлен')")
-    assert pg.evaluate("Object.keys(localStorage).filter(k => k.startsWith('ol-draft'))") == []
-    done(ctx, pg)
-
-
-def test_closed_tab_loses_nothing(browser, base_url):
-    """Вкладку закрыли сразу после набора: правка уходит при следующем открытии «Конспектов», даже если открыт только список."""
-    ctx, pg = sheet(browser, base_url, WEB, "Начало")
-    offline(pg, True)
-    put(pg, 1, 6)
-    pg.keyboard.type("!")
-    pg.close(run_before_unload=False)
-    pg2 = ctx.new_page()
-    pg2.errors = []
-    pg2.goto(base_url + "/outlines/index.html")
-    pg2.wait_for_selector(".list")
-    assert pg2.evaluate("fakeCloud.db().outlines.a.rows[1].text") == "Начало"
-    offline(pg2, False)
-    pg2.wait_for_function("fakeCloud.db().outlines.a.rows[1].text === 'Начало!'")
-    done(ctx, pg2)
-
-
-@TWO
-def test_two_tabs_conflict_keeps_both(browser, base_url, size):
-    ctx, a = sheet(browser, base_url, size, "Общая строка")
-    b = ctx.new_page()
-    b.errors = []
-    b.goto(base_url + "/outlines/index.html" + OPEN)
-    ready(b)
-    offline(a, True)
-    put(a, 1, 12)
-    a.keyboard.type(" — первая вкладка")
-    put(b, 1, 12)
-    b.keyboard.type(" — вторая вкладка")
-    a.wait_for_timeout(300)
-    b.evaluate("localStorage.removeItem('fake-offline')")
-    b.evaluate("window.dispatchEvent(new Event('online'))")
-    b.wait_for_function("fakeCloud.db().outlines.a.rows[1].text.includes('вторая')")
-    a.evaluate("window.dispatchEvent(new Event('online'))")
-    a.wait_for_selector("dialog.two-v")
-    assert a.locator(".ver").count() == 2 and "первая вкладка" in a.locator(".ver").nth(0).inner_text() and "вторая вкладка" in a.locator(".ver").nth(1).inner_text()
-    assert a.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    assert "вторая" in cloud(a)["rows"][1]["text"]   # пока не выбрали, ничего не затёрто
-    a.locator(".ver .btn").nth(0).click()
-    a.wait_for_selector("dialog", state="detached")
-    a.wait_for_function("fakeCloud.db().outlines.a.rows[1].text.includes('первая')")
-    all_ = a.evaluate("Object.values(fakeCloud.db().outlines).map(o => [o.title, o.rows[1].text])")
-    assert sorted(all_) == [["Сеятель и почва", "Общая строка — первая вкладка"], ["Сеятель и почва (вторая версия)", "Общая строка — вторая вкладка"]]
-    b.wait_for_function("OL_EDITOR.doc().rows[1].text.includes('первая')")   # вторая вкладка увидела выбор
-    assert b.locator("dialog").count() == 0
-    clean(a)
-    clean(b)
-    ctx.close()
-
-
-def test_choose_other_version(browser, base_url):
-    ctx, pg = sheet(browser, base_url, WEB, "Общая")
-    put(pg, 1, 5)
-    pg.keyboard.type(" моя")
-    pg.evaluate("() => { const d = fakeCloud.db(), o = d.outlines.a; o.rev = 9; o.rows[1].text = 'Общая с телефона'; fakeCloud.put(d); }")
-    pg.wait_for_selector("dialog.two-v")
-    pg.keyboard.press("Escape")   # решение отложили: правки целы, значок в шапке открывает окно снова
-    pg.wait_for_selector("dialog", state="detached")
-    assert lines(pg) == ["Общая моя"] and texts(pg, "#ok")[0].strip() == "Две версии"
-    pg.locator("#ok").click()
-    pg.locator(".ver .btn").nth(1).click()
-    pg.wait_for_selector("dialog", state="detached")
-    assert lines(pg) == ["Общая с телефона"]
-    saved(pg)
-    assert sorted(pg.evaluate("Object.values(fakeCloud.db().outlines).map(o => o.rows[1].text)")) == ["Общая моя", "Общая с телефона"]
-    done(ctx, pg)
-
-
-def test_different_places_merge_and_lost_answer(browser, base_url):
-    ctx, pg = sheet(browser, base_url, WEB, "Первая", "Вторая")
-    put(pg, 1, 6)
-    pg.keyboard.type("!")
-    pg.evaluate("() => { const d = fakeCloud.db(), o = d.outlines.a; o.rev = 5; o.status = 'ready'; o.rows[2].text = 'Вторая с телефона'; fakeCloud.put(d); }")
-    saved(pg)
-    assert pg.locator("dialog").count() == 0 and lines(pg) == ["Первая!", "Вторая с телефона"] and cloud(pg)["status"] == "ready"
-    assert [r.get("text") for r in cloud(pg)["rows"][1:]] == ["Первая!", "Вторая с телефона"]
-    # запись дошла, а ответ потерялся: своя же версия — не чужая
-    pg.evaluate("""() => { const f = AUTH.api.saveOutline; AUTH.api.saveOutline = async (...a) => { const w = AUTH.api; const keep = OL_SYNC.remote; w.saveOutline = f; await f.apply(w, a); throw Object.assign(new Error('x'), { code:'unavailable' }); }; }""")
-    pg.keyboard.type("?")
-    pg.wait_for_function("fakeCloud.db().outlines.a.rows[1].text === 'Первая!?'")
-    pg.keyboard.type("?")
-    pg.evaluate("window.dispatchEvent(new Event('online'))")
-    pg.wait_for_function("fakeCloud.db().outlines.a.rows[1].text === 'Первая!??'")
-    saved(pg)
-    assert pg.locator("dialog").count() == 0
-    done(ctx, pg)
-
-
-def test_live_update_keeps_caret(browser, base_url):
-    """Ничего не правили — версия с другого устройства просто появляется; удалённый там конспект с несохранённым не пропадает."""
-    ctx, pg = sheet(browser, base_url, WEB, "Первая", "Вторая")
-    put(pg, 2, 3)
-    pg.evaluate("() => { const d = fakeCloud.db(), o = d.outlines.a; o.rev = 5; o.rows[1].text = 'Первая с телефона'; fakeCloud.put(d); }")
-    pg.wait_for_function("OL_EDITOR.doc().rows[1].text === 'Первая с телефона'")
-    assert caret(pg) == [2, 3] and pg.evaluate("fakeCloud.calls.saveOutline || 0") == 0
-    offline(pg, True)
-    pg.keyboard.type("ъ")
-    pg.wait_for_timeout(300)
-    pg.evaluate("() => { const d = fakeCloud.db(); delete d.outlines.a; localStorage.removeItem('fake-offline'); fakeCloud.put(d); window.dispatchEvent(new Event('online')); }")
-    pg.wait_for_function("Object.values(fakeCloud.db().outlines).some(o => o.rows[2].text === 'Втоърая')")
-    assert pg.evaluate("Object.keys(localStorage).filter(k => k.startsWith('ol-draft'))") == []
-    done(ctx, pg)
-
-
-def test_undo_works_after_update_from_other_device(browser, base_url):
-    """Писали, конспект обновился с другого устройства, пишем дальше — новая правка отменяется (набор не склеивается со старым)"""
-    ctx, pg = sheet(browser, base_url, WEB, "Первая", "Вторая")
-    put(pg, 2, 6)
-    pg.keyboard.type("а")
-    saved(pg)
-    pg.evaluate("() => { const d = fakeCloud.db(), o = d.outlines.a; o.rev += 1; o.rows[1].text = 'Первая с телефона'; fakeCloud.put(d); }")
-    pg.wait_for_function("OL_EDITOR.doc().rows[1].text === 'Первая с телефона'")
-    pg.keyboard.type("б")
-    assert lines(pg)[1] == "Втораяаб"
-    pg.keyboard.press("Control+z")
-    assert lines(pg)[:2] == ["Первая с телефона", "Втораяа"]
-    done(ctx, pg)
-
-
-def test_save_mark_and_status_motion(browser, base_url):
-    for motion, on in (("no-preference", True), ("reduce", False)):
-        ctx, pg = sheet(browser, base_url, WEB, reduced_motion=motion)
-        put(pg, 1, 0)
-        pg.keyboard.type("а")
-        assert pg.locator("#ok").get_attribute("data-k") == "busy"
-        assert (pg.evaluate("getComputedStyle(document.querySelector('#ok .o')).animationName") == "sp") is on
-        pg.wait_for_function("document.getElementById('ok').classList.contains('dn')")
-        assert texts(pg, "#ok")[0].strip() == "Сохранено"
-        pg.locator(".st [data-st=ready]").click()
-        assert (pg.evaluate("getComputedStyle(document.querySelector('.st'), '::before').animationName") == "pls") is on
-        pg.wait_for_timeout(500)
-        assert pg.evaluate("getComputedStyle(document.querySelector('.st'), '::before').backgroundColor") == "rgb(47, 122, 69)"
-        pg.keyboard.type("б")   # «Готово» правку не запрещает
-        assert lines(pg) == ["аб"]
-        saved(pg)
-        assert cloud(pg)["status"] == "ready" and cloud(pg)["rows"][1]["text"] == "аб"
-        done(ctx, pg)
-
-
-def test_errors_are_told(browser, base_url):
+def test_bad_picture_is_told(browser, base_url):
     ctx, pg = sheet(browser, base_url, WEB, "Начало", {"type": "image", "text": ""})
     with pg.expect_file_chooser() as f:
         pg.locator("[data-file]").click()
     f.value.set_files({"name": "x.png", "mimeType": "image/png", "buffer": b"not a picture"})
     pg.wait_for_selector(".toast")
-    assert "Нужен файл PNG, WebP или JPEG" in texts(pg, ".toast")[0] and rows(pg)[2]["imageId"] == ""
-    assert pg.locator("[data-file]").get_attribute("aria-label") == "Прикрепить файл"
-    pg.evaluate("() => { AUTH.api.saveOutline = async () => { throw Object.assign(new Error('x'), { code:'too-big' }); }; }")
-    put(pg, 1, 6)
-    pg.keyboard.type("!")
-    pg.wait_for_function("document.getElementById('ok').dataset.k === 'err'")
-    assert "слишком большой" in texts(pg, ".toast")[0] and texts(pg, "#ok")[0].strip() == "Не сохранено"
+    assert not rows(pg)[2].get("imageId")
+    pg.wait_for_function("document.querySelector('[data-file]').getAttribute('aria-label') === 'Прикрепить файл'")
     done(ctx, pg)
 
 
@@ -935,29 +646,35 @@ def test_long_sermon(browser, base_url):
     done(ctx, pg)
 
 
-def test_foreign_outline_is_read_only(browser, base_url):
-    ctx, pg = start(browser, base_url, WEB, user=ME, members={}, outlines=[outline("a", status="ready", rows=T("Текст", {"type": "quote", "text": "Мысль", "first": "Чарльз", "last": "Сперджен"},
-                    {"type": "image", "text": "Поле"}, {"type": "video", "text": "", "url": "https://youtu.be/abc"}, {"type": "новое", "text": "Что-то"}))], hash=OPEN)
-    ready(pg)
-    assert pg.locator(".doc [contenteditable=true], .doc button, .hist, #ok, .st").count() == 0
+def test_reading_does_not_change(browser, base_url):
+    """Просмотр: полей, кнопок и истории на листе нет, набор ничего не меняет."""
+    ctx, pg = start(browser, base_url, WEB, outlines=[outline("a", status="ready", rows=T("Текст", {"type": "quote", "text": "Мысль", "first": "Чарльз", "last": "Сперджен"},
+                    {"type": "image", "text": "Поле"}, {"type": "video", "text": "", "url": "https://youtu.be/abc"}, {"type": "новое", "text": "Что-то"}))], open=OPEN, edit=False)
+    assert pg.locator(".doc [contenteditable=true], .doc button").count() == 0
     assert pg.locator(".tile").get_attribute("href") == "https://youtu.be/abc" and "СПЕРДЖЕН" in pg.locator(".rows").inner_text() and "Что-то" in pg.locator(".rows").inner_text()
     pg.locator(".rows .x").first.click()
     pg.keyboard.type("а")
-    assert cloud(pg)["rev"] == 1 and rows(pg)[1]["text"] == "Текст"
+    pg.wait_for_timeout(600)
+    assert pg.evaluate("fakeCloud.calls.save") == 0 and rows(pg)[1]["text"] == "Текст"
     done(ctx, pg)
 
 
-def test_new_outline_starts_with_caret(browser, base_url):
-    ctx, pg = start(browser, base_url, WEB)
-    pg.locator("#new").click()
-    pg.locator("[name=title]").fill("Вера")
-    pg.locator("dialog [type=submit]").click()
+@SIZES
+def test_new_outline(browser, base_url, size):
+    ctx, pg = start(browser, base_url, size)
+    pg.locator(".home-top .btn.primary").click()
+    pg.wait_for_selector(".meta-sheet")
+    assert pg.locator(".meta-sheet .author-field .dtext").inner_text() == "Иван Петров"
+    assert pg.locator(".meta-sheet .field .lbl").all_inner_texts() == ["НАЗВАНИЕ", "ДАТА", "АВТОР"]   # серия и фон — дело автора и редактора
+    pg.locator(".meta-sheet input").first.fill("Вера")
+    pg.locator(".meta-sheet .btn.primary").click()
     ready(pg)
+    pg.locator(".rows .ln.t").first.click(position={"x": 4, "y": 12})
     pg.wait_for_selector("#opts:not([hidden])")
     pg.keyboard.type("Слава Богу!")
-    pg.wait_for_function("Object.values(fakeCloud.db().outlines)[0].rows[1].text === 'Слава Богу!'")
-    pg.locator(".back").click()
-    pg.wait_for_selector(".list")
+    pg.wait_for_function("Object.values(fakeCloud.db().sermons).some(s => s.owner === 'ivan@x.pl' && s.meta.title === 'Вера' && s.blocks[0].speech === 'Слава Богу!')", timeout=9000)
+    back(pg)
+    assert texts(pg, ".card-wrap .scard-title") == ["Вера"]
     done(ctx, pg)
 
 

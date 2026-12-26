@@ -64,7 +64,7 @@
     calls: { save:0, lock:0, beat:0, release:0, flags:0, list:0 },
   };
   const calls = window.fakeCloud.calls;
-  window.CROSSPECT_AUTOSAVE_MS = 3000;   // в форме автосохранение раз в 30 секунд, тестам столько ждать незачем
+  window.CROSSPECT_AUTOSAVE_MS = +localStorage.getItem('fake-autosave') || 3000;   // в форме автосохранение раз в 30 секунд, тестам столько ждать незачем
   window.CROSSPECT_FAKE_API = {
     explain: e => (e && e.message) || String(e),
     onUser(f){ cb = f; setTimeout(() => f(me()), 0); return () => {}; },
