@@ -103,7 +103,7 @@ function txDerive(old){
     let i = 0;
     const flushTail = nid => { tail = tail.filter(x => x.note === nid || (nid === null && !notes.some(z => z.b.id === x.note)) ? (out.push(x.r), false) : true); };
     const mid = notes.filter(z => z.n < res.length || !end);
-    mid.forEach(z => { while (i < z.n && i < res.length) out.push(res[i++]); out.push(keep(txRow(z.b, z.b))); });
+    mid.forEach(z => { while (i < z.n && i < res.length) out.push(res[i++]); const last = i >= res.length; if (last) flushTail(null); out.push(keep(txRow(z.b, z.b))); if (last) flushTail(z.b.id); });   // пустые строки — по ту же сторону заметки
     while (i < res.length) out.push(res[i++]);
     flushTail(null);
     notes.filter(z => !mid.includes(z)).forEach(z => { out.push(keep(txRow(z.b, z.b))); flushTail(z.b.id); });
@@ -115,8 +115,9 @@ function txDerive(old){
     if (old.length > 1 && old[0] === s && old.slice(1).every(txIsText)) return old;
     return [s, olRow('text')];
   }
-  if (!TYPES[bs[0].type].slide || prev.has('')) unit('', '', [], false);
-  for (let i = 0; i < bs.length; i++){
+  const lead = []; while (bs[lead.length] && !TYPES[bs[lead.length].type].slide) lead.push({ b:bs[lead.length], n:0 });   // заметки до первого слайда
+  if (lead.length || prev.has('')) unit('', '', lead, false);
+  for (let i = lead.length; i < bs.length; i++){
     const b = bs[i];
     if (!TYPES[b.type].slide){ out.push(keep(txRow(b, b))); continue; }
     const us = unitsOf(b), ids = us.map(u => u.id), notes = us.map(() => []); let at = 0, n = 0;
@@ -158,6 +159,7 @@ function txApply(rows){
       return;
     }
     if (isNew ? !r.seed : was.get(r.id) !== r && !r.k) txWrite(b, r, out);   // место, перевод и стихи — у первой части отрывка
+    if (!isNew && r.extra && was.get(r.id) !== r && canon(txRow(b, b).extra || 0) !== canon(r.extra)) out.re = true;   // мелкая строка была своим названием, а теперь оно совпало с описанием
     cur = box(b, +r.k || 0);
   });
   const next = [];
