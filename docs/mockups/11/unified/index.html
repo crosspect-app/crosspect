@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Crosspect: единый редактор</title>
+<meta name="claude:search" content="Кликабельный прототип редактора проповеди: текст и слайды рядом с общей прокруткой, выделение в обе стороны, деление места Писания на слайды, разбор по частям, оформление выделенного текста, переход к детальному виду слайдов.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1b1a18);--ink:light-dark(#1d1c1a,#f0ebe1);--soft:light-dark(#eeebe4,#2d2a26);--edge:light-dark(#d9d4c9,#403c36)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid #d9a800;outline-offset:2px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:10px 14px;border-bottom:1px solid var(--edge)}
+nav{display:flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:14px;background:var(--soft)}
+nav button{min-height:44px;padding:0 14px;border-radius:10px;font-weight:600}
+nav button[aria-pressed=true]{background:#ffde59;color:#1d1c1a}
+nav span{align-self:center;padding:0 8px 0 12px;font-size:14px}
+.o{min-height:44px;padding:0 16px;border:1px solid var(--edge);border-radius:10px;font-weight:600}
+main{flex:1;min-height:0;position:relative;overflow:hidden;background:#fff}
+iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:#fff}
+</style></head><body>
+<style>
+header{display:block;padding:10px 14px}.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.bar .sp{flex:1}
+.why{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;margin-top:10px;font-size:16px}.why p{margin:0;flex:1 1 380px;max-width:86ch}
+.ord{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-weight:600;font-size:14px}.ord b{padding:5px 9px;border-radius:7px;background:#ffde59;color:#1d1c1a;font-weight:600}.ord b.c{background:var(--soft);color:var(--ink)}
+</style><header><div class="bar"><strong>Прототип</strong><span class="sp"></span><button type="button" id="r" class="o">Сначала</button><button type="button" id="z" class="o">На весь экран</button></div>
+</header>
+<main id="m"><iframe id="f" src="proto.html" title="Прототип единого редактора"></iframe></main>
+<script>
+{
+const $=i=>document.getElementById(i),f=$('f'),m=$('m'),send=d=>f.contentWindow&&f.contentWindow.postMessage(d,'*');
+const fit=()=>{const w=m.clientWidth,h=m.clientHeight,W=Math.max(w,1360),s=w/W;f.style.width=W+'px';f.style.height=h/s+'px';f.style.transform='scale('+s+')'};
+const ro=new ResizeObserver(fit);ro.observe(m);fit();
+$('r').addEventListener('click',()=>send({reset:1}));
+$('z').addEventListener('click',()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(()=>{})});
+document.addEventListener('fullscreenchange',()=>{$('z').textContent=document.fullscreenElement?'Свернуть':'На весь экран'});
+}
+</script></body></html>
