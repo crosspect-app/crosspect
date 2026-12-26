@@ -96,7 +96,7 @@ def test_view_mode_meta_read_only_neutral_status_gray_frame(page, sermon):
     page.evaluate("selectBlock(state.blocks[1].id)")
     frame = "getComputedStyle(document.querySelector('.film .st.on')).boxShadow"
     assert "143, 138, 128" in page.evaluate(frame)   # серая рамка
-    page.locator("#app").get_by_role("button", name="Редактировать").click()
+    page.locator("#app").get_by_role("button", name="Редактировать", exact=True).click()
     page.wait_for_function("ed.mode === 'edit' && !ed.busy")
     assert "255, 222, 89" in page.evaluate(frame)   # жёлтая рамка
     assert not page.errors, page.errors

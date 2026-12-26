@@ -52,7 +52,7 @@ def test_ready_in_list_card_filter_and_trash(browser, base_url):
     page.wait_for_function("document.querySelectorAll('.scard').length === 3")
     page.locator(".home-filters .hf-chip.st-draft").click()   # несколько статусов сразу
     page.wait_for_function("document.querySelectorAll('.scard').length === 4")
-    assert page.evaluate("homeView.f.status") == ["submitted", "draft"]
+    assert sorted(page.evaluate("homeView.f.status")) == ["draft", "submitted"]
     color = page.evaluate("getComputedStyle(document.querySelector('.srow .stchip.st-submitted')).color")
     assert color != page.evaluate("getComputedStyle(document.querySelector('.srow .stchip.st-draft')).color")   # свой цвет
     # окно корзины тоже показывает статус

@@ -183,7 +183,7 @@ def test_operator_page_updates_live_after_save(browser, base_url):
 def open_sermon_edit(page):
     page.evaluate("id => navigate(sermonHash(id))", "r1")
     page.wait_for_function("state && state.id === 'r1' && ed.id === 'r1' && !ed.busy")
-    page.locator("#app").get_by_role("button", name="Редактировать").click()
+    page.locator("#app").get_by_role("button", name="Редактировать", exact=True).click()
     page.wait_for_function("ed.mode === 'edit' && !ed.busy")
 
 

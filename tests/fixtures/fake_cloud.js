@@ -45,7 +45,7 @@
   const toB64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
   const fromB64 = b => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
   const atEditor = () => false;   // с этапа 11.6 статус автору ничего не закрывает — как в правилах
-  const authorBlocked = (db, email, r, status) => !isEditor(db, email) && (atEditor(r) || (status != null && !['draft', 'submitted'].includes(status)));
+  const authorBlocked = (db, email, r, status) => !isEditor(db, email) && (atEditor(r) || (status != null && !(r && r.status === status) && !['draft', 'submitted'].includes(status)));   // прежний статус оставить можно
   function notify(){ listeners.forEach(f => { try { f(); } catch(e){} }); }   // слушатель удалённого пространства молчит, как в Firestore
   window.addEventListener('storage', e => { if (e.key === KEY) notify(); });   // «база» общая у всех вкладок этого браузера: чужая запись доходит и сюда
   /* «Конспекты» (этап 11.2) */

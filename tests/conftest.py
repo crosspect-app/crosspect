@@ -159,7 +159,8 @@ def start_blank(page):
     (этап 10.1.3: closeSettings(true) — конспект остаётся и уходит в облако, как после «Готово»)."""
     page.evaluate("newSermon()")
     page.wait_for_selector(".sheet[aria-label='О проповеди']")
-    page.evaluate("closeSettings(true)")
+    page.evaluate("closeSettings(true); setView('slides')")   # новая открывается на «Тексте» (этап 11.6)
+    page.wait_for_function("screen === 'sermon' && view === 'slides' && !document.querySelector('.paper')")
 
 
 def cfg_tab(page, name):

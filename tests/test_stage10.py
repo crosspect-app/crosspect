@@ -131,7 +131,7 @@ def test_series_table_and_meta_field(browser, base_url):
     # серий нет: в «О проповеди» поле не меняется
     page.evaluate("navigate(sermonHash('s1'))")
     page.wait_for_function("state && state.id === 's1' && ed.id === 's1'")
-    page.get_by_role("button", name="Редактировать").click()
+    page.get_by_role("button", name="Редактировать", exact=True).click()
     page.wait_for_function("ed.mode === 'edit'")
     page.evaluate("openMeta()")
     fixed = page.locator(".meta-sheet .dfield.fixed")

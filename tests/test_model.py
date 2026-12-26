@@ -57,7 +57,7 @@ def test_cloud_roundtrip_keeps_model(page, sermon):
     id = page.evaluate("state.id")
     page.evaluate("id => { navigate('#list'); localStorage.removeItem('swp-sermon:' + id); state = blank(); }", id)
     page.wait_for_function("screen === 'home'")
-    page.evaluate("id => navigate(sermonHash(id))", id)
+    page.evaluate("id => navigate(sermonHash(id, 'slides'))", id)
     page.wait_for_function("id => state.id === id && screen === 'sermon' && state.blocks.length > 0", arg=id)
     s = page.evaluate("state.blocks.find(b => b.type === 'scripture')")
     assert s["speech"] == "Текст <b>к слайду</b>"

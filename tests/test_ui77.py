@@ -254,7 +254,7 @@ def test_open_sermon_slides_in_and_back_slides_out(browser, base_url):
     page.wait_for_function("window.__anims.some(a => a[0] === 'main')")
     assert any("translateX(56px)" in k for _, k in page.evaluate("window.__anims"))
     page.evaluate("window.__anims = []")
-    page.locator("a.btn.ghost", has_text="Презентации").click()
+    page.locator(".topbar .hd-back").click()
     page.wait_for_selector(".home-top")
     anims = page.evaluate("window.__anims")
     assert any(c == "leave-ghost" and "translateX(56px)" in k for c, k in anims)   # прежний экран уезжает поверх списка

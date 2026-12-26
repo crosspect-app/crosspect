@@ -106,7 +106,7 @@ def test_editor_takes_while_author_edits_rescues_copy(browser, base_url):
     assert len(copy) == 1 and copy[0]["meta"]["title"] == "Мои правки (копия)" and copy[0]["status"] == "draft"
     page.get_by_role("button", name="Понятно").click()
     assert st_label(page) == "Готов"
-    assert page.locator("#app").get_by_role("button", name="Редактировать").is_disabled()   # сейчас правит другой
+    assert page.locator("#app").get_by_role("button", name="Редактировать", exact=True).is_disabled()   # сейчас правит другой
     ctx.close()
 
 

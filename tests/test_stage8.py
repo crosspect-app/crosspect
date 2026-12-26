@@ -142,7 +142,7 @@ def test_switch_while_editing_saves_and_releases(browser, base_url):
     page.wait_for_function("cloud.space === 'sp1'")
     page.evaluate("navigate(sermonHash('s1'))")
     page.wait_for_function("state && state.id === 's1' && ed.id === 's1' && !ed.busy")
-    page.locator("#app").get_by_role("button", name="Редактировать").click()
+    page.locator("#app").get_by_role("button", name="Редактировать", exact=True).click()
     page.wait_for_function("ed.mode === 'edit' && !ed.busy")
     page.evaluate("state.meta.title = 'Вера перед переходом'; change()")
     page.evaluate("navigate('#list')")

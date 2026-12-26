@@ -26,7 +26,7 @@ def open_edit(page, id):
     """Открыть облачную проповедь и нажать «Редактировать»."""
     page.evaluate("id => navigate(sermonHash(id))", id)
     page.wait_for_function("id => state && state.id === id && screen === 'sermon' && ed.id === id", arg=id)
-    page.get_by_role("button", name="Редактировать").click()
+    page.get_by_role("button", name="Редактировать", exact=True).click()
     page.wait_for_function("ed.mode === 'edit'")
 
 
@@ -90,7 +90,7 @@ def test_save_new_sermon_to_cloud(browser, base_url):
     page.evaluate("newSermon()")
     page.wait_for_selector(".sheet[aria-label='О проповеди']")
     page.fill("input[aria-label='Название проповеди']", "Благодать")
-    page.evaluate("closeSettings(true)")   # этап 10.1.3: без автора окно не закрыть — закрываем без проверки
+    page.evaluate("closeSettings(true); setView('slides')")   # этап 10.1.3: без автора окно не закрыть — закрываем без проверки
     page.evaluate("addBlock('splash', 0)")
     assert page.inner_text("#hd-sub") == ""
     page.wait_for_function("document.getElementById('hd-sub').textContent === 'Сохранено'", timeout=10000)   # само, без кнопки
@@ -113,7 +113,7 @@ def test_open_cloud_sermon_edit_and_unsaved_recovery(browser, base_url):
     page.wait_for_function("state && state.id === 's1' && screen === 'sermon' && ed.id === 's1'")
     assert page.evaluate("state.blocks[0].speech") == "<b>привет</b>"
     assert page.inner_text("#hd-save") == "" and page.locator(".topbar .hd-act", has_text="Редактировать").count() == 1
-    page.get_by_role("button", name="Редактировать").click()
+    page.get_by_role("button", name="Редактировать", exact=True).click()
     page.wait_for_function("ed.mode === 'edit'")
     page.evaluate("state.meta.title = 'Вера и дела'; change()")
     page.wait_for_timeout(600)   # черновик сохраняется в браузере с паузой, в облако — позже
@@ -208,7 +208,7 @@ def test_preacher_sees_all_but_edits_own(browser, base_url):
     page.evaluate("navigate(sermonHash('other'))")
     page.wait_for_function("state && state.id === 'other' && screen === 'sermon' && ed.id === 'other'")
     assert "другого автора" in page.inner_text("#hd-save")
-    assert not page.get_by_role("button", name="Редактировать").count()
+    assert not page.get_by_role("button", name="Редактировать", exact=True).count()
     assert page.get_by_role("button", name="Сделать копию").is_visible()
     page.evaluate("state.meta.title = 'Правка'; change()")   # правка в просмотре не проходит
     assert page.evaluate("state.meta.title") == "Чужая"
@@ -219,7 +219,7 @@ def test_preacher_sees_all_but_edits_own(browser, base_url):
     # свою можно
     page.evaluate("navigate(sermonHash('mine'))")
     page.wait_for_function("state && state.id === 'mine' && ed.id === 'mine'")
-    assert page.get_by_role("button", name="Редактировать").is_enabled()
+    assert page.get_by_role("button", name="Редактировать", exact=True).is_enabled()
     ctx.close()
 
 

@@ -20,7 +20,7 @@ def open_sermon(page, id, view="slides"):
 
 
 def start_edit(page):
-    page.locator("#app").get_by_role("button", name="Редактировать").click()
+    page.locator("#app").get_by_role("button", name="Редактировать", exact=True).click()
     page.wait_for_function("ed.mode === 'edit' && !ed.busy")
 
 
@@ -83,7 +83,7 @@ def test_autosave_then_save_and_close_releases(browser, base_url):
     r = page.evaluate("fakeCloud.db().sermons.s1")
     assert r["meta"]["title"] == "Вера, надежда" and r["lock"] is None
     assert viewing(page)
-    assert page.get_by_role("button", name="Редактировать").is_visible()
+    assert page.get_by_role("button", name="Редактировать", exact=True).is_visible()
     ctx.close()
 
 
@@ -107,7 +107,7 @@ def test_someone_else_editing_shows_name_and_live_updates(browser, base_url):
     assert "Правит Иван Петров" in page.inner_text(".lock-mark")
     open_sermon(page, "s1")
     assert "Сейчас правит Иван Петров" in status(page)
-    btn = page.get_by_role("button", name="Редактировать")
+    btn = page.get_by_role("button", name="Редактировать", exact=True)
     assert btn.is_disabled()   # проповедник чужую правку не забирает
     # Иван правит — у Петра проповедь обновляется сама
     db_eval(page, "r.meta.title = 'Вера живая'; r.blocks.push({ id:'b2', type:'thesis', parts:[{ kind:'text', html:'Новый тезис' }] }); r.updatedAt += 5000; r.updatedBy = 'ivan@x.pl'")
@@ -286,7 +286,7 @@ def test_leaving_sermon_saves_and_releases(browser, base_url):
     open_sermon(page, "s1")
     start_edit(page)
     page.evaluate("state.meta.title = 'Ушёл'; change()")
-    page.get_by_role("link", name="Презентации").click()
+    page.get_by_role("link", name="К списку презентаций").click()
     wait_home(page)
     page.wait_for_function("(() => { const r = fakeCloud.db().sermons.s1; return r.meta.title === 'Ушёл' && r.lock === null; })()")
     ctx.close()
@@ -373,7 +373,7 @@ def test_text_view_read_only(browser, base_url):
     assert page.get_attribute(".paper .rows", "contenteditable") != "true"
     page.locator(".paper .ln").first.click()
     assert page.locator(".topbar .hd-act.nudge").count() == 1 and page.locator(".toast").count() == 0   # подсветка вместо сообщения (этап 9.8)
-    page.locator("#app").get_by_role("button", name="Редактировать").click()
+    page.locator("#app").get_by_role("button", name="Редактировать", exact=True).click()
     page.wait_for_function("ed.mode === 'edit' && document.querySelector('.paper .rows').isContentEditable")
     assert not page.errors, page.errors
     ctx.close()
