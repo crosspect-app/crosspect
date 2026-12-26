@@ -46,7 +46,7 @@ def test_author_switches_status_while_editing(browser, base_url):
     page.wait_for_function("fakeCloud.db().sermons.s1.status === 'submitted'", timeout=10000)
     assert page.evaluate("fakeCloud.db().sermons.s1.blocks[1].speech") == "дописал"
     assert page.evaluate("fakeCloud.db().sermons.s1.lock.email") == "ivan@x.pl"   # правка не закрылась
-    # правка готовой презентации статус не сбрасывает
+    # правка готовой конспекты статус не сбрасывает
     page.evaluate("state.blocks[1].speech = 'другое'; change()")
     page.keyboard.press("Control+s")
     page.wait_for_function("fakeCloud.db().sermons.s1.blocks[1].speech === 'другое'")

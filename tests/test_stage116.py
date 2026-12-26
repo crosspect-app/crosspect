@@ -1,11 +1,11 @@
-"""Этап 11.6: вкладка «Текст» — лист «Конспектов» поверх блоков презентации (js/textrows.js, js/texttab.js, docs/arch/text.md)."""
+"""Этап 11.6: вкладка «Текст» — лист «Конспектов» поверх блоков конспекта (js/textrows.js, js/texttab.js, docs/arch/text.md)."""
 import json
 import random
 
 import pytest
 
 from conftest import ENGINE, FIXTURES, ME, cloud_page, open_sermon
-from test_stage113 import keys
+from sheet_kit import keys
 
 IPHONE = dict(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
 MEMBERS = {"admin@x.pl": {"role": "editor"}, "a@x.pl": {"role": "preacher", "firstName": "Анна", "lastName": "Ким"}, "b@x.pl": {"role": "preacher", "firstName": "Борис", "lastName": "Лис"}}
@@ -566,7 +566,7 @@ def test_contents_list(browser, base_url, theme):
     pg.reload()
     pg.wait_for_function("document.querySelectorAll('.toc .sl').length === 2")
     assert pg.evaluate("[...document.querySelectorAll('.toc .pvw')].map(n => n.parentNode.dataset.k)") == ["m1", "t1"]
-    # у другой презентации — свои
+    # у другой конспекты — свои
     open_sermon(pg, sermon(thesis("t1", "Своя"), id="s2"), edit=False, view="text")
     pg.wait_for_function("state.id === 's2' && document.querySelectorAll('.toc .it').length === 1")
     assert pg.locator(".toc .pvw").count() == 0
@@ -706,7 +706,7 @@ def test_status_is_only_a_signal(browser, base_url):
     done(ctx, pg)
 
 
-# ---------- «Мои презентации» ----------
+# ---------- «Мои конспекты» ----------
 
 def many(n=5):
     return {"d%d" % i: record(sermon({"id": "s%d" % i, "type": "splash", "speech": "Текст %d" % i}, id="d%d" % i, title="Проповедь %d" % i, date="2026-12-%02d" % (10 + i)), at=1000 + i) for i in range(n)}
@@ -809,10 +809,9 @@ def test_scripture_is_calm_until_touched(browser, base_url, theme):
 
 @pytest.mark.parametrize("theme", ["light", "dark"])
 @pytest.mark.parametrize("size", [{"viewport": {"width": 1440, "height": 900}}, IPHONE], ids=["web", "iphone"])
-def test_outlines_have_the_same_look(browser, base_url, size, theme):
-    """«Конспекты» — тот же лист: значки, фиолетовая заметка, 20 px между слайдами, спокойное место Писания; просмотра и оглавления там нет"""
-    from test_stage112 import clean
-    from test_stage113 import sheet
+def test_speaker_has_the_same_look(browser, base_url, size, theme):
+    """У проповедника — тот же лист: значки, фиолетовая заметка, 20 px между слайдами, спокойное место Писания"""
+    from sheet_kit import clean, sheet
     mk = {"type": "scripture", "lang": "ru", "book": 41, "chapter": 4, "sel": [3, 4], "verses": [{"num": "3", "text": "слушайте"}, {"num": "4", "text": "и когда сеял"}]}
     ctx, pg = sheet(browser, base_url, size, "Начало", {"type": "thesis", "text": "Мысль"}, {"type": "image", "text": "Поле"}, {"type": "video", "text": "Ролик"}, {"type": "note", "text": "Свет"}, mk, "Конец", color_scheme=theme)
     assert pg.evaluate("[...document.querySelectorAll('.tic')].map(x => x.getAttribute('aria-label'))") == ["Тезис", "Картинка", "Видео"]
@@ -822,7 +821,7 @@ def test_outlines_have_the_same_look(browser, base_url, size, theme):
     calm = pg.evaluate("getComputedStyle(document.querySelector('.sc .box')).backgroundColor")
     pg.locator(".sc .v").click()
     pg.wait_for_function("c => getComputedStyle(document.querySelector('.sc .box')).backgroundColor !== c", arg=calm)
-    assert pg.locator(".toc, .hd-act").count() == 0 and pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert pg.locator(".toc .pen").count() == 0 and pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
     clean(pg)
     ctx.close()
 
@@ -833,13 +832,15 @@ def test_outlines_have_the_same_look(browser, base_url, size, theme):
 def test_phone_has_only_the_sheet(browser, base_url, theme):
     ctx, pg = opened(browser, base_url, RICH, color_scheme=theme, **IPHONE)
     assert pg.locator(".toc").is_hidden() and pg.locator(".mine").is_hidden() and pg.evaluate("document.documentElement.scrollWidth") == 390
-    b = [pg.locator(".topbar " + s).bounding_box() for s in (".hd-back", ".hd-title", ".hd-more", ".seg", ".stdrop", ".hd-act")]
+    b = [pg.locator(".topbar " + s).bounding_box() for s in (".hd-back", ".hd-title", ".hd-more", ".stdrop", ".hist", ".hd-act")]
     assert all(x["x"] >= 0 and x["x"] + x["width"] <= 390 for x in b) and b[0]["y"] < 40 < b[3]["y"] and all(not (p["x"] < q["x"] + q["width"] and q["x"] < p["x"] + p["width"]) for p, q in ((b[3], b[4]), (b[4], b[5])))
     pg.locator(".ln[data-id=t1] .x").tap()
     pg.keyboard.type("Ж")
     assert "Ж" in pg.evaluate("blockById('t1').text") and pg.evaluate("window.scrollY") == 0
-    pg.locator(".seg button", has_text="Слайды").tap()
-    pg.wait_for_selector(".film")
+    assert pg.locator(".seg").count() == 0
+    pg.evaluate("setView('slides')")   # и по ссылке «Слайды» на телефоне не открываются (этап 11.8)
+    pg.wait_for_timeout(200)
+    assert pg.evaluate("view") == "text" and pg.locator(".film").count() == 0
     pg.locator(".hd-more").tap()
     assert [t for t in ("Показ", "Поделиться", "Экспорт") if t in pg.locator(".menu").inner_text()] == ["Показ", "Поделиться", "Экспорт"]
     done(ctx, pg)

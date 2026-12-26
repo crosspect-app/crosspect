@@ -194,7 +194,7 @@ html:is([data-cols="1"],[data-cols="2"]).mine-over :where(.cols) .veil{display:b
 @keyframes hit{0%,40%{box-shadow:0 0 0 3px var(--ring)}}
 
 /* Ряд вариантов не шире листа: не поместился — прокручивается */
-html:not([data-cols="0"]) :where(.cols) #opts:not(.pick){max-width:calc(100% - 10px);overflow-x:auto;scrollbar-width:none}
+html:not([data-cols="0"]) :where(.cols) #opts:not(.pick){max-width:calc(100% - 2*var(--px) - 10px);overflow-x:auto;scrollbar-width:none}
 @media (max-width:760px){
   :where(.cols) .scr{padding:12px max(20px, env(safe-area-inset-right)) 40vh max(20px, env(safe-area-inset-left))}
   :where(.cols) #opts:not(.pick){right:-20px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent)}

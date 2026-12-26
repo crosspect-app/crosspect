@@ -296,7 +296,7 @@ def test_home_skeleton_then_cards_reveal(browser, base_url):
     assert page.evaluate("document.getAnimations().some(a => a.animationName === 'sk-shine')")   # серые заготовки мерцают
     assert page.evaluate("getComputedStyle(document.querySelector('.sk-card'), '::after').animationDuration") == "1.2s"
     page.evaluate("cloud.list = new Map(); renderHomeList()")   # проповедей нет — обычный пустой экран
-    assert page.locator(".sk-card").count() == 0 and "Пока нет ни одной презентации" in page.inner_text("#home-list")
+    assert page.locator(".sk-card").count() == 0 and "Пока нет ни одного конспекта" in page.inner_text("#home-list")
     assert page.evaluate("document.querySelector('#home-list').classList.contains('reveal')")   # заготовки сменились проявлением
     assert not page.errors, page.errors
     ctx.close()

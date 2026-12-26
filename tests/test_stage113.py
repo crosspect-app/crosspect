@@ -326,7 +326,7 @@ def test_undo_redo(browser, base_url, size):
     pg.keyboard.press("Enter")
     pg.keyboard.type("Три")
     assert [x for x in lines(pg) if x] == ["Один", "Три"] and pg.locator(".hist-redo").is_disabled()
-    pg.wait_for_timeout(1100)   # пауза — новый шаг
+    pg.wait_for_timeout(1700)   # пауза — новый шаг
     pg.keyboard.type("!")
     pg.keyboard.press("Control+z")
     assert [x for x in lines(pg) if x] == ["Один", "Три"]

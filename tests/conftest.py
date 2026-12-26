@@ -144,7 +144,7 @@ def download_file(page):
 
 
 def st_label(page):
-    """Статус в шапке презентации (этап 11.6: «В работе» или «Готов»)"""
+    """Статус в шапке конспекты (этап 11.6: «В работе» или «Готов»)"""
     return page.locator(".topbar .stdrop, .topbar .stchip").first.inner_text().strip()
 
 

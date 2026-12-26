@@ -286,7 +286,7 @@ def test_leaving_sermon_saves_and_releases(browser, base_url):
     open_sermon(page, "s1")
     start_edit(page)
     page.evaluate("state.meta.title = 'Ушёл'; change()")
-    page.get_by_role("link", name="К списку презентаций").click()
+    page.get_by_role("link", name="К списку конспектов").click()
     wait_home(page)
     page.wait_for_function("(() => { const r = fakeCloud.db().sermons.s1; return r.meta.title === 'Ушёл' && r.lock === null; })()")
     ctx.close()

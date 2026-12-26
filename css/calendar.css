@@ -1,4 +1,4 @@
-/* Выбор даты (js/calendar.js): общее для формы и «Конспектов». Цвета — переменные страницы; у «Конспектов» свои --cal-* (outlines.css) */
+/* Выбор даты (js/calendar.js): «О проповеди» и дата на листе. Цвета — переменные страницы */
 .date-chips{display:flex;flex-wrap:wrap;gap:6px}
 .date-other .ic{color:var(--cal-sun,var(--accent))}
 .cal{position:fixed;z-index:80;width:300px;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow:auto;padding:14px;border-radius:18px;background:var(--cal-bg,#1a1a1a);border:1px solid var(--line-2);box-shadow:0 18px 50px var(--cal-shade,rgba(0,0,0,.6))}
@@ -22,3 +22,9 @@
 .cal-legend{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:var(--muted)}
 .cal-legend i{width:6px;height:6px;border-radius:50%;background:var(--cal-dot,#5ad17a)}
 .cal.date-pop{width:max-content;max-width:min(340px, calc(100vw - 16px))}
+/* Телефон: пальцем не промахнуться (на компьютере размеры прежние) */
+@media (max-width:760px){
+  .date-chips .chip,.cal .chip{min-height:40px}
+  .cal-nav .icon-btn{width:40px;height:40px}
+  .cal-g .d{height:38px;font-size:15px}
+}

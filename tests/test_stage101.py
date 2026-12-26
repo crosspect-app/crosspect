@@ -224,7 +224,7 @@ def test_telegram_with_people_opens_chat_with_text(browser, base_url):
     text = parse_qs(urlparse(u).query)["text"][0]
     lines = text.split("\n")
     assert lines[0] == page.locator(".oplink-url").input_value()   # ссылка — первой строкой самого текста
-    assert lines[1] == "─" * 20 and lines[2] == "Презентация для оператора слайдов"
+    assert lines[1] == "─" * 20 and lines[2] == "Конспект для оператора слайдов"
     assert lines[3].startswith("Вера и дела | ") and lines[4] == "15 ноября 2026 г."
     ctx.close()
 

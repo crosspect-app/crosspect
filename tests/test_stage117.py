@@ -316,7 +316,7 @@ def test_new_place_treats_edits_as_the_slides_do(browser, base_url):
     done(ctx, pg)
 
 
-# ---------- Сложные слайды, просмотр, старые презентации ----------
+# ---------- Сложные слайды, просмотр, старые конспекты ----------
 
 def test_verses_of_complex_slides_are_edited_too(browser, base_url):
     """Несколько мест, «Текст», «Линия», свой перевод: стихи правятся, остальное не трогается, делить нельзя"""
@@ -359,7 +359,7 @@ def test_view_has_no_editing(browser, base_url):
 
 
 def test_looking_changes_nothing(browser, base_url):
-    """Старые презентации: навели, прошли курсором, выделили — ни байта"""
+    """Старые конспекты: навели, прошли курсором, выделили — ни байта"""
     old = book(ten(), passage("m2", {"mode": "verses", "per": 2, "breaks": []}, "", True), RICH["blocks"][4], RICH["blocks"][5])
     old["blocks"][2]["items"][0]["verses"][1]["orig"] = ""   # очень старые: исходного текста в файле нет
     ctx, pg = opened(browser, base_url, old, view="slides")

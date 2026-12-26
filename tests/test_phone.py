@@ -1,5 +1,5 @@
 """Этап 10.1.1: Crosspect на телефоне. Контекст 390×844, is_mobile, has_touch, масштаб 2 (как iPhone).
-Раскладка (шапки, меню «⋯», поиск, окна, поля 16 px), стена-картинка вместо стены слайдов, правка «Текста к слайду» с телефона.
+Раскладка (шапки, меню «⋯», поиск, окна, поля 16 px), стена-картинка вместо стены слайдов, правка с телефона (с этапа 11.8 — только «Текст»).
 Облако подменено: tests/fixtures/fake_cloud.js. «На компьютере ничего не меняется»: отдельные тесты на 1280×900 и в узком окне без касания."""
 import pathlib
 
@@ -10,6 +10,7 @@ from test_cloud import ADMIN, MEMBERS, rec, wait_home
 from test_stage8 import space
 
 PHONE = dict(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
+NARROW = dict(is_mobile=False, has_touch=False)   # окно той же ширины, но с мышью: «Слайды» есть (на телефоне их нет с этапа 11.8)
 NARROW_DESKTOP = dict(viewport={"width": 600, "height": 800})   # узкое окно с мышью: не телефон
 ROWS = {"s1": rec("s1", "Вера и дела", at=5000), "s2": rec("s2", "Благодать", at=6000)}
 FMT_BLUE = {"formats": {"f1": {"name": "Синий", "bg": {"color": "#1030a0"}}}, "defaultFormat": "f1"}
@@ -171,7 +172,7 @@ def test_overlay_blur_stays_on_desktop(page):
 # ---------- Конспект ----------
 
 def test_sermon_header_two_rows_and_film_in_place(browser, base_url, sermon):
-    ctx, page = phone_page(browser, base_url)
+    ctx, page = phone_page(browser, base_url, ctx=NARROW)
     open_sermon(page, sermon, edit=False)
     bar = rect(page, ".topbar")
     assert bar["height"] <= 110
@@ -190,7 +191,7 @@ def test_sermon_header_two_rows_and_film_in_place(browser, base_url, sermon):
 def test_show_and_share_are_in_menu(browser, base_url, sermon):
     """На телефоне в шапке только название, статус, вкладки и правка; остальное — в «⋯» (этап 11.6)"""
     ctx, page = phone_page(browser, base_url)
-    open_sermon(page, sermon)
+    open_sermon(page, sermon, view="text")
     assert not page.locator(".hd-share").is_visible()
     page.locator(".hd-more").tap()
     for name in ("Показ", "Поделиться", "Экспорт"):
@@ -198,22 +199,24 @@ def test_show_and_share_are_in_menu(browser, base_url, sermon):
     ctx.close()
 
 
-def test_sermon_header_in_edit_and_undo_redo_in_menu(browser, base_url, sermon):
+def test_sermon_header_in_edit_and_undo_redo_at_hand(browser, base_url, sermon):
+    """↶ ↷ — во второй строке шапки (этап 11.8): меню закрыло бы клавиатуру. В «⋯» их больше нет"""
     ctx, page = phone_page(browser, base_url)
-    open_sermon(page, sermon, edit=True)
+    open_sermon(page, sermon, edit=True, view="text")
     assert rect(page, ".topbar")["height"] <= 110 and no_hscroll(page)
-    assert not page.locator(".hist").is_visible()
+    undo, redo = page.locator(".hist-undo"), page.locator(".hist-redo")
+    assert undo.is_visible() and redo.is_visible() and undo.is_disabled()   # правок ещё нет
+    title, st, un, act = rect(page, ".hd-title"), rect(page, ".stdrop"), rect(page, ".hist"), rect(page, ".hd-act")
+    assert un["top"] >= title["bottom"] - 1 and st["right"] <= un["left"] and un["right"] <= act["left"] and act["right"] <= 390
     page.locator(".hd-more").tap()
-    undo, redo = page.get_by_role("button", name="Отменить"), page.get_by_role("button", name="Вернуть", exact=True)
-    assert undo.is_visible() and redo.is_visible()
-    assert undo.is_disabled()                                        # правок ещё нет
     m = rect(page, "#menu")
-    assert m["left"] >= 0 and m["right"] <= 390 and m["bottom"] <= 844
+    assert m["left"] >= 0 and m["right"] <= 390 and m["bottom"] <= 844 and "Отменить" not in page.locator("#menu").inner_text()
     page.keyboard.press("Escape")
-    page.locator(".speech .rich").tap()
+    page.locator(".paper .ln.t").first.tap()
     page.keyboard.type("текст")
-    page.locator(".hd-more").tap()
-    assert page.get_by_role("button", name="Отменить").is_enabled()
+    assert undo.is_enabled()
+    undo.tap()
+    assert page.evaluate("document.activeElement.className") == "rows" and undo.is_disabled()   # клавиатура остаётся
     ctx.close()
 
 
@@ -224,13 +227,16 @@ def test_undo_redo_hidden_in_menu_on_desktop(page, sermon):
     assert page.locator(".hist").is_visible()
 
 
-def test_status_and_view_switch_work_on_phone(browser, base_url, sermon):
+def test_no_slides_on_phone(browser, base_url, sermon):
+    """Ни вкладок, ни оглавления, ни «Слайдов» по ссылке — и боком тоже (этап 11.8)"""
     ctx, page = phone_page(browser, base_url)
-    open_sermon(page, sermon, edit=True)
-    page.locator(".topbar .seg button", has_text="Текст").tap()
-    page.wait_for_function("view === 'text'")
-    page.locator(".topbar .seg button", has_text="Слайды").tap()
-    page.wait_for_function("view === 'slides'")
+    id = open_sermon(page, sermon, edit=True, view="slides")
+    for size in ({"width": 390, "height": 844}, {"width": 844, "height": 390}):
+        page.set_viewport_size(size)
+        page.evaluate("id => { navigate(LIST_HASH); navigate(sermonHash(id, 'slides')); }", id)
+        page.wait_for_selector(".paper .rows")
+        assert page.evaluate("view") == "text" and page.locator(".seg, .film").count() == 0 and not page.locator(".toc").is_visible()
+    page.set_viewport_size({"width": 390, "height": 844})
     page.locator(".stdrop").tap()
     assert page.locator(".dd-list button", has_text="В работе").is_visible()
     page.keyboard.press("Escape")
@@ -251,12 +257,9 @@ def test_fields_at_least_16px(browser, base_url, sermon):
     page.locator(".hd-sq").tap()
     assert small_fields(page) == []
     page.locator(".sq-close").tap()
-    open_sermon(page, sermon, edit=True)
-    assert small_fields(page) == []                                   # «Слайды»: настройки справа, текст к слайду
-    page.evaluate("setView('text')")
-    page.wait_for_function("view === 'text'")
+    open_sermon(page, sermon, edit=True, view="text")
     assert small_fields(page) == []
-    page.evaluate("setView('slides'); openMeta()")
+    page.evaluate("openMeta()")
     page.wait_for_selector(".sheet[aria-label='О проповеди']")
     assert small_fields(page) == []
     ctx.close()
@@ -271,7 +274,7 @@ def sheet_fits(page):
 
 def test_windows_fit_and_space_tabs_reachable(browser, base_url, sermon):
     ctx, page = phone_page(browser, base_url)
-    open_sermon(page, sermon, edit=True)
+    open_sermon(page, sermon, edit=True, view="text")
     page.evaluate("closeSettings(); openMeta()")
     page.wait_for_selector(".overlay.open .sheet")
     sheet_fits(page)
@@ -309,13 +312,13 @@ def block_speech(page, i):
 
 
 def test_speech_in_slides_tap_type_grows(browser, base_url, sermon):
-    ctx, page = phone_page(browser, base_url)
+    ctx, page = phone_page(browser, base_url, ctx=NARROW)
     open_sermon(page, sermon, edit=True)
     assert not page.locator(".speech-toggle").is_visible()           # «Развернуть / Свернуть» на телефоне нет
     field = page.locator(".speech .rich")
     before = rect(page, ".speech .rich")
     assert before["height"] >= 5 * 1.6 * 16                           # не меньше ~5 строк
-    field.tap()
+    field.click()
     page.keyboard.press("Control+End")
     page.keyboard.type(" ДОПИСАНО")
     page.wait_for_function("state.blocks[0].speech.includes('ДОПИСАНО')")
@@ -349,13 +352,13 @@ def test_speech_in_text_view_tap_type_grows(browser, base_url, sermon):
 
 def test_caret_is_kept_above_keyboard_and_below_header(browser, base_url, sermon):
     """Клавиатуру в тесте не нажать: подставляем высоту видимой части (как после появления клавиатуры) и проверяем, куда прокрутило."""
-    ctx, page = phone_page(browser, base_url)
+    ctx, page = phone_page(browser, base_url, ctx=NARROW)
     open_sermon(page, sermon, edit=True)
     last = page.locator(".speech .rich")
     page.evaluate("document.querySelector('.speech').style.marginTop = '700px'")   # поле внизу страницы
     last.scroll_into_view_if_needed()
     page.evaluate("window.scrollTo(0, 0)")
-    last.tap()
+    last.click()
     page.keyboard.type("слово")                                       # поле внизу списка, а окно «стало» 420 px (клавиатура)
     page.evaluate("window.scrollTo(0, 0)")
     assert page.evaluate("revealCaret(420)") is True
@@ -370,9 +373,9 @@ def test_caret_is_kept_above_keyboard_and_below_header(browser, base_url, sermon
 
 def test_hidden_tab_saves_at_once(browser, base_url, sermon):
     ctx, page = phone_page(browser, base_url)
-    id = open_sermon(page, sermon, edit=True)
-    page.locator(".speech .rich").tap()
-    page.keyboard.press("Control+End")
+    id = open_sermon(page, sermon, edit=True, view="text")
+    page.locator(".paper .ln.t").first.tap()
+    page.keyboard.press("End")
     page.keyboard.type(" ПЕРЕД СВОРАЧИВАНИЕМ")
     page.wait_for_function("state.blocks[0].speech.includes('СВОРАЧИВАНИЕМ')")
     assert page.evaluate("isDirty()")
