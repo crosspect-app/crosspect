@@ -85,7 +85,8 @@ def test_date_in_new_outline(browser, base_url, size):
     assert pg.locator(".cal").count() == 0 and pg.locator("dialog").is_visible()
     pg.locator(".date-other .ic").click()
     pg.wait_for_selector(".cal")
-    pg.locator("dialog h2").click(position={"x": 4, "y": 6})
+    away = pg.locator("dialog h2")
+    (away.click if size is WEB else away.tap)(position={"x": 4, "y": 6})   # на телефоне — касание: щелчок мыши при включённом касании Firefox в pointerdown не превращает
     assert pg.locator(".cal").count() == 0 and pg.locator("dialog").is_visible()
     pg.locator(".date-other").click()
     pg.locator(".cal-nav button").nth(1).click()
@@ -152,8 +153,9 @@ def test_calendar_moves_when_keyboard_closes(browser, base_url):
 # ----- Картинка: ровная колонка и скрепка -----
 
 COLUMN = """() => [...document.querySelectorAll('.ln.im')].map(l => { const x = l.querySelector('.x').getBoundingClientRect(), c = l.querySelector('.clip').getBoundingClientRect(), k = l.querySelector('.rm').getBoundingClientRect();
-  const g = document.createRange(); g.selectNodeContents(l.querySelector('.x')); const t = [...g.getClientRects()].filter(r => r.height);
-  return { left:x.left, w:x.width, gap:c.left - x.right, over:t.some(r => r.right > c.left), cw:c.width, ch:c.height, rm:k.left - c.right, line:x.top + 18 - c.top - c.height / 2, mark:k.top + k.height / 2 - c.top - c.height / 2 }; })"""
+  const n = l.querySelector('.x').firstChild, t = [];   // только видимые знаки: пробел в конце строки браузер вывешивает за край
+  if (n.nodeType === 3) [...n.data].forEach((c, i) => { if (c === ' ') return; const g = document.createRange(); g.setStart(n, i); g.setEnd(n, i + 1); t.push(g.getBoundingClientRect()); });
+  return { left:x.left, w:x.width, gap:c.left - x.right, over:t.some(r => r.right > x.right + 1), cw:c.width, ch:c.height, rm:k.left - c.right, line:x.top + 18 - c.top - c.height / 2, mark:k.top + k.height / 2 - c.top - c.height / 2 }; })"""
 
 
 @PHONES
