@@ -285,7 +285,7 @@ function olBar(E){
   /* Свернуть: ничего не выбрали — снова пустая строка */
   function fold(hold){
     const id = ed, r = E.row(id); ed = null;
-    if (empty(r)){ E.blank(id); }
+    if (empty(r)){ E.blank(id); E.changed(); }
     E.draw(hold); E.place();
   }
   function done(){ const id = ed, r = cur(); ed = null; if (empty(r)){ E.toText(id); return; } E.draw(); E.after(id); }

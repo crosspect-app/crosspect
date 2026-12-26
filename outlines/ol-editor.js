@@ -51,7 +51,7 @@ const OL_EDITOR = (() => {
     do s = from.pop(); while (s && s.rows === o.rows && s.title === o.title && s.date === o.date);
     if (!s){ tellHist(); return; }
     to.push(shot());
-    o = Object.assign({}, o, { title:s.title, date:s.date, rows:s.rows });
+    o = Object.assign({}, o, { title:s.title, date:s.date, rows:olRows(s.rows) });
     grp = null; saved = null; bar.stop(); cur = null; inUndo = true;
     draw(); bar.fillAll(); changed(); tellHist();
     const c = s.car;
@@ -736,15 +736,20 @@ const OL_EDITOR = (() => {
     if (!R) return;
     if (comp){ later = doc; return; }
     const a = document.activeElement, here = D.contains(a), c = car;
-    o = doc; hist = []; redoS = []; grp = null; saved = null;
+    const wip = bar.ed && row(bar.ed);
+    o = doc; hist = []; redoS = [];
+    if (wip && olNoPlace(wip)) setRows(rows().map(r => r.id === wip.id && r.type === 'text' && !r.text ? wip : r));   // здесь как раз выбирают место: в облаке это пока пустая строка grp = null; saved = null;
     if (bar.ed && !(row(bar.ed) && row(bar.ed).type === 'scripture')) bar.stop();
     draw(true); if (mine) bar.fillAll(); tellHist();
     const s = D.querySelector('.doc-sub'); if (s && s.lastChild.nodeType === 3 && s.lastChild !== s.firstChild) s.lastChild.data = olName(o) ? ' · ' + olName(o) : '';
     if (mine && here && c && !bar.ed && (c.id === 't' || row(c.id))) focus(c.id, c.f ? c : c.off);
   }
   function close(){
-    if (bar.ed) { const id = bar.ed; if (o && row(id) && !row(id).book){ E.blank(id); changed(); } }
-    bar.stop();
+    if (mine && o){
+      const id = bar.ed; bar.stop();
+      if (id && row(id) && olNoPlace(row(id))){ E.blank(id); changed(); }
+      rows().forEach(r => link(r.id));   // адрес видео набран, а из строки не вышли
+    }
     urls.forEach(p => p.then(u => { if (u) URL.revokeObjectURL(u); }, () => {})); urls.clear();
     W = D = T = R = O = C0 = C1 = FILE = ctx = o = null; mine = false;
     ['--vh', '--vt'].forEach(k => document.documentElement.style.removeProperty(k));

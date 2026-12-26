@@ -46,9 +46,12 @@ function normOutline(o){
   if (!rows.length || rows[0].type !== 'splash') rows.unshift(olRow('splash'));
   return Object.assign({}, o, { v:Math.max(OL_V, o.v || 1), rows });
 }
+/* Полоса Писания открыта, а книги ещё нет — это пустая строка: пустого Писания нет ни в облаке, ни в черновике, ни после перезагрузки */
+const olNoPlace = r => r.type === 'scripture' && !r.book;
+const olRows = rows => rows.some(olNoPlace) ? rows.map(r => olNoPlace(r) ? olRow('text', { id:r.id }) : r) : rows;
 /* То, что правит человек: только это уходит в облако, сравнивается и лежит в черновике (ol-sync.js) */
 const olContent = o => ({ v:Math.max(OL_V, o.v || 1), title:String(o.title || '').slice(0, 300), date:o.date || '', firstName:String(o.firstName || '').trim().slice(0, 100),
-  lastName:String(o.lastName || '').trim().slice(0, 100), status:o.status === 'ready' ? 'ready' : 'work', rows:o.rows });
+  lastName:String(o.lastName || '').trim().slice(0, 100), status:o.status === 'ready' ? 'ready' : 'work', rows:olRows(o.rows) });
 /* Одинаковые конспекты — одинаковая строка: Firestore возвращает поля в другом порядке */
 const olCanon = x => JSON.stringify(x, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((a, q) => { a[q] = v[q]; return a; }, {}) : v);
 /* Правки двух устройств в разных местах складываются. base — от чего оба начали; null — обе стороны меняли одно и то же */

@@ -546,6 +546,66 @@ def test_scripture_bar(browser, base_url, size):
     done(ctx, pg)
 
 
+@TWO
+def test_bar_closed_without_place_is_saved(browser, base_url, size):
+    """Полосу открыли, автосохранение прошло, место не выбрали: и в облаке, и после перезагрузки — пустая строка, как ни закрывай."""
+    ctx, pg = sheet(browser, base_url, size, "Начало", "")
+
+    def bar():
+        pg.locator(".rows .x").last.click(position={"x": 2, "y": 18})
+        add(pg, "scripture")
+        pg.wait_for_selector(".stp button")
+        saved(pg)
+        assert "scripture" not in [r["type"] for r in cloud(pg)["rows"]]
+
+    def closed():
+        saved(pg)
+        assert kinds(pg) == ["splash", "text", "text"] and cloud(pg)["rows"] == rows(pg)
+        dom_ok(pg)
+
+    for how in ("Escape", "Enter", "Backspace", "ушли из строки"):
+        bar()
+        if how == "ушли из строки":
+            pg.locator(".doc-t").click()
+            pg.wait_for_function("!document.querySelector('.bar')")
+        else:
+            pg.keyboard.press(how)
+            assert pg.locator(".bar").count() == 0
+        closed()
+    bar()   # пришла правка с другого устройства — полоса остаётся открытой
+    pg.evaluate("() => { const d = fakeCloud.db(), o = d.outlines.a; o.rev += 1; o.rows[1].text = 'С телефона'; fakeCloud.put(d); }")
+    pg.wait_for_function("OL_EDITOR.doc().rows[1].text === 'С телефона'")
+    assert pg.locator(".bar").count() == 1 and kinds(pg)[2] == "scripture"
+    pg.keyboard.press("Escape")
+    closed()
+    bar()   # отмена и повтор пустого Писания тоже не оставляют
+    pg.keyboard.press("Control+z")
+    assert kinds(pg) == ["splash", "text", "text"]
+    pg.keyboard.press("Control+y")
+    closed()
+    bar()   # перезагрузили с открытой полосой
+    pg.reload()
+    ready(pg)
+    closed()
+    bar()   # ушли к списку с открытой полосой
+    pg.locator(".back").click()
+    pg.wait_for_selector(".row-a")
+    pg.locator(".row-a").click()
+    ready(pg)
+    closed()
+    done(ctx, pg)
+
+
+def test_video_address_kept_as_link_when_leaving(browser, base_url):
+    ctx, pg = sheet(browser, base_url, WEB, {"type": "video", "text": ""})
+    put(pg, 1, 0)
+    pg.keyboard.type("https://youtu.be/abc")
+    pg.locator(".back").click()
+    pg.wait_for_function("fakeCloud.db().outlines.a.rows[1].url === 'https://youtu.be/abc' && !fakeCloud.db().outlines.a.rows[1].text")
+    pg.wait_for_selector(".list")
+    done(ctx, pg)
+
+
 def test_typed_places(browser, base_url):
     ctx, pg = sheet(browser, base_url, WEB)
     got = pg.evaluate("""() => ['мк 4 3-4', 'Мк. 4:3–4,7', '1кор 13', '1 Кор. 13:4', 'пс 118 105', 'иуд 3', 'иуды 1:3-5', 'Иуды 1', 'ин 3 16', 'ин 3-', 'абв 1', 'John 3:16', 'Псалом 22', 'Івана 3 16', 'Флп 4:13'].map(t => { const p = olSplit(t); return p && [p.b, p.c, olNums(p.v)]; })""")
