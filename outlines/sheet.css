@@ -61,8 +61,9 @@
 :where(.cols) .sc .box{background:var(--sc);transition:background-color .15s}:where(.cols) .sc.sel .box{background:var(--sc-on)}:where(.cols) .sc :is(.rm,.v i:first-child),:where(.cols) .sc .mini{color:var(--sc-m)}:where(.cols) .sc .mini{background:var(--sc-b)}
 :where(.cols) .sc.hot .box{background:var(--blk)}:where(.cols) .sc.hot :is(.rm,.v i:first-child),:where(.cols) .sc.hot .mini{color:var(--bmut)}:where(.cols) .sc.hot .mini{background:var(--mini)}
 :where(.cols) .ln.join .v{padding-bottom:0}:where(.cols) .ln.cont .v{padding-top:0}
-:where(.cols) .cut{position:relative;height:10px}:where(.cols) .cut::before{content:"";position:absolute;left:0;right:0;top:4px;border-top:2px dashed var(--ring);opacity:0;transition:opacity .15s}
-:where(.cols) .cut button{position:absolute;right:-32px;top:-7px;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:none;color:var(--bmut);font-size:17px;line-height:22px;opacity:0;pointer-events:none;transition:opacity .15s}
+/* Деление лежит в промежутке между стихами и места не занимает: разделили или соединили — строки стоят */
+:where(.cols) .cut{position:relative;z-index:1;height:0}:where(.cols) .cut::before{content:"";position:absolute;left:0;right:0;top:-2px;border-top:2px dashed var(--ring);opacity:0;transition:opacity .15s}
+:where(.cols) .cut button{position:absolute;right:-32px;top:-13px;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:none;color:var(--bmut);font-size:17px;line-height:22px;opacity:0;pointer-events:none;transition:opacity .15s}
 :where(.cols) .hot .cut::before,:where(.cols) .hot .cut button{opacity:1;pointer-events:auto}
 @media (hover:hover){:where(.cols) .cut button:hover{background:var(--mini)}}
 /* Слайды подряд: между плашками 20 px (отступ внутри строки — поля не складываются). Части одного отрывка — одна плашка */
@@ -231,3 +232,21 @@ html:is([data-cols="1"],[data-cols="2"]).mine-over :where(.cols) .veil{display:b
 :where(.cols) #fmt button b{font-weight:700}:where(.cols) #fmt sub{font-size:.7em}:where(.cols) #fmt .mk{display:inline-block;width:18px;height:18px;border-radius:5px;background:#ffde59;vertical-align:-3px}
 :where(.cols) #fmt [aria-pressed=true]{background:rgba(255,255,255,.24)}
 @media (hover:hover){:where(.cols) #fmt button:hover{background:rgba(255,255,255,.16)}}
+/* Стихи во вкладке «Текст» правятся на месте (этап 11.7): номер — слева, поле — во всю ширину; «Разделить здесь» — в промежутке между стихами */
+:where(.cols) .v p.vy{position:relative;text-indent:0}:where(.cols) .v p.vy>i{position:absolute;left:0;top:0;line-height:26px}
+:where(.cols) .y{display:block;min-height:26px;outline:0;white-space:pre-wrap}:where(.cols) .y[contenteditable]{cursor:text}:where(.cols) .v .y i{color:inherit!important}
+:where(.cols) .y.e::before{content:attr(data-ph);float:left;height:26px;margin-bottom:-26px;color:var(--bmut);pointer-events:none}
+:where(.cols) .sc:is(.join,.cont).cur .box{box-shadow:none}   /* части отрывка разделяет пунктир: рамка легла бы на него */
+:where(.cols) .gap{position:absolute;z-index:1;left:0;right:0;bottom:-9px;height:15px;padding:0;border:0;background:none;opacity:0;pointer-events:none}:where(.cols) .hot .gap{pointer-events:auto}
+:where(.cols) .gap::before{content:"";position:absolute;left:0;right:0;top:6px;border-top:2px dashed var(--ring)}
+:where(.cols) .gap::after{content:attr(aria-label);position:absolute;right:0;top:-4px;padding:0 10px;border-radius:999px;background:var(--ring);color:var(--gap-c,#fff);font-size:13px;font-weight:600;line-height:23px}
+[data-theme=dark] :where(.cols) .gap{--gap-c:#1d1c1a}
+:where(.cols) .gap:focus-visible{opacity:1;outline:0}:where(.cols) .gap svg{display:none;width:18px;height:18px;margin:auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media (hover:hover){:where(.cols) .hot .gap:hover{opacity:1}}
+:where(.cols) .rs svg{display:none;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}@media (hover:hover){:where(.cols) .rs:hover{color:var(--ink)}}
+/* Касание: наведения нет — значок у каждого промежутка, справа, где и × */
+@media (hover:none){
+  :where(.cols) .gap{left:auto;right:-38px;bottom:-16px;width:36px;height:29px;color:var(--bmut)}:where(.cols) .gap::before,:where(.cols) .gap::after{content:none}:where(.cols) .gap svg{display:block}:where(.cols) .hot .gap{opacity:1}
+  :where(.cols) .cut button{right:-38px;top:-16px;width:36px;height:29px}
+}
+@media (max-width:760px){:where(.cols) .rs{width:36px;padding:0}:where(.cols) .rs span{display:none}:where(.cols) .rs svg{display:block;margin:auto}}

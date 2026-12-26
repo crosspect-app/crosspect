@@ -90,7 +90,7 @@ function syncVerses(it){
   const old = {}; (it.verses || []).forEach(v => { old[v.num] = v; });
   it.verses = it.sel.map(n => {
     const o = old[String(n)], orig = it.lang === 'own' ? '' : (cv && cv[n] != null ? cv[n] : (o ? o.orig : ''));
-    if (o && o.text && o.text !== esc(o.orig || '')) return { num:String(n), text:o.text, orig:orig };   // правки и оформление сохраняются
+    if (o && (o.text || o.orig) && o.text !== esc(o.orig || '')) return { num:String(n), text:o.text, orig:orig };   // правки и оформление сохраняются
     return { num:String(n), text:esc(orig), orig:orig };
   });
   it.translation = trOf(it);

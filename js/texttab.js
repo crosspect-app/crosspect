@@ -61,7 +61,7 @@ function txOpen(old){
   const car = TX.car || (back && back.sel === selId && back.car && (back.car.u === selId || back.car.u === 't') ? back.car : null); TX.car = null;   // курсор был в другом слайде — остаётся выбранный
   if (back && back.sel === selId) TX.scr.scrollTop = back.top; else if (back || (selId && units()[0] && selId !== units()[0].id)) txGo(selId, true);
   const at = mine && matchMedia('(pointer:fine)').matches && !settingsOverlay.classList.contains('open') && txCarAt(car, rows);
-  if (at) OL_EDITOR.focus(at.id, at.f ? at : at.off, true);
+  if (at) OL_EDITOR.focus(at.id, at.f || at.y !== undefined ? at : at.off, true);
   txMark(selId, true); txSeen();
 }
 /* Уходим с листа: дописать незаконченное и запомнить место */
@@ -95,7 +95,7 @@ const TX_CTX = {
   step:key => histStep(key, txCarOf(OL_EDITOR.car(), OL_EDITOR.doc().rows)), undo:() => undo(), redo:() => redo(),
   keep:id => !!blockById(id) && !TX_ROWS.fresh.has(id),
   pack:txPack, unpack:txUnpack,
-  uncut(r){ histStep('', txCarOf(OL_EDITOR.car(), OL_EDITOR.doc().rows)); txUncut(r); change(); txSync(); },
+  cut:(r, i, on) => txScrEdit(r, b => txCut(b, i, on)), reset:r => txScrEdit(r, txReset), fixed:r => txFixed(blockById(srcId(r.id))),
   async file(id, f){
     const b = blockById(id); if (!b) return;
     const pics = picLayers(b).filter(l => l.kind === 'pic');
@@ -110,6 +110,13 @@ const TX_CTX = {
     fill:() => { state.blocks.forEach(b => { const it = txScr(b); if (it && it.sel.length && !it.verses.some(v => plain(v.text).trim())) syncVerses(it); }); passageTidyAll(); histQuiet(); if (editing() || !cloudSermon()) change(); txSync(); }
   }
 };
+/* Деление и «Сбросить правки»: правка блока, а не строк */
+function txScrEdit(r, f){
+  const b = blockById(srcId(r.id)); if (!b) return;
+  histStep('', txCarOf(OL_EDITOR.car(), OL_EDITOR.doc().rows)); f(b); change(); txSync();
+  if (srcId(selId) === b.id && !OL_EDITOR.node(selId)){ selId = b.id; histSel(selId); }   // части, которая была выбрана, больше нет
+  TX.mark = ''; txMark(selId, true);
+}
 /* Стихи пришли из перевода (bible.js) — показать, когда дойдут все */
 function txLate(){ clearTimeout(TX.late); TX.late = setTimeout(() => { if (txOn()){ histQuiet(); txSync(); } }); }
 

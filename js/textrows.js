@@ -36,16 +36,24 @@ function txScr(b){
   return it && it.kind === 'scripture' && !it.manual && OL_TR[it.lang] ? it : null;
 }
 const txThesis = b => { const a = (b.parts || []).filter(p => p.kind === 'text'); return a.length === 1 ? a[0] : null; };
-const txVerse = v => { const text = plain(v.text), html = sanitize(v.text); return Object.assign({ num:String(v.num || ''), text }, html === esc(text) ? {} : { h:html }); };
+/* Стих на листе: { num, text, m }; mg — в этом переводе он объединён с соседним. Правится прямо там (этап 11.7) */
+const txVerse = (v, i, a) => { const x = Object.assign({ num:String(v.num || '') }, richParse(v.text)); if (v.orig === '' && a.some(z => z.orig)) x.mg = 1; return x; };
+const txItems = b => b.items.filter(it => it.kind === 'scripture'), txVerses = b => txItems(b).flatMap(it => (it.verses || []).filter(v => v.num || plain(v.text).trim()));   // стихи слайда подряд
+/* Стих правили: текст или оформление не те, что в переводе. Своему переводу и стихам без исходного текста возвращать нечего */
+const txFix = (it, v) => v.text !== esc(v.orig || '') && (v.orig ? (x => !!x.m || x.text !== v.orig.replace(/\u00a0/g, ' '))(richParse(v.text)) : !!plain(v.text).trim() && it.verses.some(z => z.orig));
+const txFixed = b => !!b && b.type === 'scripture' && b.items.some(it => it.kind === 'scripture' && !it.manual && (it.verses || []).some(v => txFix(it, v)));
+function txReset(b){ txItems(b).forEach(it => { if (it.manual) return; it.verses.forEach(v => { if (txFix(it, v)) v.text = esc(v.orig || ''); }); syncVerses(it); }); }
 /* Название, которое задали руками: не совпадает с тем, что складывается из описания само */
 const txAuto = t => autoName(textToHTML(t));
 const txOwnName = b => { const n = cleanName(b.name); return n && n !== txAuto(b.desc) && n !== TYPES[b.type].label ? n : ''; };
+/* Слайд Писания, который целиком текстом не выразить. На месте стиха n — \u0001n\u0001: стихи правят и здесь, остальное — в «Слайдах» */
 function txScrView(b){
+  let n = 0;
   return b.items.map(it => {
     if (it.kind === 'line') return '<hr>';
     if (it.kind === 'text') return plain(it.html).trim() ? '<p class="tx">' + sanitize(it.html) + '</p>' : '';
     const ref = (it.ref || refString(it) || '').trim(), tr = (it.translation || '').trim();
-    return '<p class="rf">' + esc([ref || 'Место не указано', tr].filter(Boolean).join(' · ')) + '</p>' + (it.verses || []).filter(v => plain(v.text).trim()).map(v => '<p><i>' + esc(v.num) + '</i>' + sanitize(v.text) + '</p>').join('');
+    return '<p class="rf">' + esc([ref || 'Место не указано', tr].filter(Boolean).join(' · ')) + '</p>' + (it.verses || []).filter(v => v.num || plain(v.text).trim()).map(() => '\u0001' + n++ + '\u0001').join('');
   }).join('');
 }
 function txRow(b, u){
@@ -55,8 +63,8 @@ function txRow(b, u){
     case 'note': return Object.assign(r, { text:S(b.text) });
     case 'scripture': {
       const it = txScr(b);
-      if (!it) return Object.assign(r, { cx:txScrView(b), nm:b.items.filter(x => x.kind === 'scripture').map(x => (x.ref || refString(x) || '').trim()).filter(Boolean).join(' · ') || OL_KINDS.scripture, plain:slideText(b) });
-      const has = it.verses.some(v => plain(v.text).trim());
+      if (!it) return Object.assign(r, { cx:txScrView(b), nm:b.items.filter(x => x.kind === 'scripture').map(x => (x.ref || refString(x) || '').trim()).filter(Boolean).join(' · ') || OL_KINDS.scripture, plain:slideText(b), verses:txVerses(b).map(txVerse) });
+      const has = it.verses.some(v => v.orig || plain(v.text).trim());
       Object.assign(r, { lang:it.lang, book:it.book, chapter:it.chapter, sel:it.sel.slice(), verses:has ? it.verses.map(txVerse) : [] });
       if (u._part){ const st = partStarts(b), k = u._part.k; Object.assign(r, { of:b.id, k, vs:[st[k], k + 1 < st.length ? st[k + 1] : it.verses.length], nm:olRef(Object.assign({}, r, { sel:u.items[0].sel })) }); }
       return r;
@@ -193,7 +201,8 @@ function txNew(r){
 }
 function txWrite(b, r, out){
   const set = (o, k, v) => { if (o[k] !== v){ o[k] = v; out.dirty = true; } };
-  if (r.cx !== undefined) return;
+  const verses = list => { if (r.verses.length === list.length) list.forEach((v, i) => { if (!txEq(richParse(v.text), r.verses[i])) set(v, 'text', txHTML(r.verses[i])); }); };   // стихов нет — текст ещё в пути
+  if (r.cx !== undefined){ if (r.type === 'scripture') verses(txVerses(b)); return; }
   const named = (was, now) => { if (!cleanName(b.name) || b.name === txAuto(was)) set(b, 'name', txAuto(now)); };   // название шло за описанием — идёт и дальше
   switch (r.type){
     case 'thesis': { const p = txThesis(b), h = txHTML(r); if (p && h !== txHTML(richParse(p.html))){ p.html = h; syncThesisText(b); syncAutoName(b); out.dirty = true; } return; }
@@ -209,17 +218,18 @@ function txWrite(b, r, out){
     }
     case 'scripture': {
       const it = txScr(b); if (!it) return;
-      if (it.lang === r.lang && it.book === r.book && it.chapter === r.chapter){ if (formatSel(it.sel) === formatSel(r.sel)) return; it.sel = r.sel.slice(); }
+      if (it.lang === r.lang && it.book === r.book && it.chapter === r.chapter){ if (formatSel(it.sel) === formatSel(r.sel)){ verses(it.verses); return; } it.sel = r.sel.slice(); }
       else { if (it.lang !== r.lang) state.settings.lang = r.lang; Object.assign(it, { lang:r.lang, book:r.book, chapter:r.chapter, sel:r.sel.slice(), verses:[] }); }
       syncVerses(it); out.dirty = out.scr = true;
     }
   }
 }
 
-/* ----- Курсор: место, которое переживает пересборку строк, — { u: слайд, k: номер абзаца (−1 — сам слайд), off, f } ----- */
+/* ----- Курсор: место, которое переживает пересборку строк, — { u: слайд, k: номер абзаца (−1 — сам слайд), off, f; в Писании y — номер стиха по порядку } ----- */
 function txCarOf(c, rows){
   if (!c) return null;
   if (c.id === 't') return { u:'t', k:-1, off:c.off };
+  if (c.y !== undefined) return { u:c.id, k:-1, y:c.y, off:c.off };
   let i = rows.findIndex(r => r.id === c.id); if (i < 0) return null;
   if (rows[i].type !== 'text') return { u:c.id, k:-1, off:c.off, f:c.f };
   let k = 0; while (--i >= 0 && (txIsText(rows[i]) || rows[i].type === 'note')) if (rows[i].type !== 'note') k++;
@@ -228,6 +238,7 @@ function txCarOf(c, rows){
 function txCarAt(c, rows){
   if (!c) return null;
   if (c.u === 't') return { id:'t', off:c.off };
+  if (c.y !== undefined){ const g = srcId(c.u), r = rows.find(r => (r.of || r.id) === g && olHasVerse(r, c.y)); if (r) return { id:r.id, g, y:c.y, off:c.off }; }
   let i = c.u ? rows.findIndex(r => r.id === c.u) : -1; if (c.u && i < 0) return null;
   if (c.k < 0) return { id:c.u, off:c.off, f:c.f };
   let k = c.k, last = null;
@@ -256,8 +267,17 @@ function txUnpack(rows, same){
     return Object.assign(txRow(d, d), { seed:d });
   });
 }
-/* Часть отрывка снова вместе с предыдущей: «По стихам» становится «Вручную» с теми же границами, кроме этой */
-function txUncut(r){
-  const b = blockById(r.id), it = b && splitItem(b), st = b && partStarts(b); if (!it || !st[r.k]) return;
-  setSplitMode(b, 'manual'); toggleBreak(b, +it.verses[st[r.k]].num);
+/* Деление отрывка с листа — то же, что «Вручную» в «Слайдах» (passage.js); начинается с того деления, которое видно. i — номер стиха по порядку,
+   с которого начинается часть, on — разделить или соединить. На листе ничего не сдвигается: текст под отрывком и заметки остаются под ним */
+function txCut(b, i, on){
+  const it = b && splitItem(b); if (!it || !(i > 0) || !it.verses[i]) return;
+  setSplitMode(b, 'manual'); passageTidy(b);
+  const st = partStarts(b); if (st.includes(i) === on) return;
+  const k = on ? st.filter(x => x < i).length - 1 : st.indexOf(i), text = partSpeech(b, k), above = on ? 0 : txParas(partSpeech(b, k - 1)).length;
+  toggleBreak(b, +it.verses[i].num); passageTidy(b);
+  if (on){ const u = unitsOf(b); u[k].speech = ''; u[k + 1].speech = text; }
+  for (let j = state.blocks.indexOf(b) + 1; state.blocks[j] && state.blocks[j].type === 'note'; j++){
+    const at = state.blocks[j].at, p = at && srcId(at.s) === b.id ? +String(at.s).split(PART_SEP)[1] || 0 : -1; if (p < k) continue;
+    state.blocks[j].at = on ? { s:partId(b, p + 1), n:at.n } : { s:partId(b, p - 1), n:p === k ? at.n + above : at.n };
+  }
 }

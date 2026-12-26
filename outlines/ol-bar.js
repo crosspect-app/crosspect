@@ -50,6 +50,9 @@ function olRefIn(t){
   return p && p.c ? p : null;
 }
 
+/* Есть ли на строке стих номер y (по порядку в отрывке): у части отрывка — только свои */
+const olHasVerse = (r, y) => !!r.verses && y >= (r.vs ? r.vs[0] : 0) && y < (r.vs ? r.vs[1] : r.verses.length);
+
 function olBar(E){
   const IDX = {}, ERR = new Set(), ORG = new Map(), SEQ = BOOK_ORDER_OT.concat(BOOK_ORDER_NT);
   let ed = null, ST = 'b', TB = '', BASE = [], HI = -1, TM = false, LC = 'ru', had = new Set();
@@ -94,7 +97,7 @@ function olBar(E){
   const fillAll = () => E.rows().forEach(r => { if (r.type === 'scripture') fill(r.id); });
   window.addEventListener('online', () => { if (E.on()){ if (E.src) fill(ed); else fillAll(); if (ed) load(E.row(ed).lang); } });
   const part = r => r.vs ? r.verses.slice(r.vs[0], r.vs[1]) : r.verses;   // у части отрывка — её стихи
-  const VT = r => r.sel.length && r.verses.length ? part(r).map(v => '<p><i>' + esc(v.num) + '</i>' + (v.text ? v.h || esc(v.text) : '<span class="mrg">Стих объединён с\u00a0соседним</span>') + '</p>').join('')
+  const VT = r => r.sel.length && r.verses.length ? part(r).map(v => '<p><i>' + esc(v.num) + '</i>' + (v.text ? richHTML(v.text, v.m) : '<span class="mrg">Стих объединён с\u00a0соседним</span>') + '</p>').join('')
     : r.sel.length && ERR.has(r.id) ? '<p class="fail">Текст не\u00a0загрузился. Проверьте интернет.</p>' : '';
 
   /* ----- Правка места ----- */
