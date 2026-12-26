@@ -86,7 +86,8 @@ def test_ten_verses_split_three_three_four(browser, base_url):
     assert pg.evaluate("[...document.querySelectorAll('.sc')].map(n => n.querySelectorAll('.y').length)") == [6, 4]
     pg.locator(row_of + " .v").first.hover()
     pg.locator("[data-cut]").click()
-    assert pg.evaluate(PARTS) == [10] and pg.evaluate(TOPS + ".map((y, i, a) => y - a[0])") == [y - was[0] for y in was]
+    now = pg.evaluate(TOPS)
+    assert pg.evaluate(PARTS) == [10] and all(abs((y - now[0]) - (z - was[0])) <= 1 for y, z in zip(now, was)) and len(now) == len(was)   # лист прокручен: полпикселя — округление
     for _ in range(4):
         pg.locator(".hist-undo").click()
     assert pg.evaluate(PARTS) == [10] and not pg.evaluate("canUndo()") and pg.evaluate("!state.blocks[1].split")
