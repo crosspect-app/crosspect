@@ -206,7 +206,7 @@ const OL_EDITOR = (() => {
     D.querySelectorAll('.ln').forEach(n => n.classList.toggle('cur', n.dataset.id === id));
   }
   /* pos: число, 'end' или { f:'first' | 'last', off } — поле автора */
-  function focus(id, pos){
+  function focus(id, pos, still){
     if (id === 't'){ setCur(null); T.focus({ preventScroll:true }); setCaret(T, pos === 'end' ? o.title.length : pos || 0); car = { id:'t', off:pos === 'end' ? o.title.length : pos || 0 }; place(); return; }
     const r = row(id), n = el(id); if (!r || !n) return;
     setCur(id);
@@ -217,13 +217,27 @@ const OL_EDITOR = (() => {
       setCaret(n.querySelector('.x'), k); car = { id, off:k };
     }
     else { const b = n.querySelector('button.fix,button.rt,.bar'); if (b) b.focus({ preventScroll:true }); car = { id, off:0 }; }
-    see(id); place();
+    if (!still) see(id); place();
   }
-  const caretRect = x => { const s = getSelection(); if (!s.rangeCount || !x || !x.contains(s.focusNode)) return null; const g = document.createRange(); g.setStart(s.focusNode, s.focusOffset); return g.getClientRects()[0] || null; };
+  const caretRect = x => { const s = getSelection(); if (!s.rangeCount || !x || !x.contains(s.focusNode)) return null; const g = document.createRange(); g.setStart(s.focusNode, s.focusOffset); return g.getClientRects()[0] || nearRect(s.focusNode, s.focusOffset); };
+  /* Safari места пустого диапазона порой не сообщает: берём букву рядом с курсором. Весь абзац вместо курсора не годится — длинный уедет к своему концу */
+  function nearRect(n, k){
+    if (n.nodeType !== 3) return null;
+    const g = document.createRange(), at = (a, b) => { g.setStart(n, a); g.setEnd(n, b); return [...g.getClientRects()].filter(r => r.height); };
+    if (k < n.length && n.data[k] !== '\n'){ const r = at(k, k + 1)[0]; if (r) return r; }
+    return k > 0 && n.data[k - 1] !== '\n' ? at(k - 1, k).pop() || null : null;
+  }
+  /* Где курсор на экране; null — неизвестно (длинный абзац, а движок места курсора не сообщил) */
+  function spot(id){
+    const n = id === 't' ? T : el(id); if (!n) return null;
+    const f = document.activeElement, x = xOf(id), r = (f !== R && n.contains(f) && f.getBoundingClientRect()) || caretRect(x);
+    if (r) return r;
+    const b = (x || n).getBoundingClientRect();
+    return b.height < 80 ? b : null;
+  }
   /* Прокрутить ровно настолько, чтобы был виден курсор; если он виден — не трогать */
   function see(id){
-    const n = id === 't' ? T : el(id); if (!n) return;
-    const f = document.activeElement, x = xOf(id), r = (f !== R && n.contains(f) && f.getBoundingClientRect()) || caretRect(x) || (x || n).getBoundingClientRect(), q = W.getBoundingClientRect(), w = row(id);
+    const r = spot(id), q = W.getBoundingClientRect(), w = row(id); if (!r) return;
     const low = q.bottom - (w && w.type === 'text' && !w.text && q.width < 761 ? 52 : 14);
     if (r.bottom > low) W.scrollTop += r.bottom - low; else if (r.top < q.top + 8) W.scrollTop -= q.top + 8 - r.top;
   }
@@ -715,10 +729,12 @@ const OL_EDITOR = (() => {
   /* ----- Высота страницы — видимая часть над клавиатурой; курсор остаётся на экране ----- */
   function fit(){
     const v = window.visualViewport; if (!R || (v && Math.abs(v.scale - 1) > 0.01)) return;
-    const s = document.documentElement.style;
+    const s = document.documentElement.style, id = document.activeElement === T ? 't' : cur;
+    /* Курсор держим на виду, только если его и было видно: человек мог отлистнуть лист, а высота меняется и от полоски подсказок над клавиатурой */
+    const c = id && spot(id), q = W.getBoundingClientRect(), near = !c || (c.bottom > q.top && c.top < q.bottom);
     s.setProperty('--vh', (v ? v.height : innerHeight) + 'px'); s.setProperty('--vt', (v ? Math.max(0, v.offsetTop) : 0) + 'px');
     if (window.scrollY) window.scrollTo(0, 0);
-    if (D.contains(document.activeElement)){ if (bar.ed) bar.see(); else if (document.activeElement === T) see('t'); else if (cur) see(cur); place(); }
+    if (D.contains(document.activeElement)){ if (bar.ed) bar.see(); else if (id && near) see(id); place(); }
   }
   if (window.visualViewport){ visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', () => { if (R) document.documentElement.style.setProperty('--vt', Math.max(0, visualViewport.offsetTop) + 'px'); }); }
   window.addEventListener('resize', () => { fit(); if (R && o) pics(); });
@@ -736,14 +752,14 @@ const OL_EDITOR = (() => {
     if (!R) return;
     if (comp){ later = doc; return; }
     const a = document.activeElement, here = D.contains(a), c = car;
-    const wip = bar.ed && row(bar.ed);
+    const wip = bar.ed && row(bar.ed), p = c && spot(c.id), q = W.getBoundingClientRect(), near = !p || (p.bottom > q.top && p.top < q.bottom);   // отлистнули — лист остаётся где был
     o = doc; hist = []; redoS = [];
     if (wip && olNoPlace(wip)) setRows(rows().map(r => r.id === wip.id && r.type === 'text' && !r.text ? wip : r));   // здесь как раз выбирают место: в облаке это пока пустая строка
     grp = null; saved = null;
     if (bar.ed && !(row(bar.ed) && row(bar.ed).type === 'scripture')) bar.stop();
     draw(true); if (mine) bar.fillAll(); tellHist();
     const s = D.querySelector('.doc-sub'); if (s && s.lastChild.nodeType === 3 && s.lastChild !== s.firstChild) s.lastChild.data = olName(o) ? ' · ' + olName(o) : '';
-    if (mine && here && c && !bar.ed && (c.id === 't' || row(c.id))) focus(c.id, c.f ? c : c.off);
+    if (mine && here && c && !bar.ed && (c.id === 't' || row(c.id))) focus(c.id, c.f ? c : c.off, !near);
   }
   function close(){
     if (mine && o){
