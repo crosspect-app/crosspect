@@ -9,7 +9,7 @@ const OL_BUILD = (document.currentScript && /[?&]v=([^&]+)/.exec(document.curren
 const OL_FIREBASE = '13.1.0';   // та же версия SDK, что FIREBASE_VERSION в js/cloud.js (сверяет тест)
 const OL_ROLES = ['admin', 'editor', 'preacher', 'speaker'];
 const AUTH = { api:null, explain:null, user:null, mode:'wait', error:'', form:false };   // mode: wait | out | noaccess | error | in; form — открыты ли «Презентации»
-const OL = { spaces:[], lists:new Map(), seen:new Set(), listError:'', unsubs:[], cur:null, menu:false };   // spaces: { id, name, role, firstName, lastName }; cur — открытый конспект { id, space, o, unsub, shell }
+const OL = { spaces:[], lists:new Map(), seen:new Set(), listError:'', unsubs:[], cur:null, menu:false };   // spaces: { id, name, role, firstName, lastName }; cur — открытый конспект { id, space, o, unsub, shell, s — сеанс правки (ol-sync.js) }
 const app = document.getElementById('app');
 const inAppBrowser = () => /Telegram|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent || '');
 const listReady = () => OL.spaces.every(s => OL.seen.has(s.id));
@@ -43,7 +43,7 @@ async function onUser(u){
     OL.spaces = spaces;
     AUTH.mode = spaces.length ? 'in' : 'noaccess';
   } catch(e){ if (AUTH.user !== u) return; AUTH.mode = 'error'; AUTH.error = 'Не удалось проверить доступ. Проверьте интернет.'; }
-  if (AUTH.mode === 'in') listenLists();
+  if (AUTH.mode === 'in'){ listenLists(); OL_SYNC.flushAll(); }
   route();
 }
 /* Пространства, где человеку открыты «Конспекты». Имя и фамилия — из его собственной записи в «Людях»: чужие записи проповеднику не видны */
@@ -62,7 +62,7 @@ async function loadSpaces(email){
   return list.sort((a, b) => a.name.localeCompare(b.name, 'ru') || a.id.localeCompare(b.id));
 }
 async function signIn(){ try { await AUTH.api.signIn(); } catch(e){ const m = olExplain(e); if (m) toast(m); } }
-async function signOut(){ closeOutline(); try { await AUTH.api.signOut(); } catch(e){} }
+async function signOut(){ closeOutline(); await OL_SYNC.settled(3000); try { await AUTH.api.signOut(); } catch(e){} }
 
 /* Свои списки: по слушателю на пространство */
 function listenLists(){
@@ -87,7 +87,7 @@ function stopLists(){
   OL.unsubs = []; OL.lists = new Map(); OL.seen = new Set(); OL.listError = '';
 }
 const listChanged = () => { if (AUTH.mode === 'in' && !OL.cur) render(); };
-function stopAll(){ closeOutline(); stopLists(); OL.spaces = []; OL.menu = false; document.querySelectorAll('dialog').forEach(d => d.close()); }
+function stopAll(){ closeOutline(); OL_SYNC.reset(); stopLists(); OL.spaces = []; OL.menu = false; document.querySelectorAll('dialog').forEach(d => d.close()); }
 
 /* Ошибки словами. Общие (связь, вход, лимит) — explain из cloud-api.mjs */
 function olExplain(e){
@@ -116,22 +116,42 @@ function route(){
 window.addEventListener('hashchange', route);
 function leave(msg){ closeOutline(); history.replaceState(null, '', location.pathname + location.search); render(); toast(msg); }
 
-/* ----- Открытый конспект: слушатель и шапка — здесь, лист — OL_EDITOR ----- */
-function openOutline(space, id){
-  const cur = OL.cur = { id, space, o:null, unsub:null, shell:null };
+/* ----- Открытый конспект: слушатель и шапка — здесь, лист — OL_EDITOR, сохранение — OL_SYNC ----- */
+async function openOutline(space, id){
+  const cur = OL.cur = { id, space, o:null, unsub:null, shell:null, s:null };
   const gone = 'Этот конспект не\u00a0открыть: его нет или он ещё в\u00a0работе';
   render();
-  window.scrollTo(0, 0);
+  const s = cur.s = await OL_SYNC.open(space, id, {
+    apply:o => { if (OL.cur === cur && cur.o){ cur.o = Object.assign({}, cur.o, o); OL_EDITOR.update(cur.o); paintStatus(); setTitle(); } },
+    state:k => { if (OL.cur === cur) paintSave(k); },
+    moved:n => { if (OL.cur === cur) location.hash = olHref({ id:n, space }); }
+  });
+  if (OL.cur !== cur){ OL_SYNC.leave(s); return; }
+  const show = doc => {
+    cur.o = Object.assign({}, doc, { rows:s.o.rows, title:s.o.title, date:s.o.date, status:s.o.status });
+    const mine = doc.owner === AUTH.user.email;
+    render();
+    OL_EDITOR.open(cur.shell, cur.o, { id, mine, pics:img => OL_SYNC.pics.get(s, img),
+      session:{ add:p => OL_SYNC.pics.add(s, p), now:() => OL_SYNC.now(s) },
+      onChange:o => { cur.o = o; OL_SYNC.edit(s, olContent(o)); paintStatus(); setTitle(); },
+      onHist:(u, r) => { const h = document.querySelectorAll('.hd .hist'); if (h.length){ h[0].disabled = !u; h[1].disabled = !r; } } });
+    paintSave(s.st, true);
+    if (s.conf) OL_SYNC.ask(s);
+  };
+  /* Облако молчит, а правки этого конспекта есть в браузере — открываем их */
+  const own = () => { if (OL.cur === cur && !cur.o && s.o) show(Object.assign({ id, space, owner:AUTH.user.email, rev:s.base }, s.o)); };
+  setTimeout(own, navigator.onLine ? 4000 : 0);
   setTimeout(() => { if (OL.cur === cur && !cur.o) leave('Не\u00a0удалось загрузить конспект. Проверьте интернет.'); }, 15000);
   const off = AUTH.api.watchOutline(space, id, (doc, meta) => {
     if (OL.cur !== cur) return;
     if (!doc){ if (!(meta && meta.fromCache)) leave(gone); return; }   // «нет в копии браузера» — ещё не ответ базы
     if (doc.deletedAt){ leave('Конспект «' + olTitle(doc) + '» в\u00a0корзине'); return; }
-    const first = !cur.o;
-    cur.o = normOutline(doc);
-    if (first){ render(); OL_EDITOR.open(cur.shell, cur.o, { api:AUTH.api, user:AUTH.user, mine:cur.o.owner === AUTH.user.email }); }
-    else { OL_EDITOR.update(cur.o); paintStatus(); setTitle(); }
-  }, e => { if (OL.cur === cur) leave(/permission-denied/.test((e && e.code) || '') ? gone : olExplain(e)); });
+    OL_SYNC.remote(s, doc);
+    if (!cur.o) show(normOutline(doc));
+  }, e => {
+    if (OL.cur !== cur) return;
+    if (/permission-denied/.test((e && e.code) || '')) leave(gone); else if (!cur.o && s.o) own(); else if (!cur.o) leave(olExplain(e));
+  });
   if (OL.cur === cur) cur.unsub = off; else off();
 }
 function closeOutline(){
@@ -139,26 +159,50 @@ function closeOutline(){
   if (!cur) return;
   if (cur.o) OL_EDITOR.close();
   OL.cur = null;
+  document.documentElement.classList.remove('ed');
   if (cur.unsub) try { cur.unsub(); } catch(e){}
+  if (cur.s) OL_SYNC.leave(cur.s);
+}
+/* Сохранение в шапке: ok — всё в облаке, busy — уходит, off — нет связи (правки в браузере), err — ошибка, conf — две версии */
+const SAVE = { ok:'Сохранено', busy:'Сохраняю…', off:'Нет связи', err:'Не сохранено', conf:'Две версии' };
+let saveT = 0, saveAt = 0;
+function paintSave(k, now){
+  const el = document.getElementById('ok');
+  if (!el) return;
+  clearTimeout(saveT);
+  const was = el.dataset.k;
+  if (k === 'ok' && was === 'busy' && !now){   // колечко видно не меньше 650 мс, иначе мелькает
+    const wait = 650 - (Date.now() - saveAt);
+    if (wait > 0){ saveT = setTimeout(() => paintSave(k), wait); return; }
+  }
+  if (k === 'busy' && was !== 'busy') saveAt = Date.now();
+  el.dataset.k = k;
+  el.className = 'ok ' + k + (k === 'ok' && !now && was !== 'ok' ? ' dn' : '');
+  el.lastChild.textContent = SAVE[k];
+  el.disabled = k === 'ok' || k === 'busy';
+}
+function saveMark(){
+  return h('button', { type:'button', class:'ok', id:'ok', role:'status', disabled:true, onclick:() => { const c = OL.cur; if (!c || !c.s) return; OL_SYNC.tell(c.s); if (c.s.st !== 'conf') OL_SYNC.now(c.s); } },
+    h('span', { class:'ok-i', html:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle class="o" cx="12" cy="12" r="10"/><path class="c" d="m7.5 12.5 3 3 6-6.5"/><path class="w" d="M12 7v6M12 16.6v.1"/></svg>' }), h('span', { text:SAVE.ok }));
 }
 /* «В работе» / «Готово»: у своего — переключатель, у чужого — подпись */
 function statusSwitch(o){
   if (o.owner !== AUTH.user.email) return olChip(o);
   return h('div', { class:'st ' + o.status, role:'group', 'aria-label':'Статус' }, Object.keys(OL_STATUS).map(k =>
-    h('button', { type:'button', 'data-st':k, 'aria-pressed':String(o.status === k), onclick:() => setStatus(k) }, OL_STATUS[k])));
+    h('button', { type:'button', 'data-st':k, 'aria-pressed':String(o.status === k), onmousedown:e => e.preventDefault(), onclick:() => setStatus(k) }, OL_STATUS[k])));
 }
 function paintStatus(){
   const el = document.querySelector('.st'), cur = OL.cur;
-  if (!el || !cur || !cur.o) return;
+  if (!el || !cur || !cur.o || el.classList.contains(cur.o.status)) return;
   el.className = 'st ' + cur.o.status;
   el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.st === cur.o.status)));
 }
-async function setStatus(k){
-  const cur = OL.cur, was = cur && cur.o && cur.o.status;
-  if (!was || was === k) return;
-  cur.o.status = k; paintStatus();   // сразу, не дожидаясь базы; не вышло — вернётся
-  try { await AUTH.api.setOutlineStatus(cur.space, cur.id, k); }
-  catch(e){ if (OL.cur === cur){ cur.o.status = was; paintStatus(); } toast(olExplain(e)); }
+/* Статус — такая же правка: сохраняется той же очередью, поэтому работает и без сети */
+function setStatus(k){
+  const cur = OL.cur;
+  if (!cur || !cur.o || cur.o.status === k) return;
+  OL_EDITOR.setStatus(k);
+  if (k === 'ready') document.querySelector('.st').classList.add('go');
 }
 
 /* ----- Экран ----- */
@@ -170,8 +214,9 @@ function render(){
   setTitle();
   if (AUTH.mode !== 'in'){ app.replaceChildren(gate()); return; }
   const cur = OL.cur;
+  document.documentElement.classList.toggle('ed', !!cur);   // конспект — во всю высоту окна, прокручивается лист
   if (cur) cur.shell = h('div', { class:'sheet' }, cur.o ? null : h('p', { class:'msg', role:'status', text:'Загружаю…' }));
-  app.replaceChildren(topBar(cur), cur ? h('main', { class:'page' }, cur.shell) : location.hash === '#trash' ? trashScreen() : listScreen());
+  app.replaceChildren(topBar(cur), cur ? h('main', { class:'scr' }, cur.shell) : location.hash === '#trash' ? trashScreen() : listScreen());
   if (OL.menu) app.append(userMenu());
 }
 function topBar(cur){
@@ -180,9 +225,11 @@ function topBar(cur){
     cur ? h('a', { class:'btn ghost back', href:'#', 'aria-label':'К списку конспектов' }, ic('back'), h('span', { text:'Конспекты' }))
       : h('a', { class:'logo', href:AUTH.form ? '../' : '#', 'aria-label':AUTH.form ? 'Crosspect: все разделы' : 'Конспекты' }, logoMark(), h('span', { class:'logo-t', text:'Crosspect' })),
     h('div', { class:'sp' }),
+    cur && cur.o && cur.o.owner === me.email ? [histBtn('undo', 'Отменить'), histBtn('redo', 'Вернуть'), saveMark()] : null,
     cur && cur.o ? statusSwitch(cur.o) : null,
-    h('button', { type:'button', class:'user', 'aria-label':'Меню', 'aria-haspopup':'menu', 'aria-expanded':String(OL.menu), onclick:() => { OL.menu ? closeMenu() : openMenu(); } }, letter));
+    h('button', { type:'button', class:'user' + (cur ? ' in-ol' : ''), 'aria-label':'Меню', 'aria-haspopup':'menu', 'aria-expanded':String(OL.menu), onclick:() => { OL.menu ? closeMenu() : openMenu(); } }, letter));
 }
+const histBtn = (k, label) => h('button', { type:'button', class:'icon hist', 'aria-label':label, disabled:true, onmousedown:e => e.preventDefault(), onclick:() => OL_EDITOR[k]() }, ic(k));
 function openMenu(){ OL.menu = true; app.append(userMenu()); document.querySelector('.user').setAttribute('aria-expanded', 'true'); const a = document.querySelector('.menu a'); if (a) a.focus({ preventScroll:true }); }
 function closeMenu(){ OL.menu = false; const m = document.querySelector('.menu-wrap'), u = document.querySelector('.user'); if (m) m.remove(); if (u) u.setAttribute('aria-expanded', 'false'); }
 function userMenu(){

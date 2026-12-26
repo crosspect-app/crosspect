@@ -5,7 +5,8 @@
    Корзина — #trash: вернуть или удалить навсегда; через OL_TRASH_DAYS дней её чистит служебный скрипт (cloud/scripts/admin.mjs purge-trash). */
 const OL_TRASH_DAYS = 30;
 
-const olAll = () => [].concat(...OL.lists.values());
+/* Неотправленные правки (нет связи) видны и в списке: название, дата и статус — из черновика */
+const olAll = () => [].concat(...OL.lists.values()).map(o => { const d = !o.deletedAt && OL_SYNC.draftOf(o.space, o.id); return d ? Object.assign({}, o, { title:d.title, date:d.date, status:d.status, unsent:OL_SYNC.stuck(o.space, o.id) }) : o; });
 /* Ближайшие сверху: по дате проповеди от поздней к ранней, при равной — последние правки */
 const olList = () => olAll().filter(o => !o.deletedAt).sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt);
 const olTrashList = () => olAll().filter(o => o.deletedAt).sort((a, b) => b.deletedAt - a.deletedAt);
@@ -26,7 +27,7 @@ function listScreen(){
 function listRow(o){
   return h('li', { 'data-id':o.id },
     h('a', { class:'row-a' + (OL.spaces.length > 1 ? ' has-sp' : ''), href:olHref(o) },
-      h('span', { class:'r-t', text:olTitle(o) }), h('span', { class:'r-d', text:olDay(o.date) }),
+      h('span', { class:'r-t', text:olTitle(o) }), h('span', { class:'r-d', text:olDay(o.date) + (o.unsent ? ' · не\u00a0отправлен' : '') }),
       OL.spaces.length > 1 ? h('span', { class:'r-sp', text:olSpaceName(o.space) }) : null, olChip(o)),
     h('button', { type:'button', class:'icon', 'aria-label':'В корзину: ' + olTitle(o), onclick:() => toTrash(o) }, ic('trash')));
 }
@@ -44,7 +45,7 @@ function purge(o){
   const err = h('p', { class:'err', role:'alert' });
   const yes = h('button', { type:'button', class:'btn danger', onclick:async () => {
     yes.disabled = true; err.textContent = '';
-    try { await AUTH.api.removeOutline(o.space, o.id); d.close(); }
+    try { await AUTH.api.removeOutline(o.space, o.id); OL_SYNC.forget(o.space, o.id); d.close(); }
     catch(e){ err.textContent = olExplain(e); yes.disabled = false; }
   } }, 'Удалить навсегда');
   const no = h('button', { type:'button', class:'btn', onclick:() => d.close() }, 'Отмена');

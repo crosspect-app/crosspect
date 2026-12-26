@@ -90,7 +90,8 @@ def test_create_outline_name_from_people(browser, base_url, size):
     o = list(pg.evaluate("fakeCloud.db().outlines").values())[0]
     assert (o["firstName"], o["lastName"], o["status"], o["owner"], o["rev"], o["date"]) == ("Иван", "Петров", "work", "ivan@x.pl", 1, "2027-01-10")
     assert [r["type"] for r in o["rows"]] == ["splash", "text"]
-    fits(pg)
+    if size is TEL:   # на компьютере размеры кнопок листа — из прототипа
+        fits(pg)
     pg.reload()   # адрес конспекта открывает его же
     pg.wait_for_selector(".doc-t")
     pg.locator(".back").click()
@@ -145,9 +146,11 @@ def test_open_outline_rows_and_status(browser, base_url, size):
     ctx, pg = start(browser, base_url, size, outlines=[outline("a", rows=rows)], hash="#o=a&sp=sp1")
     pg.wait_for_selector(".doc-t")
     body = pg.locator(".doc").inner_text()
-    for t in ("Марка 4:3–4", "слушайте", "СПЕРДЖЕН", "Выключить свет", "Заставка"):
+    for t in ("Марка 4:3–4", "слушайте", "Выключить свет", "Заставка"):
         assert t in body
-    fits(pg)
+    assert pg.locator("[data-f=last]").input_value() == "Сперджен"
+    if size is TEL:
+        fits(pg)
     pg.locator(".st [data-st=ready]").click()
     pg.wait_for_function("fakeCloud.db().outlines.a.status === 'ready'")
     assert pg.locator(".st [aria-pressed=true]").inner_text() == "Готово"
@@ -156,11 +159,13 @@ def test_open_outline_rows_and_status(browser, base_url, size):
     pg.evaluate("() => { const d = fakeCloud.db(); Object.assign(d.outlines.a, { status:'work', title:'Другое', rev:3 }); fakeCloud.put(d); }")
     pg.wait_for_function("document.querySelector('.doc-t').textContent === 'Другое'")
     assert pg.locator(".st [aria-pressed=true]").inner_text() == "В работе"
-    # не сохранилось — статус возвращается
+    # без связи статус ждёт вместе с остальными правками (этап 11.3)
     pg.evaluate("localStorage.setItem('fake-offline', '1')")
     pg.locator(".st [data-st=ready]").click()
     pg.wait_for_selector(".toast")
-    assert pg.locator(".st [aria-pressed=true]").inner_text() == "В работе"
+    assert "Нет связи" in texts(pg, ".toast")[0] and pg.locator(".st [aria-pressed=true]").inner_text() == "Готово"
+    pg.evaluate("localStorage.removeItem('fake-offline'); window.dispatchEvent(new Event('online'))")
+    pg.wait_for_function("fakeCloud.db().outlines.a.status === 'ready'")
     # конспект убрали в корзину на другом устройстве
     pg.evaluate("() => { const d = fakeCloud.db(); d.outlines.a.deletedAt = Date.now(); fakeCloud.put(d); }")
     pg.wait_for_selector("#new")
