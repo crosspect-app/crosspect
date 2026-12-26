@@ -326,7 +326,8 @@ def test_phone_header_button_is_icon_only(browser, base_url, sermon):
         wait_home(page)
         open_sermon(page, show_sermon(sermon), edit=False)
         page.wait_for_selector("#app .hd-show")
-        assert page.evaluate("getComputedStyle(document.querySelector('.hd-show span')).display") == "none"
+        assert page.evaluate("getComputedStyle(document.querySelector('.hd-show span:not(.ic)')).display") == "none"   # надпись скрыта
+        assert page.locator(".hd-show .ic svg").is_visible()   # значок виден: раньше тест смотрел на него и закреплял пустую кнопку
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     finally:
         ctx.close()
