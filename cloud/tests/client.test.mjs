@@ -33,11 +33,11 @@ after(async () => { await env.cleanup(); await Promise.all(apps.map(deleteApp));
 
 let n = 0;
 /* Как форма: приложение Firebase, вход Google (в эмуляторе — выдуманная учётка), API формы поверх */
-async function client(email) {
+async function client(email, localCache) {
   const app = initializeApp({ projectId: PROJECT, apiKey: 'fake-key' }, 'c' + (++n));
   apps.push(app);
   const auth = A.getAuth(app); A.connectAuthEmulator(auth, authUrl, { disableWarnings: true });
-  const db = F.getFirestore(app); F.connectFirestoreEmulator(db, fsHost, +fsPort);
+  const db = localCache ? F.initializeFirestore(app, { localCache }) : F.getFirestore(app); F.connectFirestoreEmulator(db, fsHost, +fsPort);
   if (email) await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(JSON.stringify({ sub: email, email, email_verified: true, name: email.split('@')[0] })));
   return createCloudAPI({ auth, db, A, F });
 }
@@ -1080,6 +1080,14 @@ describe('«Конспекты» (этап 11.2): запросы страниц�
     const sum = await raw('spaces/sp1/outlineSums/' + id);
     assert.deepEqual([sum.title, sum.status, sum.rev, 'rows' in sum], ['С телефона', 'ready', 4, false]);
     await assert.rejects(S.saveOutline('sp1', { ...o, rows: [{ id: 'x', type: 'text', text: 'я'.repeat(500000) }] }, 4), (e) => e.code === 'too-big');
+  });
+  test('пустой список открыт второй раз: база подтверждает, что он пуст (иначе страница пишет «Нет связи»)', async () => {
+    const c = await client('petr@x.pl', F.memoryLocalCache({ garbageCollector: F.memoryLruGarbageCollector() }));   // помнит прошлые ответы, как кеш в браузере
+    const confirmed = () => new Promise((res, rej) => {
+      const seen = [], t = setTimeout(() => { off(); rej(new Error('ответа базы нет, было: ' + JSON.stringify(seen))); }, 4000);
+      const off = c.watchOutlines('sp1', 'petr@x.pl', (list, m) => { seen.push([list.length, m.fromCache]); if (!m.fromCache){ clearTimeout(t); setTimeout(() => { off(); res(list); }); } }, rej);
+    });
+    for (let i = 0; i < 3; i++) assert.deepEqual(await confirmed(), []);
   });
   test('чужой: админ видит сводки всех, текст — только у «Готово», править не может; автор чужого не видит', async () => {
     const id = await S.createOutline('sp1', me('sem@x.pl'), draft({ title: 'Для админа' }));
