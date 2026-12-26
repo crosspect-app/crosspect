@@ -61,10 +61,11 @@ def test_nothing_moves_while_typing(browser, base_url, size):
     page.evaluate("setView('text')")
     page.wait_for_selector(".paper .rows")
     page.wait_for_timeout(300)
-    n = page.locator(".paper .ln").count()
-    assert n >= 6   # три слайда и текст под каждым
-    for i in (1, 3, 5):
-        press_steps(page, page.locator(".paper .ln .x").nth(i), "«Текст», строка %d" % (i + 1))
+    lines = page.locator(".paper .ln.t .x")
+    assert lines.count() == 3   # под каждым из трёх слайдов — свой текст
+    for i in range(3):
+        press_steps(page, lines.nth(i), "«Текст», абзац %d" % (i + 1))
+    press_steps(page, page.locator(".paper .ln[data-id=qt] .x"), "«Текст», цитата")
     assert not page.errors, page.errors
     ctx.close()
 

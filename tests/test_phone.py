@@ -355,12 +355,14 @@ def test_caret_is_kept_above_keyboard_and_below_header(browser, base_url, sermon
     page.evaluate("document.querySelector('.speech').style.marginTop = '700px'")   # поле внизу страницы
     last.scroll_into_view_if_needed()
     page.evaluate("window.scrollTo(0, 0)")
-    last.tap()                                                        # поле внизу списка, а окно «стало» 420 px (клавиатура)
+    last.tap()
+    page.keyboard.type("слово")                                       # поле внизу списка, а окно «стало» 420 px (клавиатура)
     page.evaluate("window.scrollTo(0, 0)")
     assert page.evaluate("revealCaret(420)") is True
-    bottom = page.evaluate("document.activeElement.getBoundingClientRect().bottom")
+    caret = """(() => { const r = getSelection().getRangeAt(0), q = r.getClientRects()[0]; return q || r.startContainer.getBoundingClientRect(); })()"""
+    bottom = page.evaluate(caret + ".bottom")
     assert bottom <= 420 - 12 + 1
-    top = page.evaluate("document.activeElement.getBoundingClientRect().top"), rect(page, ".topbar")["bottom"]
+    top = page.evaluate(caret + ".top"), rect(page, ".topbar")["bottom"]
     assert top[0] >= top[1] - 1                                       # не под липкой шапкой
     assert page.evaluate("parseFloat(getComputedStyle(document.activeElement).scrollMarginTop)") >= rect(page, ".topbar")["height"]
     ctx.close()

@@ -114,7 +114,7 @@ def test_text_view_and_pdf_show_full_name(page, sermon):
     assert "— Клайв Льюис, Просто христианство" in page.inner_text("#print-op")
     page.evaluate("setView('text')")
     page.wait_for_selector(".paper .ln")
-    assert "Клайв Льюис, Просто христианство" in page.inner_text(".paper .rows")
+    assert page.evaluate("[...document.querySelectorAll('.paper .nm input')].map(i => i.value)") == ["Клайв", "Льюис"] and "Просто христианство" in page.inner_text(".paper .rows")
     assert not page.errors, page.errors
 
 
