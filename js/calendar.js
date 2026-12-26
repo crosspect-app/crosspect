@@ -54,6 +54,7 @@ function calPlace(){
   calEl.style.left = Math.max(8, Math.min(innerWidth - calEl.offsetWidth - 8, r.left)) + 'px';
   calEl.style.top = Math.max(top + 8, below + hgt <= bottom - 8 ? below : Math.min(bottom - hgt - 8, r.top - hgt - 8)) + 'px';
 }
+document.addEventListener('pointerdown', e => { if (calEl && !calEl.contains(e.target) && !(calEl._at && calEl._at.contains(e.target))) closeCalendar(); }, true);   // касание мимо
 window.addEventListener('resize', calPlace);
 if (window.visualViewport) visualViewport.addEventListener('resize', calPlace);
 function calShow(el, anchor){
@@ -62,10 +63,6 @@ function calShow(el, anchor){
   calEl = el; el._at = anchor;
   (anchor.closest('dialog') || document.body).append(el);   // окно <dialog> лежит поверх страницы: календарь — внутри него
   calPlace();
-  setTimeout(() => {
-    const away = e => { if (calEl !== el){ document.removeEventListener('pointerdown', away, true); return; } if (!el.contains(e.target) && !anchor.contains(e.target)){ closeCalendar(); document.removeEventListener('pointerdown', away, true); } };
-    document.addEventListener('pointerdown', away, true);
-  }, 0);
 }
 /* Кнопки выбора даты под anchor; «Другая дата…» — на их месте календарь */
 function datePop(anchor, value, pick){
