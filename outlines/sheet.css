@@ -182,7 +182,7 @@ html[data-cols="1"] :where(.cols) .plan{display:none!important}
 :where(.cols) .mine .lst>*{display:block;padding:11px 14px;margin-bottom:4px}
 :where(.cols) .mine b{display:block;font-weight:600;color:var(--ink)}:where(.cols) .mine .lst span{font-size:14px}:where(.cols) .mine .lst span+span{white-space:nowrap}:where(.cols) .mine .lst .ready{color:var(--ok);font-weight:600}
 :where(.cols) .plan .lst>*{display:flex;gap:10px;padding:9px 12px}
-:where(.cols) .plan i{flex:none;min-width:16px;font-style:normal;font-variant-numeric:tabular-nums;opacity:.8}
+:where(.cols) .plan .lst i{flex:none;min-width:16px;font-style:normal;font-variant-numeric:tabular-nums;opacity:.8}
 :where(.cols) .plan .lst span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 :where(.cols) .pan .lst>.on{background:var(--pl);color:var(--ink)}
 @media (hover:hover){:where(.cols) .pan .lst>:hover:not(.on),:where(.cols) .pnh .icon:hover{background:var(--hov)}}

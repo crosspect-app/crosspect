@@ -10,7 +10,7 @@
      rich: true                    Ж, К, Ч, маркер и заглавные: у строк рядом с text — m (ol-rich.js)
      onChange(o)                   может вернуть строки, если документ сам что-то достроил; onCur(id) — курсор перешёл в строку
      step(ключ), undo(), redo()    история — общая с формой: step зовётся до правки, ключ одинаковый — тот же шаг
-     cut(строка, i, on), reset(строка), fixed(строка)   Писание: деление перед стихом i (по порядку), «Сбросить правки», есть ли правки (этап 11.7)
+     cut(строка, i, on), reset(строка), fixed(строка)   Писание: деление перед стихом i (по порядку), «Сбросить правки», есть ли правки (этап 11.7); plain(строка) — текст острова
      bible { load, fill, lastTr, setTr }, keep(id), file(id, файл), pack / unpack, who(), wide()
    У строк оттуда бывают: cx — готовый HTML, строку целиком показать текстом нельзя (остров); of, k, vs — часть отрывка; extra — мелкие подписи.
    Стих там — отдельное поле внутри острова (.y, data-y — номер по порядку): номера и соседние стихи правка задеть не может.
@@ -61,8 +61,8 @@ const OL_EDITOR = (() => {
     const all = kin(id), vs = all[0].verses.slice(); vs[i] = Object.assign({}, vs[i], x.text.trim() ? x : { text:'', m:'' });
     setRows(rows().map(r => all.includes(r) ? Object.assign({}, r, { verses:vs }) : r)); all.forEach(r => sync(r.id));
   }
-  const paintFix = r => { const n = !r.k && el(r.id), b = n && n.querySelector('.rs'); if (b) b.hidden = !ctx.fixed(r); };
-  const yDone = id => { changed(); if (row(id)) kin(id).forEach(paintFix); };
+  const paintFix = (r, n) => { const b = !r.k && (n || el(r.id)).querySelector('.rs'); if (b) b.hidden = !ctx.fixed(r); };
+  const yDone = id => { changed(); if (row(id)) kin(id).forEach(r => paintFix(r)); };
   /* Стих поменяли не с клавиатуры: само поле остаётся, иначе на телефоне закроется клавиатура */
   function putY(y, x, a, b){
     snap(); grp = null; setY(y.id, y.i, x);
@@ -201,9 +201,9 @@ const OL_EDITOR = (() => {
       const c = cls(r, rows()[j + 1]); if (n.className !== c) n.className = c;
       const lock = mine && isle(r) ? 'false' : null;
       if (n.getAttribute('contenteditable') !== lock) lock ? n.setAttribute('contenteditable', lock) : n.removeAttribute('contenteditable');
-      if (mine && ctx.fixed && r.type === 'scripture') paintFix(r);
       const want = p.nextSibling;
       if (want !== n) R.insertBefore(n, want);
+      if (mine && ctx.fixed && r.type === 'scripture') paintFix(r, n);
       p = n;
     }
     kids().forEach(n => { if (!used.has(n)) n.remove(); });
@@ -582,7 +582,7 @@ const OL_EDITOR = (() => {
     q = trim(q);
     const pt = rows().slice(q.a.i, q.b.i + 1).map((r, k, a) => isTxt(r) ? Object.assign({}, r, part(r, k ? 0 : q.a.off, k === a.length - 1 ? q.b.off : undefined)) : r);
     if (pt.length < 2) return false;
-    e.clipboardData.setData('text/plain', pt.map(r => r.type === 'splash' ? '' : r.cx !== undefined ? r.plain || '' : r.type === 'scripture' ? (r.k ? [] : [olRef(r)]).concat((r.vs ? r.verses.slice(r.vs[0], r.vs[1]) : r.verses).map(v => v.text)).join('\n') : [r.text, [r.first, r.last].filter(Boolean).join(' '), r.url].filter(Boolean).join('\n')).filter((s, i) => s || pt[i].type === 'text').join('\n'));
+    e.clipboardData.setData('text/plain', pt.map(r => r.type === 'splash' ? '' : r.cx !== undefined ? ctx.plain(r) : r.type === 'scripture' ? (r.k ? [] : [olRef(r)]).concat((r.vs ? r.verses.slice(r.vs[0], r.vs[1]) : r.verses).map(v => v.text)).join('\n') : [r.text, [r.first, r.last].filter(Boolean).join(' '), r.url].filter(Boolean).join('\n')).filter((s, i) => s || pt[i].type === 'text').join('\n'));
     e.clipboardData.setData('application/x-crosspect-rows', JSON.stringify({ id:ctx.id, rows:ctx.pack ? ctx.pack(pt) : pt }));
     e.preventDefault();
     return true;

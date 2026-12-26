@@ -96,6 +96,7 @@ const TX_CTX = {
   keep:id => !!blockById(id) && !TX_ROWS.fresh.has(id),
   pack:txPack, unpack:txUnpack,
   cut:(r, i, on) => txScrEdit(r, b => txCut(b, i, on)), reset:r => txScrEdit(r, txReset), fixed:r => txFixed(blockById(srcId(r.id))),
+  plain:r => { const b = blockById(r.id); return !b ? '' : b.type === 'scripture' ? slideText(b) : plain(b.text); },
   async file(id, f){
     const b = blockById(id); if (!b) return;
     const pics = picLayers(b).filter(l => l.kind === 'pic');

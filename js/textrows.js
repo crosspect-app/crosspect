@@ -63,7 +63,7 @@ function txRow(b, u){
     case 'note': return Object.assign(r, { text:S(b.text) });
     case 'scripture': {
       const it = txScr(b);
-      if (!it) return Object.assign(r, { cx:txScrView(b), nm:b.items.filter(x => x.kind === 'scripture').map(x => (x.ref || refString(x) || '').trim()).filter(Boolean).join(' · ') || OL_KINDS.scripture, plain:slideText(b), verses:txVerses(b).map(txVerse) });
+      if (!it) return Object.assign(r, { cx:txScrView(b), nm:b.items.filter(x => x.kind === 'scripture').map(x => (x.ref || refString(x) || '').trim()).filter(Boolean).join(' · ') || OL_KINDS.scripture, verses:txVerses(b).map(txVerse) });
       const has = it.verses.some(v => v.orig || plain(v.text).trim());
       Object.assign(r, { lang:it.lang, book:it.book, chapter:it.chapter, sel:it.sel.slice(), verses:has ? it.verses.map(txVerse) : [] });
       if (u._part){ const st = partStarts(b), k = u._part.k; Object.assign(r, { of:b.id, k, vs:[st[k], k + 1 < st.length ? st[k + 1] : it.verses.length], nm:olRef(Object.assign({}, r, { sel:u.items[0].sel })) }); }
@@ -73,7 +73,7 @@ function txRow(b, u){
       const p = txThesis(b);
       if (p) return Object.assign(r, richParse(p.html));
       const one = plain(b.text).replace(/\s+/g, ' ').trim();
-      return Object.assign(r, { cx:(b.parts || []).map(q => q.kind === 'line' ? '<hr>' : plain(q.html).trim() ? '<p class="tx">' + sanitize(q.html) + '</p>' : '').join(''), lb:OL_KINDS.thesis, nm:one || OL_KINDS.thesis, plain:plain(b.text) });
+      return Object.assign(r, { cx:(b.parts || []).map(q => q.kind === 'line' ? '<hr>' : plain(q.html).trim() ? '<p class="tx">' + sanitize(q.html) + '</p>' : '').join(''), lb:OL_KINDS.thesis, nm:one || OL_KINDS.thesis });
     }
     case 'quote': return extra([b.caption]) && Object.assign(r, richParse(b.text), { first:S(b.first), last:S(b.last) });
     case 'image': {
