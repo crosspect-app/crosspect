@@ -32,7 +32,7 @@ const psSpan = (w, pos) => pos === 1 ? [[w, -1], [w, 0], [w, 1]] : [[w, pos]];
 function psToWest(idx, c, v){
   if (lxxPsalms(idx)){
     const j = PS_JOINS.find(r => r[0] === c && v >= r[1] && v <= r[2]);
-    if (j) return [[j[3], j[4] + (v - j[1]) - (c === 9 ? 1 : 0)]];   // 9:1 — надписание
+    if (j) return [[j[3], j[4] + (v - j[1]) - (j[3] === 9 ? 1 : 0)]];   // 9:1 — надписание; с 9:22 начинается западный 10-й, у него надписания нет
     const w = psWest(c), k = titleShift(idx, c, w);
     return k ? [[w, v - k]] : psSpan(w, v);
   }

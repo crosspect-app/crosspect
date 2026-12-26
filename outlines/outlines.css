@@ -144,9 +144,9 @@ html.ed .menu{position:absolute}
 .ln{margin:0 0 12px}
 .cap{height:0;overflow:hidden}
 .x{flex:1;min-height:36px;padding:3px 0;outline:0;font-size:18px;line-height:30px;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
-.x.e::before{content:attr(data-ph);float:left;height:0;color:var(--bmut);pointer-events:none}
+.x.e::before{content:attr(data-ph);float:left;max-width:100%;height:30px;margin-bottom:-30px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--bmut);pointer-events:none}   /* места не занимает: курсор — в начале строки */
 .ti .x{font-size:clamp(26px,6vw,38px);line-height:1.2;font-weight:700;letter-spacing:-.02em}
-.ti .x.e::before{color:var(--mut)}
+.ti .x.e::before{height:1.2em;margin-bottom:-1.2em;color:var(--mut)}
 .sub{color:var(--mut);font-size:15px;margin:2px 0 26px}
 .dt{position:relative;cursor:pointer;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;color:var(--ink)}
 .dt input{position:absolute;left:0;top:-10px;width:100%;height:calc(100% + 20px);opacity:0;border:0;padding:0;font-size:16px;cursor:pointer}
@@ -244,6 +244,7 @@ span.fix{padding-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowr
   .foot .btn{flex:1 1 auto;min-height:46px}
 
   /* конспект */
+  html.ed .toast{bottom:auto;top:calc(var(--vt,0px) + 60px + env(safe-area-inset-top))}   /* внизу — клавиатура */
   html.ed .hd{gap:2px;padding-left:max(8px, env(safe-area-inset-left));padding-right:max(8px, env(safe-area-inset-right));padding-top:max(6px, env(safe-area-inset-top))}
   html.ed .hd .back{margin-left:0;width:36px}
   html.ed .hd .icon,.ok{width:36px}
@@ -260,4 +261,5 @@ span.fix{padding-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowr
   .pl{font-size:17px}.pl button,.pl span{padding-left:12px}.pl button+button{padding-right:9px}
   .bar .trb{padding:0 11px}.lgs button{padding:0 6px;min-width:34px}
 }
+@media (max-width:359px){.st button{padding:0 7px;font-size:14px}}
 @media (prefers-reduced-motion:reduce){.st::before,.st button{transition:none}.st::before,.v p.new,.ok *,.ok.dn{animation:none!important}}

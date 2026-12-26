@@ -78,7 +78,7 @@ const OL_SYNC = (() => {
   }
   async function open(space, id, hooks){
     let s = live.get(sid(space, id));
-    if (!s) s = make(space, id, (await drafts(space, id))[0]);
+    if (!s){ const d = (await drafts(space, id))[0]; s = live.get(sid(space, id)) || make(space, id, d); }   // пока читали черновики, flushAll мог начать сеанс сам
     s.hooks = hooks;
     await PICS.pending(s);
     if ((s.dirty && !s.conf) || need(s).length) schedule(s, 0);
@@ -210,9 +210,9 @@ const OL_SYNC = (() => {
       return h('div', { class:'ver' }, h('b', { text:name }), h('span', { class:'ver-at', text:when(at) }), h('p', { text:(o.title !== other.title ? o.title + '\n' : '') + line(o) }), b);
     };
     const on = () => { s.base = s.conf.rev; s.baseC = theirs; s.conf = null; s.sent = []; };
-    const d = openDialog('Конспект изменён на\u00a0двух устройствах', h('p', { text:'Вторая версия сохранится отдельным конспектом.' }),
-      card('Это устройство', mine, s.at, theirs, () => { on(); s.dirty = true; writeDraft(s); state(s, 'busy'); schedule(s, 0); }),
-      card('Другое устройство', theirs, s.conf.updatedAt, mine, () => { on(); s.o = theirs; s.dirty = false; show(s); settle(s); }), err);
+    const d = openDialog('У\u00a0конспекта две версии', h('p', { text:'Его правили и\u00a0на другом устройстве или в\u00a0другой вкладке. Вторая версия сохранится отдельным конспектом.' }),
+      card('Эта версия', mine, s.at, theirs, () => { on(); s.dirty = true; writeDraft(s); state(s, 'busy'); schedule(s, 0); }),
+      card('Другая версия', theirs, s.conf.updatedAt, mine, () => { on(); s.o = theirs; s.dirty = false; show(s); settle(s); }), err);
     d.classList.add('two-v');
   }
   const rowText = r => r.type === 'scripture' ? olRef(r) : [r.text, r.first, r.last, r.url, r.file].filter(Boolean).join(' ');

@@ -15,7 +15,7 @@
 | `docs/arch/tests.md` | Запуск тестов, что проверяет каждый файл `tests/` | Перед коммитом и когда пишешь новый тест |
 | `docs/arch/cloud.md` | `cloud/`: правила Firestore, их тесты, ночная копия, скрипты, CI | Трогаешь `cloud/` или правила базы |
 | `docs/arch/bible.md` | Библия (20.7): `bible/`, данные, вход, чтение | Библия |
-| `docs/arch/outlines.md` | «Конспекты» (11.2): `outlines/`, модель, права | Конспекты |
+| `docs/arch/outlines.md` | «Конспекты»: `outlines/`, лист, права | Конспекты |
 
 ## Стек
 - Сайт без сборки: [`index.html`](index.html), [`css/style.css`](css/style.css) и модули [`js/*.js`](js). Сторонних библиотек нет. Облако — [`cloud/`](cloud), см. `docs/arch/cloud.md`.
