@@ -1623,8 +1623,8 @@ describe('фон заставки серий (этап 10.9.3)', () => {
   });
 });
 
-// ---------- «Конспекты» и роль «Проповедник» (этап 11.2) ----------
-describe('«Конспекты» и проповедник (этап 11.2)', () => {
+// ---------- роль «Проповедник» и прежние «Конспекты» (этапы 11.2 и 11.8) ----------
+describe('проповедник и прежние «Конспекты» (этапы 11.2 и 11.8)', () => {
   // sem и pavel — проповедники в sw (sem — ещё и в closed); op — оператор sw с почтой
   const who = (n) => env.authenticatedContext(n, { email: n + '@example.com', email_verified: true }).firestore();
   const mail = (n) => n + '@example.com';
@@ -1659,33 +1659,122 @@ describe('«Конспекты» и проповедник (этап 11.2)', () 
     });
   });
 
-  test('проповедник: презентации, сводки, люди, настройки и чужое пространство закрыты', async () => {
+  /* Проповедь и её сводка одной записью, как пишет форма */
+  const S1 = (n, extra = {}) => ({ ...newSermon('ivan'), meta: { title: 'Сеятель', date: '2026-12-27', firstName: 'Семён', lastName: 'П' }, owner: mail(n), createdBy: mail(n), updatedBy: mail(n), ...extra });
+  const smOf = (d) => ({ title: d.meta.title, date: d.meta.date, firstName: d.meta.firstName, lastName: d.meta.lastName, status: d.status, owner: d.owner, updatedAt: d.updatedAt, updatedBy: d.updatedBy, lock: d.lock || null, slides: 0, refs: '',
+    ...(d.deletedAt ? { deletedAt: d.deletedAt, deletedBy: d.deletedBy } : {}) });
+  const putS = (db, id, d, s = 'sw') => { const b = writeBatch(db); b.set(sermon(db, s, id), d); b.set(doc(db, 'spaces', s, 'summaries', id), smOf(d)); return b.commit(); };
+  const seedS = (id, d, s = 'sw') => env.withSecurityRulesDisabled((ctx) => putS(ctx.firestore(), id, d, s));
+  const old = (n, extra = {}) => S1(n, { createdAt: minutesAgo(60), updatedAt: minutesAgo(60), ...extra });
+  const lockOf = (n, at = serverTimestamp()) => ({ email: mail(n), name: n, at, beat: serverTimestamp() });
+
+  test('проповедник не видит чужого: проповеди, сводки, люди, другие пространства', async () => {
     const db = who('sem');
     for (const s of ['sw', 'closed']) {
       await assertFails(getDoc(sermon(db, s, 'ivan1')));
       await assertFails(getDocs(collection(db, 'spaces', s, 'sermons')));
-      await assertFails(getDocs(query(collection(db, 'spaces', s, 'sermons'), where('owner', '==', mail('sem')))));
+      await assertFails(getDocs(collection(db, 'spaces', s, 'summaries')));
       await assertFails(getDocs(collection(db, 'spaces', s, 'members')));
     }
+    await assertFails(getDocs(query(collection(db, 'spaces', 'sw', 'summaries'), where('owner', '==', PEOPLE.ivan))));
     await assertFails(getDoc(doc(db, 'spaces', 'sw', 'summaries', 'ivan1')));
-    await assertFails(getDocs(query(collection(db, 'spaces', 'sw', 'summaries'), where('owner', '==', mail('sem')))));
     await assertFails(getDoc(doc(db, 'spaces', 'sw', 'members', PEOPLE.ivan)));
-    await assertFails(getDoc(doc(db, 'spaces', 'sw', 'config', 'slides')));
     await assertFails(getDoc(doc(db, 'spaces', 'sw', 'sermons', 'ivan1', 'editor', 'state')));
+    await assertFails(getDoc(doc(db, 'spaces', 'sw', 'config', 'operators')));
     await assertFails(getDoc(doc(db, 'spaces', 'other')));
     await assertFails(getDocs(collection(db, 'spaces')));
-    await assertSucceeds(getDoc(doc(db, 'spaces', 'sw')));   // название — чтобы выбрать пространство
+    await assertSucceeds(getDoc(doc(db, 'spaces', 'sw')));
     await assertSucceeds(getDoc(doc(db, 'spaces', 'sw', 'members', mail('sem'))));   // имя и фамилия — своя запись
     await assertSucceeds(getDocs(query(collectionGroup(db, 'members'), where('email', '==', mail('sem')))));
+    // без этого не показать превью слайдов
+    await assertSucceeds(getDoc(doc(db, 'spaces', 'sw', 'config', 'slides')));
+    await assertSucceeds(getDoc(doc(db, 'spaces', 'sw', 'config', 'series')));
+    await assertSucceeds(getDocs(query(collection(db, 'spaces', 'sw', 'summaries'), where('owner', '==', mail('sem')))));
   });
-  test('проповедник не пишет презентации, ссылки, настройки и людей', async () => {
+  test('проповедник создаёт свой конспект — и только свой', async () => {
     const db = who('sem');
-    await assertFails(setDoc(sermon(db, 'sw', 'n1'), { ...newSermon('ivan'), owner: mail('sem'), createdBy: mail('sem'), updatedBy: mail('sem') }));
-    await assertFails(updateDoc(sermon(db, 'sw', 'ivan1'), { 'meta.title': 'x', updatedAt: serverTimestamp(), updatedBy: mail('sem') }));
-    await assertFails(deleteDoc(sermon(db, 'sw', 'ivan1')));
-    await assertFails(setDoc(doc(db, 'shares', 'z'.repeat(24)), { spaceId: 'sw', sermonId: 'ivan1', sermon: {}, createdBy: mail('sem'), updatedAt: serverTimestamp() }));
-    await assertFails(setDoc(doc(db, 'spaces', 'sw', 'config', 'slides'), { slides: {}, updatedAt: serverTimestamp(), updatedBy: mail('sem') }));
-    await assertFails(setDoc(doc(db, 'spaces', 'sw', 'members', 'new@example.com'), { email: 'new@example.com', role: 'speaker', addedBy: mail('sem'), addedAt: serverTimestamp() }));
+    await assertSucceeds(putS(db, 'n1', S1('sem')));
+    await assertSucceeds(putS(db, 'n2', S1('sem', { status: 'submitted', lock: lockOf('sem') })));
+    await assertSucceeds(getDoc(sermon(db, 'sw', 'n1')));
+    await assertFails(putS(db, 'n3', S1('sem', { owner: PEOPLE.ivan })));
+    await assertFails(putS(db, 'n3', S1('sem', { owner: '' })));
+    await assertFails(putS(db, 'n3', S1('sem', { status: 'work' })));
+    await assertFails(putS(db, 'n3', S1('sem'), 'fast'));          // не его пространство
+    await assertFails(putS(who('op'), 'n3', S1('op')));             // оператор
+    await assertFails(getDoc(sermon(who('pavel'), 'sw', 'n1')));
+    for (const x of [as('ed'), as('admin'), as('ivan')]) await assertSucceeds(getDoc(sermon(x, 'sw', 'n1')));
+  });
+  test('проповедник правит свой под замком, чужим замком и чужим конспектом — нет', async () => {
+    await seedS('mine', old('sem')); await seedS('pav', old('pavel'));
+    const db = who('sem'), m = mail('sem');
+    const write = (x, id, by, upd) => runTransaction(x, async (tx) => {
+      const d = { ...old(by === m ? 'sem' : 'pavel'), ...upd };
+      tx.update(sermon(x, 'sw', id), upd);
+      tx.set(doc(x, 'spaces', 'sw', 'summaries', id), smOf(d));
+    });
+    await assertSucceeds(updateDoc(sermon(db, 'sw', 'mine'), { lock: lockOf('sem') }));
+    await assertSucceeds(updateDoc(sermon(db, 'sw', 'mine'), { 'lock.beat': serverTimestamp() }));
+    await assertSucceeds(updateDoc(sermon(db, 'sw', 'mine'), { blocks: [{ id: 'b', type: 'splash', speech: 'Новый текст' }], status: 'submitted', updatedAt: serverTimestamp(), updatedBy: m, 'lock.beat': serverTimestamp() }));
+    await assertFails(updateDoc(sermon(db, 'sw', 'mine'), { status: 'ready', updatedAt: serverTimestamp(), updatedBy: m }));
+    await assertFails(updateDoc(sermon(db, 'sw', 'mine'), { owner: PEOPLE.ivan, updatedAt: serverTimestamp(), updatedBy: m }));
+    for (const id of ['pav', 'ivan1']) {
+      await assertFails(updateDoc(sermon(db, 'sw', id), { 'meta.title': 'x', updatedAt: serverTimestamp(), updatedBy: m }));
+      await assertFails(updateDoc(sermon(db, 'sw', id), { lock: lockOf('sem') }));
+    }
+    await seedS('held', old('sem', { lock: { email: PEOPLE.ed, name: 'Ред', at: minutesAgo(2), beat: minutesAgo(1) } }));
+    await assertFails(updateDoc(sermon(db, 'sw', 'held'), { lock: lockOf('sem') }));
+    await assertFails(updateDoc(sermon(db, 'sw', 'held'), { 'meta.title': 'x', updatedAt: serverTimestamp(), updatedBy: m }));
+    // правка вместе со сводкой, как пишет форма
+    await seedS('two', old('sem'));
+    await assertSucceeds(write(db, 'two', m, { updatedAt: serverTimestamp(), updatedBy: m, lock: lockOf('sem') }));
+  });
+  test('корзина проповедника: убрать, вернуть, стереть — только своё; в корзине не правится', async () => {
+    await seedS('mine', old('sem')); await seedS('pav', old('pavel'));
+    const db = who('sem'), m = mail('sem');
+    for (const id of ['pav', 'ivan1']) await assertFails(updateDoc(sermon(db, 'sw', id), { deletedAt: serverTimestamp(), deletedBy: m }));
+    await assertFails(deleteDoc(sermon(db, 'sw', 'mine')));          // насовсем — только из корзины
+    const inTrash = old('sem', { deletedAt: serverTimestamp(), deletedBy: m });
+    const b = writeBatch(db); b.update(sermon(db, 'sw', 'mine'), { deletedAt: serverTimestamp(), deletedBy: m }); b.set(doc(db, 'spaces', 'sw', 'summaries', 'mine'), smOf(inTrash));
+    await assertSucceeds(b.commit());
+    await assertFails(updateDoc(sermon(db, 'sw', 'mine'), { 'meta.title': 'x', updatedAt: serverTimestamp(), updatedBy: m }));
+    await assertSucceeds(updateDoc(sermon(db, 'sw', 'mine'), { deletedAt: deleteField(), deletedBy: deleteField() }));
+    await assertSucceeds(updateDoc(sermon(db, 'sw', 'mine'), { deletedAt: serverTimestamp(), deletedBy: m }));
+    const g = writeBatch(db); g.delete(doc(db, 'spaces', 'sw', 'sermons', 'mine', 'editor', 'state')); g.delete(doc(db, 'spaces', 'sw', 'summaries', 'mine')); g.delete(sermon(db, 'sw', 'mine'));
+    await assertSucceeds(g.commit());
+    await assertFails(deleteDoc(doc(db, 'spaces', 'sw', 'summaries', 'ivan1')));
+  });
+  test('картинки слайдов и история проповедника — у своего конспекта; отметки редактора — только прочитать', async () => {
+    await seedS('mine', old('sem')); await seedS('pav', old('pavel'));
+    const db = who('sem'), m = mail('sem');
+    const P = (x, id, n = 'p1') => doc(x, 'spaces', 'sw', 'sermons', id, 'slideImages', n), pic = () => ({ ...image(), updatedBy: m });
+    await assertSucceeds(setDoc(P(db, 'mine'), pic()));
+    await assertSucceeds(getDoc(P(db, 'mine'))); await assertFails(getDoc(P(who('pavel'), 'mine')));
+    await assertFails(setDoc(P(db, 'pav'), pic())); await assertFails(setDoc(P(db, 'ivan1'), pic()));
+    await assertSucceeds(deleteDoc(P(db, 'mine')));
+    const V = (x, id) => doc(x, 'spaces', 'sw', 'sermons', id, 'versions', 'v1');
+    const ver = { v: 2, meta: {}, settings: {}, blocks: [], status: 'draft', savedAt: serverTimestamp(), savedBy: m, name: 'Семён' };
+    await assertSucceeds(setDoc(V(db, 'mine'), ver)); await assertSucceeds(getDoc(V(db, 'mine')));
+    await assertFails(setDoc(V(db, 'ivan1'), ver)); await assertFails(getDoc(V(who('pavel'), 'mine')));
+    const E = doc(db, 'spaces', 'sw', 'sermons', 'mine', 'editor', 'state');
+    await assertSucceeds(getDoc(E));
+    await assertFails(setDoc(E, { flags: {}, updatedAt: serverTimestamp(), updatedBy: m }));
+  });
+  test('ссылка оператора: проповедник её не делает, но правки в неё уходят и вместе с конспектом она гаснет', async () => {
+    await seedS('mine', old('sem'));
+    const db = who('sem'), m = mail('sem'), K = (x, k) => doc(x, 'shares', k.repeat(24)), snap = (id, by) => ({ spaceId: 'sw', sermonId: id, sermon: {}, createdBy: by, updatedAt: serverTimestamp() });
+    await assertFails(setDoc(K(db, 'z'), snap('mine', m)));
+    await assertFails(setDoc(K(db, 'z'), snap('ivan1', m)));
+    await assertSucceeds(setDoc(K(as('ed'), 'z'), snap('mine', PEOPLE.ed)));
+    await assertSucceeds(updateDoc(K(db, 'z'), { sermon: { a: 1 }, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(K(db, 'k'), { sermon: { a: 1 }, updatedAt: serverTimestamp() }));
+    await assertFails(deleteDoc(K(db, 'k')));
+    await assertSucceeds(deleteDoc(K(db, 'z')));
+  });
+  test('проповедник не меняет настройки, серии и людей', async () => {
+    const db = who('sem'), m = mail('sem');
+    for (const c of ['slides', 'series']) await assertFails(setDoc(doc(db, 'spaces', 'sw', 'config', c), { [c]: {}, updatedAt: serverTimestamp(), updatedBy: m }));
+    await assertFails(setDoc(doc(db, 'spaces', 'sw', 'seriesImages', 'x1'), { ...image(), updatedBy: m }));
+    await assertFails(setDoc(doc(db, 'spaces', 'sw', 'members', 'new@example.com'), { email: 'new@example.com', role: 'speaker', addedBy: m, addedAt: serverTimestamp() }));
   });
   test('роль себе не повысить: у своей записи проповедник меняет только «последний вход»', async () => {
     const mine = (db) => doc(db, 'spaces', 'sw', 'members', mail('sem'));
@@ -1707,26 +1796,30 @@ describe('«Конспекты» и проповедник (этап 11.2)', () 
     await assertFails(setDoc(doc(as('ed'), 'spaces', 'sw', 'members', 'n4@example.com'), { email: 'n4@example.com', role: 'boss', addedBy: PEOPLE.ed, addedAt: serverTimestamp() }));
   });
 
-  test('создать: проповедник, автор, редактор, админ — себе; оператор, чужой и гость — нет', async () => {
-    await assertSucceeds(put(who('sem'), 'n1', fresh('sem')));
-    for (const n of ['ivan', 'ed', 'admin']) await assertSucceeds(put(as(n), 'n-' + n, fresh(n)));
-    await assertFails(put(who('op'), 'n2', fresh('op')));
-    await assertFails(put(as('stranger'), 'n3', fresh('stranger')));
-    await assertFails(put(anon(), 'n4', fresh('sem')));
-    await assertFails(put(who('sem'), 'n5', fresh('sem'), {}, 'fast'));   // не его пространство
-    await assertFails(put(who('sem'), 'n6', fresh('pavel')));             // от чужого имени
-    await assertFails(put(as('admin'), 'n7', fresh('sem')));
+  test('новых прежних конспектов больше нет ни у кого (этап 11.8)', async () => {
+    await assertFails(put(who('sem'), 'n1', fresh('sem')));
+    for (const n of ['ivan', 'ed', 'admin']) await assertFails(put(as(n), 'n-' + n, fresh(n)));
   });
-  test('создать: поля, заставка, время и сводка проверяются', async () => {
-    const db = who('sem'), bad = (extra, sum) => assertFails(put(db, 'x1', fresh('sem', extra), sum));
-    await bad({ title: '' }); await bad({ title: 'я'.repeat(301) }); await bad({ date: '' }); await bad({ date: '27.12.2026' });
-    await bad({ status: 'done' }); await bad({ rev: 5 }); await bad({ extra: 1 }); await bad({ deletedAt: serverTimestamp() });
-    await bad({ rows: [] }); await bad({ rows: [{ id: 'a', type: 'text' }] }); await bad({ rows: 'текст' }); await bad({ rows: ['splash'] });
-    await bad({ createdAt: minutesAgo(5) }); await bad({ updatedAt: minutesAgo(5) });
-    await bad({}, { title: 'Другое' }); await bad({}, { status: 'ready' }); await bad({}, { rows: [1] }); await bad({}, { owner: PEOPLE.ivan });
-    await assertFails(setDoc(O(db, 'x1'), fresh('sem')));                  // конспект без сводки
-    await assertFails(setDoc(SUM(db, 'x1'), sumOf(fresh('sem'))));         // сводка без конспекта
-    await assertSucceeds(put(db, 'x1', fresh('sem', { status: 'ready' })));
+  test('перенос: пометку ставит владелец, один раз, вместе со сводкой; содержимое не меняется', async () => {
+    const db = who('sem');
+    const mark = (x, id, d, extra = {}, sum = {}) => { const b = writeBatch(x); b.update(O(x, id), { movedTo: 'm-ol-' + id, rev: d.rev + 1, ...extra }); b.set(SUM(x, id), { ...sumOf(d), movedTo: 'm-ol-' + id, rev: d.rev + 1, ...sum }); return b.commit(); };
+    for (const x of [who('pavel'), as('ed'), as('admin'), as('ivan'), who('op'), anon()]) await assertFails(mark(x, 'w', W));
+    await assertFails(mark(db, 'w', W, { title: 'x' }, { title: 'x' }));
+    await assertFails(mark(db, 'w', W, { rows: [] }));
+    await assertFails(mark(db, 'w', W, { rev: 1 }, { rev: 1 }));
+    await assertFails(mark(db, 'w', W, { movedTo: '' }, { movedTo: '' }));
+    await assertFails(mark(db, 'w', W, {}, { movedTo: 'другой' }));
+    await assertFails(updateDoc(O(db, 'w'), { movedTo: 'm', rev: 2 }));      // без сводки
+    await assertSucceeds(mark(db, 'w', W));
+    await assertSucceeds(mark(db, 't', T));                                   // и в корзине
+    await assertFails(mark(db, 'w', { ...W, rev: 2 }));                       // второй раз
+    // старая открытая страница в перенесённый конспект уже ничего не запишет
+    const moved = { ...W, rev: 2, movedTo: 'm-ol-w' };
+    await assertFails(edit2(db, 'w', moved, { title: 'Старая вкладка' }));
+    const b = writeBatch(db); b.update(O(db, 'w'), { title: 'Старая вкладка', rev: 3, updatedAt: serverTimestamp() }); b.set(SUM(db, 'w'), { ...sumOf(W), title: 'Старая вкладка', rev: 3, updatedAt: serverTimestamp() });
+    await assertFails(b.commit());
+    await assertFails(move(db, 'w', { deletedAt: serverTimestamp(), rev: 3 }, { ...sumOf(moved), deletedAt: serverTimestamp(), rev: 3 }));
+    await assertSucceeds(getDoc(O(db, 'w'))); await assertSucceeds(getDoc(IMG(db, 'w', 'p1')));
   });
 
   test('читать: своё — всегда; чужое «В работе» и чужое в корзине — никто; «Готово» — только редактор и админ', async () => {

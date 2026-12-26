@@ -1030,17 +1030,22 @@ describe('пространства, люди и серии (этап 10)', () =>
   });
 });
 
-describe('«Конспекты» (этап 11.2): запросы страницы проходят правила', () => {
+describe('проповедник в форме и перенос прежних «Конспектов» (этап 11.8)', () => {
   const raw = async (path) => {
     let d = null;
     await env.withSecurityRulesDisabled(async (ctx) => { const s = await ctx.firestore().doc(path).get(); d = s.exists ? s.data() : null; });
     return d;
   };
   /* Ответ базы, а не копия из памяти SDK: слушатель сначала может отдать то, что уже читали */
-  const once = (watch) => new Promise((res, rej) => { let off = null; off = watch((x, m) => { if (m && m.fromCache) return; setTimeout(() => off && off()); res(x); }, rej); });
+  const once = (watch) => new Promise((res, rej) => { let off = null; off = watch((x, m) => { if (m === true || (m && m.fromCache)) return; setTimeout(() => off && off()); res(x); }, rej); });
   const refused = (watch) => assert.rejects(new Promise((_, rej) => watch(() => {}, rej)), (e) => /permission-denied/.test(e.code));
-  const rows = [{ id: 'r1', type: 'splash' }, { id: 'r2', type: 'text', text: 'Привет', extra: undefined }];
-  const draft = (extra = {}) => ({ title: 'Сеятель', date: '2026-12-27', firstName: 'Семён', lastName: 'Проповедник', rows, ...extra });
+  const rows = [{ id: 'r1', type: 'splash' }, { id: 'r2', type: 'text', text: 'Привет' }];
+  /* Прежний конспект со сводкой — как его оставила старая страница */
+  const seed = (id, extra = {}, sp = 'sp1') => env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore(), at = F.Timestamp.now(), d = { v: 1, title: 'Сеятель', date: '2026-12-27', firstName: 'Семён', lastName: 'Проповедник', status: 'work', rows, owner: 'sem@x.pl', rev: 3, createdAt: at, updatedAt: at, ...extra };
+    const { v, rows: r, createdAt, ...sum } = d;
+    await db.doc(`spaces/${sp}/outlines/${id}`).set(d); await db.doc(`spaces/${sp}/outlineSums/${id}`).set(sum);
+  });
   let S, A1, P;   // клиенты: проповедник, админ, автор
   before(async () => {
     A1 = await client('admin@x.pl');
@@ -1048,7 +1053,7 @@ describe('«Конспекты» (этап 11.2): запросы страниц�
     S = await client('sem@x.pl'); P = await client('petr@x.pl');
   });
 
-  test('вход проповедника: своя запись с именем, название пространства, отметка входа; людей и презентаций не видно', async () => {
+  test('вход: своя запись с именем, название пространства, отметка входа, настройки слайдов; людей и чужих не видно', async () => {
     const [m] = await S.spacesOf('sem@x.pl');
     assert.deepEqual([m.spaceId, m.role, m.firstName, m.lastName], ['sp1', 'speaker', 'Семён', 'Проповедник']);
     assert.equal((await S.getSpace('sp1')).name, 'Тест');
@@ -1056,77 +1061,73 @@ describe('«Конспекты» (этап 11.2): запросы страниц�
     assert.ok((await raw('spaces/sp1/members/sem@x.pl')).seenAt);
     await refused((f, e) => S.watchMembers('sp1', f, e));
     await refused((f, e) => S.listen('sp1', null, f, e));
-    await refused((f, e) => S.listen('sp1', 'sem@x.pl', f, e));
-    await assert.rejects(S.save('sp1', sermon('spk1', 'Чужая форма'), me('sem@x.pl')), (e) => /permission-denied/.test(e.code));
+    assert.deepEqual(await once((f, e) => S.listen('sp1', 'sem@x.pl', f, e)), []);
+    await once((f, e) => S.watchSlides('sp1', f, e));
+    await once((f, e) => S.watchSeries('sp1', f, e));
   });
-  test('создать, сохранить, статус, конфликт двух устройств', async () => {
-    const id = await S.createOutline('sp1', me('sem@x.pl'), draft());
-    const o = await S.outline('sp1', id);
-    assert.deepEqual([o.title, o.date, o.firstName, o.status, o.owner, o.rev, o.rows.length, o.deletedAt], ['Сеятель', '2026-12-27', 'Семён', 'work', 'sem@x.pl', 1, 2, 0]);
-    assert.ok(o.createdAt > 0 && o.updatedAt === o.createdAt);
-    const sums = await once((f, e) => S.watchOutlines('sp1', 'sem@x.pl', f, e));
-    assert.deepEqual(sums.map((x) => [x.id, x.title, x.rows, x.rev]), [[id, 'Сеятель', null, 1]]);
-    const phone = await client('sem@x.pl');
-    const a = await S.saveOutline('sp1', { ...o, title: 'С компьютера' }, 1);
-    assert.equal(a.rev, 2);
-    assert.equal((await S.saveOutline('sp1', { ...o, title: 'С компьютера' }, 1)).rev, 2);   // повтор той же записи — не конфликт
-    await assert.rejects(phone.saveOutline('sp1', { ...o, title: 'С телефона' }, 1), (e) => e.code === 'conflict' && e.remote.title === 'С компьютера' && e.remote.rev === 2);
-    assert.equal((await phone.saveOutline('sp1', { ...o, title: 'С телефона' }, 1, { force: true })).rev, 3);
-    assert.equal((await S.setOutlineStatus('sp1', id, 'ready')).rev, 4);
-    assert.equal((await S.setOutlineStatus('sp1', id, 'ready')).rev, 4);   // уже такой — без записи
-    const sum = await raw('spaces/sp1/outlineSums/' + id);
-    assert.deepEqual([sum.title, sum.status, sum.rev, 'rows' in sum], ['С телефона', 'ready', 4, false]);
-    await assert.rejects(S.saveOutline('sp1', { ...o, rows: [{ id: 'x', type: 'text', text: 'я'.repeat(500000) }] }, 4), (e) => e.code === 'too-big');
-  });
-  test('пустой список открыт второй раз: база подтверждает, что он пуст (иначе страница пишет «Нет связи»)', async () => {
-    const c = await client('petr@x.pl', F.memoryLocalCache({ garbageCollector: F.memoryLruGarbageCollector() }));   // помнит прошлые ответы, как кеш в браузере
+  test('пустой список открыт второй раз: база подтверждает, что он пуст (иначе форма ждала бы ответа)', async () => {
+    const c = await client('sem@x.pl', F.memoryLocalCache({ garbageCollector: F.memoryLruGarbageCollector() }));   // помнит прошлые ответы, как кеш в браузере
     const confirmed = () => new Promise((res, rej) => {
       const seen = [], t = setTimeout(() => { off(); rej(new Error('ответа базы нет, было: ' + JSON.stringify(seen))); }, 4000);
-      const off = c.watchOutlines('sp1', 'petr@x.pl', (list, m) => { seen.push([list.length, m.fromCache]); if (!m.fromCache){ clearTimeout(t); setTimeout(() => { off(); res(list); }); } }, rej);
+      const off = c.listen('sp1', 'sem@x.pl', (list, cached) => { seen.push([list.length, cached]); if (!cached){ clearTimeout(t); setTimeout(() => { off(); res(list); }); } }, rej);
     });
     for (let i = 0; i < 3; i++) assert.deepEqual(await confirmed(), []);
   });
-  test('чужой: админ видит сводки всех, текст — только у «Готово», править не может; автор чужого не видит', async () => {
-    const id = await S.createOutline('sp1', me('sem@x.pl'), draft({ title: 'Для админа' }));
-    const all = await once((f, e) => A1.watchOutlines('sp1', null, f, e));
-    assert.ok(all.some((x) => x.id === id && x.status === 'work' && x.rows === null));
-    assert.equal(await A1.outline('sp1', id), null);   // «В работе» — закрыт
-    await refused((f, e) => P.watchOutlines('sp1', null, f, e));
-    assert.deepEqual(await once((f, e) => P.watchOutlines('sp1', 'petr@x.pl', f, e)), []);
-    await S.putOutlineImage('sp1', id, 'pic1', new Uint8Array(100).fill(7), 20, 10);
-    await S.setOutlineStatus('sp1', id, 'ready');
-    const o = await A1.outline('sp1', id);
-    assert.equal(o.rows[1].text, 'Привет');
-    assert.equal((await A1.outlineImage('sp1', id, 'pic1')).bytes.length, 100);
-    assert.equal(await P.outline('sp1', id), null);
-    await assert.rejects(P.outlineImage('sp1', id, 'pic1'), (e) => /permission-denied/.test(e.code));
-    await assert.rejects(A1.saveOutline('sp1', { ...o, title: 'Взлом' }, o.rev), (e) => /permission-denied/.test(e.code));
-    await assert.rejects(A1.setOutlineStatus('sp1', id, 'work'), (e) => /permission-denied/.test(e.code));
-    await assert.rejects(A1.trashOutline('sp1', id), (e) => /permission-denied/.test(e.code));
+  test('свой конспект: создать, взять замок, сохранить, картинка, история, статус, корзина, стереть', async () => {
+    const who = me('sem@x.pl');
+    const r = await S.save('sp1', sermon('spk1', 'Моя'), who, { status: 'draft', lock: { name: 'Семён', at: 0, minutes: 10 } });
+    assert.equal(r.cloudOwner, 'sem@x.pl'); assert.equal(r.lock.email, 'sem@x.pl');
+    const r2 = await S.save('sp1', sermon('spk1', 'Моя 2', { cloudAt: r.cloudAt }), who, { status: 'submitted', lock: { name: 'Семён', at: r.lock.at, minutes: 10 } });
+    await S.beat('sp1', 'spk1');
+    await S.release('sp1', 'spk1', who, r2.lock.at);
+    const l = await S.lock('sp1', 'spk1', who, 'Семён', { minutes: 10 });
+    const r3 = await S.save('sp1', sermon('spk1', 'Моя 3', { cloudAt: l.cloudAt }), who, { status: 'draft', lock: { name: 'Семён', at: l.lock.at, release: true, minutes: 10 } });
+    assert.equal(r3.lock, null);
+    assert.equal((await S.setStatus('sp1', 'spk1', who, 'submitted', {})).cloudStatus, 'submitted');
+    await S.putSlideImage(who, 'sp1', 'spk1', 'p1', new Uint8Array(100).fill(7), 20, 10);
+    assert.equal((await S.slideImage('sp1', 'spk1', 'p1')).w, 20);
+    assert.equal((await S.addVersion('sp1', r3, who, { name: 'Семён' })).length, 1);
+    assert.deepEqual(await S.getFlags('sp1', 'spk1'), {});
+    assert.deepEqual((await once((f, e) => S.listen('sp1', 'sem@x.pl', f, e))).map((x) => [x.id, x.meta.title]), [['spk1', 'Моя 3']]);
+    // ссылку оператору делает редактор; правки проповедника в неё уходят, корзина её гасит
+    await A1.shareOn('sp1', 'spk1', me('admin@x.pl'), 'q'.repeat(24), { a: 1 }, {});
+    await S.shareSync('q'.repeat(24), { a: 2 });
+    await assert.rejects(S.shareOn('sp1', 'spk1', who, 'w'.repeat(24), { a: 1 }, {}).then(() => raw('shares/' + 'w'.repeat(24))).then((x) => { if (!x) throw Object.assign(new Error(), { code: 'permission-denied' }); }), (e) => /permission-denied/.test(e.code));
+    await S.trash('sp1', 'spk1', who, {});
+    assert.equal(await raw('shares/' + 'q'.repeat(24)), null);
+    await S.restore('sp1', 'spk1');
+    await S.trash('sp1', 'spk1', who, {});
+    await S.remove('sp1', 'spk1');
+    for (const p of ['sermons/spk1', 'summaries/spk1', 'sermons/spk1/slideImages/p1']) assert.equal(await raw('spaces/sp1/' + p), null, p);
   });
-  test('корзина: убрать, вернуть, удалить насовсем с картинками; пространство с конспектами не удалить', async () => {
-    const id = await S.createOutline('sp1', me('sem@x.pl'), draft({ title: 'В корзину', rows: [...rows, { id: 'r3', type: 'image', text: '', imageId: 'pic9' }] }));
-    await S.putOutlineImage('sp1', id, 'pic9', new Uint8Array(100).fill(7), 20, 10);
-    await assert.rejects(S.removeOutline('sp1', id), (e) => e.code === 'missing');   // насовсем — только из корзины
-    const was = await S.outline('sp1', id);
-    const t = await S.trashOutline('sp1', id);
-    assert.ok(t.deletedAt > 0);
-    await assert.rejects(S.saveOutline('sp1', { ...was, title: 'Нет' }, t.rev), (e) => e.code === 'trashed');
-    await assert.rejects(S.setOutlineStatus('sp1', id, 'ready'), (e) => e.code === 'trashed');
-    assert.ok((await once((f, e) => S.watchOutlines('sp1', 'sem@x.pl', f, e))).find((x) => x.id === id).deletedAt > 0);
-    const back = await S.restoreOutline('sp1', id);
-    assert.deepEqual([back.deletedAt, back.updatedAt], [0, was.updatedAt]);   // место в списке прежнее
-    assert.equal('deletedAt' in (await raw('spaces/sp1/outlineSums/' + id)), false);
-    await S.trashOutline('sp1', id);
-    await S.removeOutline('sp1', id);
-    for (const p of ['outlines/' + id, 'outlineSums/' + id, 'outlines/' + id + '/images/pic9']) assert.equal(await raw('spaces/sp1/' + p), null, p);
-
+  test('перенос: свои конспекты с сервера, пометка один раз, оригинал цел; чужие не видны', async () => {
+    await seed('o1'); await seed('o2', { status: 'ready', deletedAt: F.Timestamp.now() }); await seed('o3', { owner: 'petr@x.pl' });
+    const list = await S.myOutlines('sp1', me('sem@x.pl'));
+    assert.deepEqual(list.map((x) => [x.id, x.title, x.rows, x.movedTo, x.deletedAt > 0]).sort(), [['o1', 'Сеятель', null, '', false], ['o2', 'Сеятель', null, '', true]]);
+    const o = await S.outline('sp1', 'o1');
+    assert.deepEqual([o.title, o.status, o.rev, o.rows.length], ['Сеятель', 'work', 3, 2]);
+    assert.equal(await S.outline('sp1', 'o3'), null);
+    assert.equal(await S.getFresh('sp1', 'm-ol-o1'), null);
+    const r = await S.save('sp1', sermon('m-ol-o1', 'Сеятель'), me('sem@x.pl'), { status: 'draft' });
+    assert.equal(r.createdAt, r.updatedAt);
+    await assert.rejects(S.save('sp1', sermon('m-ol-o1', 'Ещё раз'), me('sem@x.pl'), { status: 'draft' }), (e) => e.code === 'conflict');
+    assert.deepEqual((await S.mySermons('sp1', me('sem@x.pl'))).map((x) => x.id), ['m-ol-o1']);
+    for (const [id, to] of [['o1', 'm-ol-o1'], ['o2', 'm-ol-o2']]) assert.equal(await S.markOutline('sp1', id, to), to);
+    assert.equal(await S.markOutline('sp1', 'o1', 'другой'), 'm-ol-o1');
+    const d = await raw('spaces/sp1/outlines/o1');
+    assert.deepEqual([d.title, d.rows, d.rev, d.movedTo], ['Сеятель', rows, 4, 'm-ol-o1']);
+    assert.equal((await raw('spaces/sp1/outlineSums/o1')).movedTo, 'm-ol-o1');
+    assert.deepEqual((await S.myOutlines('sp1', me('sem@x.pl'))).map((x) => x.movedTo).sort(), ['m-ol-o1', 'm-ol-o2']);
+    await assert.rejects(P.markOutline('sp1', 'o1', 'x'), (e) => /permission-denied/.test(e.code));
+  });
+  test('пространство не удалить, пока в нём есть неперенесённые конспекты; перенесённые не мешают', async () => {
     const sp = await A1.createSpace(me('admin@x.pl'), 'С конспектом');
     await A1.addMember(sp.id, me('admin@x.pl'), { email: 'sem@x.pl', role: 'speaker' });
-    const id2 = await S.createOutline(sp.id, me('sem@x.pl'), draft());
+    await seed('z1', {}, sp.id);
     assert.equal((await A1.spaceUsage(sp.id)).outlines, 1);
     await assert.rejects(A1.deleteSpace(sp.id), (e) => e.code === 'not-empty' && e.outlines === 1);
-    await S.trashOutline(sp.id, id2); await S.removeOutline(sp.id, id2);
+    await S.markOutline(sp.id, 'z1', 'm-ol-z1');
+    assert.equal((await A1.spaceUsage(sp.id)).outlines, 0);
     await A1.deleteSpace(sp.id);
     assert.equal(await raw('spaces/' + sp.id), null);
   });

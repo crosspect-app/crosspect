@@ -15,8 +15,8 @@ rules_version = '2';
 //                                    Добавляют, меняют и убирают админ и редактор (этап 10.1.2); tg — имя
 //                                    пользователя Telegram; seenAt — последний вход, пишет сам человек
 //   spaces/{s}/sermons/{id}          проповедь. Редактор и админ видят и правят всё,
-//                                    проповедник правит свои, видит все (если пространство
-//                                    разрешает) или только свои. Корзина (этап 9.1): удалённая
+//                                    автор правит свои, видит все (если пространство
+//                                    разрешает) или только свои; проповедник (speaker, этап 11.8) — только свои. Корзина (этап 9.1): удалённая
 //                                    проповедь помечена deletedAt / deletedBy и не правится;
 //                                    стереть насовсем можно только её
 //   spaces/{s}/sermons/{id}/editor/state   отметки редактора; с этапа 9.7 их видит и автор, пишут редактор и админ
@@ -29,13 +29,9 @@ rules_version = '2';
 //   spaces/{s}/seriesImages/{img}    картинка фона заставки серии (этап 10.9.3): видят все, кладут и стирают админ и редактор
 //   spaces/{s}/config/operators      операторы этапа 10.1; с этапа 10.1.2 — люди с ролью operator. Форма переносит
 //                                    их в members и удаляет документ; писать сюда больше нельзя
-//   spaces/{s}/outlines/{id}         «Конспекты» (этап 11.2): конспект проповеди. Читает и правит только владелец (owner);
-//                                    редактор и админ читают чужой, только если он «Готово» (ready) и не в корзине
-//   spaces/{s}/outlines/{id}/images/{img}  картинки конспекта: читает тот, кто видит конспект, кладёт и стирает владелец
-//   spaces/{s}/outlineSums/{id}      сводка конспекта для списка: владелец — свои, редактор и админ — все; пишется
-//                                    в одной записи с конспектом и совпадает с ним
-//   Проповедник (speaker) видит только «Конспекты»: свои конспекты, свою запись в members и название пространства.
-//   Все остальные права перечисляют роли поимённо, поэтому ему закрыто всё, где роль speaker не названа.
+//   spaces/{s}/outlines/{id}         прежние «Конспекты» (этап 11.2): с этапа 11.8 их владелец переносит в sermons, поле movedTo — куда.
+//                                    Остались как страховка: новых нет, перенесённые не меняются
+//   spaces/{s}/outlines/{id}/images/{img}, spaces/{s}/outlineSums/{id}   их картинки и сводки
 //   people/{email}/prefs/screen      раскладка экрана у человека: видит и правит только он сам
 //   people/{email}/books/{book}      Библия: свои заметки и темы к книге (этап 20.7.8), только сам человек
 //   shares/{key}                     снимок для оператора: читается по ключу без входа
@@ -84,10 +80,12 @@ service cloud.firestore {
     function isMember(s)   { return isAdmin() || hasRole(s, ['admin', 'editor', 'preacher']); }
     function isEditor(s)   { return isAdmin() || hasRole(s, ['admin', 'editor']); }
     function isPreacher(s) { return !isAdmin() && hasRole(s, ['preacher']); }
-    // «Проповедник» (этап 11.2) — НЕ участник формы: isMember, isEditor и isPreacher для него ложны
+    // «Проповедник» (этапы 11.2 и 11.8): только свои конспекты, чужих не видит. isMember, isEditor и isPreacher для него ложны:
+    // что ему открыто, названо поимённо — isWriter (его и автора собственные конспекты) и inForm (всё, без чего форма не работает)
     function isSpeaker(s)  { return hasRole(s, ['speaker']); }
-    // кому открыты «Конспекты» (оператору — нет)
-    function canOutline(s) { return isAdmin() || hasRole(s, ['admin', 'editor', 'preacher', 'speaker']); }
+    function isWriter(s)   { return !isAdmin() && hasRole(s, ['preacher', 'speaker']); }
+    // все, кто входит в форму (оператор — нет)
+    function inForm(s) { return isAdmin() || hasRole(s, ['admin', 'editor', 'preacher', 'speaker']); }
 
     function spaceSettings(s) {
       return get(spacePath(s)).data.get('settings', {});
@@ -136,7 +134,7 @@ service cloud.firestore {
     }
 
     match /spaces/{s} {
-      allow get: if isMember(s) || isSpeaker(s);   // проповеднику нужно название пространства
+      allow get: if inForm(s);
       // Список всех пространств — только админу; остальные находят свои через участников (ниже).
       allow list: if isAdmin();
       allow update: if isAdmin()
@@ -204,7 +202,7 @@ service cloud.firestore {
       // чтобы выбрать серию в «О проповеди»; меняют админ и редактор. Удаляет их только админ — вместе с пространством.
       // config/operators (этап 10.1) — только прочитать и удалить: форма переносит операторов в людей (этап 10.1.2).
       match /config/{doc} {
-        allow get: if isMember(s);
+        allow get: if isMember(s) || (isSpeaker(s) && doc in ['slides', 'series']);   // проповеднику — чтобы показать превью слайдов
         allow create, update: if isEditor(s) && doc in ['slides', 'series']
           && request.resource.data.keys().hasAll([doc, 'updatedAt', 'updatedBy'])
           && request.resource.data.keys().hasOnly([doc, 'updatedAt', 'updatedBy'])
@@ -220,7 +218,7 @@ service cloud.firestore {
       // Ссылка на неё — в config/series (series[id].splash). Читают все участники (заставку рисует и автор),
       // кладут и стирают админ и редактор — те же, кто правит серии. Картинка не меняется: замена — новая запись; списка нет.
       match /seriesImages/{img} {
-        allow get: if isMember(s);
+        allow get: if inForm(s);
         allow create: if isEditor(s) && img.matches('[a-z0-9-]{1,60}')
           && request.resource.data.keys().hasAll(['img', 'w', 'h', 'updatedAt', 'updatedBy'])
           && request.resource.data.keys().hasOnly(['img', 'w', 'h', 'updatedAt', 'updatedBy'])
@@ -235,19 +233,19 @@ service cloud.firestore {
 
       match /sermons/{id} {
         function canRead(d) {
-          return isEditor(s) || (isPreacher(s) && (d.owner == me() || seeAll(s)));
+          return isEditor(s) || (isWriter(s) && (d.owner == me() || (isPreacher(s) && seeAll(s))));   // чужие — только автору, и если пространство разрешает
         }
         // Статус — только сигнал редактору (этап 11.6): правку и корзину он автору не закрывает. До этого при work, done и ready
         // автор свой конспект не правил; такие статусы остались в старых документах, ставит их по-прежнему только редактор
         // в корзине (этап 9.1) автор не правит и в обход «Восстановить» (снять пометку правкой);
         // редактору проверка не нужна: восстановить он может и так
         function canEdit(d) {
-          return isEditor(s) || (isPreacher(s) && d.owner == me() && !('deletedAt' in d));
+          return isEditor(s) || (isWriter(s) && d.owner == me() && !('deletedAt' in d));
         }
         // Корзина (этап 9.1): кто убирает в корзину, восстанавливает и стирает насовсем — как прежде удаление:
         // редактор и админ — любую, автор — свою
         function canTrash(d) {
-          return isEditor(s) || (isPreacher(s) && d.owner == me());
+          return isEditor(s) || (isWriter(s) && d.owner == me());
         }
         function changed() {
           return request.resource.data.diff(resource.data).affectedKeys();
@@ -320,7 +318,7 @@ service cloud.firestore {
           && request.resource.data.updatedAt == request.time
           && request.resource.data.updatedBy == me()
           && (isEditor(s)
-              || (isPreacher(s)
+              || (isWriter(s)
                   && request.resource.data.owner == me()
                   && request.resource.data.status in ['draft', 'submitted']))
           && lockOk(null, request.resource.data.get('lock', null), request.resource.data.keys());
@@ -373,7 +371,7 @@ service cloud.firestore {
             && request.resource.data.updatedAt == request.time
             && request.resource.data.updatedBy == me();
           // вместе с проповедью их может удалить и тот, кто удаляет проповедь
-          allow delete: if isEditor(s) || (isMember(s) && !existsAfter(sermonPath(s, id)));
+          allow delete: if isEditor(s) || (inForm(s) && !existsAfter(sermonPath(s, id)));
         }
 
         // ---------- история сохранений (этап 9.7) ----------
@@ -396,7 +394,7 @@ service cloud.firestore {
           allow get, list: if canEdit(owner()) || (('deletedAt' in owner()) && canTrash(owner()));
           allow create: if exists(sermonPath(s, id)) && canEdit(owner()) && validVersion(request.resource.data);   // без проповеди истории нет (редактору get не понадобился бы)
           allow delete: if (exists(sermonPath(s, id)) && (canEdit(owner()) || (('deletedAt' in owner()) && canTrash(owner()))))
-            || (isMember(s) && !existsAfter(sermonPath(s, id)));
+            || (inForm(s) && !existsAfter(sermonPath(s, id)));
         }
 
         // ---------- картинки конспекта (этап 10.9.1) ----------
@@ -419,7 +417,7 @@ service cloud.firestore {
             && canEdit(ownerDoc()) && !('deletedAt' in ownerDoc())
             && validSlideImage(request.resource.data);
           allow delete: if (exists(sermonPath(s, id)) && (canEdit(ownerDoc()) || (('deletedAt' in ownerDoc()) && canTrash(ownerDoc()))))
-            || (isMember(s) && !existsAfter(sermonPath(s, id)));
+            || (inForm(s) && !existsAfter(sermonPath(s, id)));
         }
       }
 
@@ -454,15 +452,15 @@ service cloud.firestore {
             || get(sermonPath(s, id)).data.get('deletedAt', null) != after().get('deletedAt', null);
         }
         allow get, list: if isEditor(s)
-          || (isPreacher(s) && (resource.data.owner == me() || seeAll(s)));
-        allow create, update: if isMember(s)
+          || (isWriter(s) && (resource.data.owner == me() || (isPreacher(s) && seeAll(s))));
+        allow create, update: if inForm(s)
           && existsAfter(sermonPath(s, id))
           && sermonWritten()
           && validSummary(request.resource.data, after());
-        allow delete: if isMember(s) && !existsAfter(sermonPath(s, id));
+        allow delete: if inForm(s) && !existsAfter(sermonPath(s, id));
       }
 
-      // ---------- «Конспекты» (этап 11.2) ----------
+      // ---------- прежние «Конспекты» (этап 11.2; с этапа 11.8 — только перенос) ----------
       // outlines/{id} — конспект: { v, title, date, firstName, lastName, status, rows, owner, rev, createdAt, updatedAt [, deletedAt] }.
       // Правит только владелец, и никто больше — ни редактор, ни админ. Чужой читают редактор и админ, когда он «Готово»
       // (ready) и не в корзине. rows — строки по порядку (outlines/ol-model.js), первая — всегда заставка.
@@ -475,11 +473,11 @@ service cloud.firestore {
         return /databases/$(database)/documents/spaces/$(s)/outlineSums/$(id);
       }
       function outlineReadable(d) {
-        return canOutline(s)
+        return inForm(s)
           && (d.owner == me() || (d.status == 'ready' && !('deletedAt' in d) && isEditor(s)));
       }
       function outlineMine(d) {
-        return d.owner == me() && canOutline(s);
+        return d.owner == me() && inForm(s);
       }
 
       match /outlines/{id} {
@@ -506,20 +504,22 @@ service cloud.firestore {
             && (('deletedAt' in resource.data) ? !('deletedAt' in request.resource.data) : request.resource.data.deletedAt == request.time);
         }
 
+        // Перенос в sermons (этап 11.8): владелец один раз ставит movedTo — id своего нового документа. С пометкой конспект больше не меняется:
+        // validOutline поля movedTo не знает, поэтому старая вкладка сюда уже ничего не запишет
+        function outlineMoved() {
+          let keys = request.resource.data.diff(resource.data).affectedKeys();
+          return keys.hasOnly(['movedTo', 'rev']) && keys.hasAll(['movedTo', 'rev'])
+            && !('movedTo' in resource.data) && str(request.resource.data.movedTo, 200) && request.resource.data.movedTo.size() > 0;
+        }
+
         allow get: if outlineReadable(resource.data);   // списка нет: список — по сводкам
-        allow create: if canOutline(s)
-          && request.resource.data.owner == me()
-          && request.resource.data.rev == 1
-          && request.resource.data.createdAt == request.time
-          && request.resource.data.title.size() > 0
-          && validOutline(request.resource.data)
-          && sumWritten();
+        // новых здесь больше нет (этап 11.8): конспект — это документ sermons. Старая открытая страница получит отказ и просьбу обновиться
         // validOutline не знает deletedAt: в корзине конспект не правится, только возвращается
         allow update: if outlineMine(resource.data)
           && request.resource.data.owner == resource.data.owner
           && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.rev == resource.data.rev + 1
-          && (outlineTrash() || validOutline(request.resource.data))
+          && (outlineMoved() || (!('movedTo' in resource.data) && (outlineTrash() || validOutline(request.resource.data))))
           && sumWritten();
         // насовсем — только из корзины; через 30 дней её чистит служебный скрипт (admin.mjs purge-trash)
         allow delete: if outlineMine(resource.data) && ('deletedAt' in resource.data) && !existsAfter(outlineSumPath(id));
@@ -545,17 +545,17 @@ service cloud.firestore {
       match /outlineSums/{id} {
         function outlineAfter() { return getAfter(outlinePath(id)).data; }
         function sumMatches(d, o) {
-          return d.keys().hasOnly(['title', 'date', 'firstName', 'lastName', 'status', 'owner', 'rev', 'updatedAt', 'deletedAt'])
+          return d.keys().hasOnly(['title', 'date', 'firstName', 'lastName', 'status', 'owner', 'rev', 'updatedAt', 'deletedAt', 'movedTo'])
             && d.title == o.title && d.date == o.date && d.firstName == o.firstName && d.lastName == o.lastName
             && d.status == o.status && d.owner == o.owner && d.rev == o.rev && d.updatedAt == o.updatedAt
-            && d.get('deletedAt', null) == o.get('deletedAt', null);
+            && d.get('deletedAt', null) == o.get('deletedAt', null) && d.get('movedTo', null) == o.get('movedTo', null);
         }
-        allow get, list: if (resource.data.owner == me() && canOutline(s)) || isEditor(s);
-        allow create, update: if canOutline(s)
+        allow get, list: if (resource.data.owner == me() && inForm(s)) || isEditor(s);
+        allow create, update: if inForm(s)
           && request.resource.data.owner == me()
           && existsAfter(outlinePath(id))
           && sumMatches(request.resource.data, outlineAfter());
-        allow delete: if canOutline(s) && resource.data.owner == me() && !existsAfter(outlinePath(id));
+        allow delete: if inForm(s) && resource.data.owner == me() && !existsAfter(outlinePath(id));
       }
     }
 
@@ -726,6 +726,10 @@ service cloud.firestore {
     function canEditSermon(s, id) {
       return isEditor(s) || (isPreacher(s) && get(sermonPath(s, id)).data.owner == me());
     }
+    // Проповедник (этап 11.8) ссылку не делает, но ссылка на его конспект должна показывать его правки и гаснуть вместе с ним
+    function canSyncSermon(s, id) {
+      return isEditor(s) || (isWriter(s) && get(sermonPath(s, id)).data.owner == me());
+    }
     function validShare(d) {
       return d.keys().hasAll(['spaceId', 'sermonId', 'sermon', 'createdBy', 'updatedAt'])
         && d.keys().hasOnly(['spaceId', 'sermonId', 'sermon', 'createdBy', 'updatedAt'])
@@ -747,8 +751,8 @@ service cloud.firestore {
         && request.resource.data.spaceId == resource.data.spaceId
         && request.resource.data.sermonId == resource.data.sermonId
         && request.resource.data.createdBy == resource.data.createdBy
-        && canEditSermon(resource.data.spaceId, resource.data.sermonId);
-      allow delete: if signedIn() && canEditSermon(resource.data.spaceId, resource.data.sermonId);
+        && canSyncSermon(resource.data.spaceId, resource.data.sermonId);
+      allow delete: if signedIn() && canSyncSermon(resource.data.spaceId, resource.data.sermonId);
     }
   }
 }
