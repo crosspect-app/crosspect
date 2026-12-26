@@ -102,7 +102,7 @@ def test_text_view(page, sermon):
 
 def test_home_lists_saved_sermons_and_opens_them(page, sermon, base_url):
     open_sermon(page, sermon)
-    page.locator("a.btn.ghost").click()
+    page.locator(".topbar .hd-back").click()
     page.wait_for_function("screen === 'home'")
     assert page.locator(".scard").count() == 1
     assert sermon["meta"]["title"] in page.inner_text(".scard")

@@ -110,7 +110,7 @@ def test_no_done_mark_any_more(page):
     page.locator(".film .st").first.click()
     assert not page.locator(".stage-bar .btn.ok").count()
     assert not page.locator(".film .st-ok").count()
-    page.locator("a.btn.ghost").click()
+    page.locator(".topbar .hd-back").click()
     page.wait_for_selector(".scard")
     assert "Готово" not in page.inner_text(".scard") and not page.locator(".scard .prog").count()
     assert page.inner_text(".scard .c-slides .c-n") == "2"
