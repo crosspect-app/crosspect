@@ -86,10 +86,3 @@ const statusKey = st => st === 'submitted' || st === 'ready' ? st : st === 'work
 const EDITOR_ONLY = ['work', 'ready'];   // ставит и снимает только редактор или админ; автор при них не правит
 const atEditor = d => !!d && EDITOR_ONLY.includes(statusKey(d.cloudStatus));
 function sermonStatus(d){ const k = statusKey(d.cloudStatus); return { key:k, label:STATUS_LABELS[k] }; }
-/* «Вс, 15 ноября» */
-function fmtDay(s){
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
-  if (!m) return '';
-  const t = new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('ru-RU', { weekday:'short', day:'numeric', month:'long' });
-  return t.charAt(0).toUpperCase() + t.slice(1);
-}

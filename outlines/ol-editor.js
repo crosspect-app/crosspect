@@ -22,6 +22,7 @@ const OL_EDITOR = (() => {
     image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-4 3 2 4-4 5 5"/>', video:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>',
     free:'<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>', note:'<path d="M6 21V4h11l-2 4 2 4H6"/>' };
   const PLAY = '<svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="21" fill="none" stroke="#ffde59" stroke-width="2"/><path d="m18 14 13 8-13 8z" fill="#ffde59"/></svg>';
+  const CLIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="p" d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/><circle class="r" cx="12" cy="12" r="8"/></svg>';
   const N = ' contenteditable="false"', isUrl = s => /^\s*https?:\/\/\S+\s*$/.test(s);
   const isTxt = r => !!r && r.type in PH, isle = r => !isTxt(r), more = r => !!(r.imageId || r.file || r.url || r.first || r.last);
 
@@ -38,11 +39,11 @@ const OL_EDITOR = (() => {
   function up(id, patch){ const i = at(id); if (i < 0) return null; const a = o.rows.slice(); a[i] = Object.assign({}, a[i], patch); o = Object.assign({}, o, { rows:a }); return a[i]; }
   const setRows = a => { o = Object.assign({}, o, { rows:a }); };
   const splice = function(i, n){ const a = o.rows.slice(); a.splice.apply(a, arguments); setRows(a); };
-  const blankAfter = i => { const n = rows()[i + 1]; if (n && n.type === 'text' && !n.text) return n; const m = olRow('text'); splice(i + 1, 0, m); return m; };
+  const textAfter = i => { const n = rows()[i + 1]; if (n && n.type === 'text') return n; const m = olRow('text'); splice(i + 1, 0, m); return m; };   // строка текста под слайдом: есть — она, нет — новая
   function changed(){ if (ctx) ctx.onChange(o); }
 
   /* ----- Отмена и повтор: снимок до правки. Набор подряд в одной строке — один шаг, пока нет паузы в секунду ----- */
-  const shot = () => ({ title:o.title, date:o.date, rows:o.rows, car });
+  const shot = () => ({ title:o.title, date:o.date, rows:o.rows, car, off });
   function snap(){ const s = shot(), l = hist[hist.length - 1]; if (!l || l.rows !== s.rows || l.title !== s.title || l.date !== s.date) hist.push(s); if (hist.length > 300) hist.shift(); redoS = []; tellHist(); }
   function group(kind, id){ const k = kind + '|' + id, now = Date.now(); if (!grp || grp.k !== k || (kind !== 'ref' && now - grp.t > 1000)) snap(); grp = { k, t:now }; }
   const tellHist = () => ctx && ctx.onHist(hist.length > 0, redoS.length > 0);
@@ -54,7 +55,7 @@ const OL_EDITOR = (() => {
     o = Object.assign({}, o, { title:s.title, date:s.date, rows:olRows(s.rows) });
     grp = null; saved = null; bar.stop(); cur = null; inUndo = true;
     draw(); bar.fillAll(); changed(); tellHist();
-    const c = s.car;
+    const c = s.car; off = s.off;
     if (typing || !TOUCH){ if (c && (c.id === 't' || row(c.id))) focus(c.id, c.f ? c : c.off); else focus(rows()[rows().length - 1].id, 'end'); }
     inUndo = false; place();
   }
@@ -81,8 +82,11 @@ const OL_EDITOR = (() => {
     else a = '<span class="fix">' + esc(r.text || name) + '</span>';   // вид строки из новой версии: показать, что есть, и не трогать
     if (r.type === 'quote') b = mine ? '<div class="who"' + N + '>' + inp(r, 'first', 'Имя') + inp(r, 'last', 'Фамилия') + '</div>' : r.first || r.last ? '<p class="fl">' + esc(r.first) + ' <b class="up">' + esc(r.last) + '</b></p>' : '';
     if (r.type === 'image'){
-      if (mine) a += '<button type="button" class="mini" data-file' + N + (busyPic.has(r.id) ? ' disabled' : '') + '>' + (busyPic.has(r.id) ? 'Загружаю…' : r.imageId || r.file ? 'Заменить' : 'Прикрепить файл') + '</button>';
-      if (r.imageId) b = '<div' + N + '>' + (badPic.has(r.imageId) ? '' : '<img class="pic" data-pic="' + esc(r.imageId) + '" alt="' + esc(r.text || 'Картинка') + '" style="aspect-ratio:' + (r.w || 16) + '/' + (r.h || 9) + ';width:min(100%,' + (r.w || 640) + 'px)">') + '<p class="fl' + (badPic.has(r.imageId) ? '' : ' tl') + '">' + esc(r.file || 'Картинка') + '</p></div>';
+      /* На компьютере — слова, на телефоне — скрепка (outlines.css): место под описание одно и то же, есть файл или нет */
+      const busy = busyPic.has(r.id), has = !!(r.imageId || r.file), on = !busy && !!r.imageId && !badPic.has(r.imageId);
+      if (mine) a += '<button type="button" class="mini clip' + (on ? ' on' : '') + (busy ? ' busy' : '') + '" data-file' + N + (busy ? ' disabled' : '') + ' aria-label="' + (busy ? 'Загружаю…' : has ? 'Заменить файл' : 'Прикрепить файл') + '"><span>' + (busy ? 'Загружаю…' : has ? 'Заменить' : 'Прикрепить файл') + '</span>' + CLIP + '</button>';
+      else if (on) a += '<span class="mini clip on" role="img" aria-label="Файл прикреплён">' + CLIP + '</span>';
+      if (r.imageId) b = '<div' + N + '>' + (badPic.has(r.imageId) ? '<p class="fl">' + esc(r.file || 'Картинка') + '</p>' : '<img class="pic" data-pic="' + esc(r.imageId) + '" alt="' + esc(r.text || 'Картинка') + '" style="aspect-ratio:' + (r.w || 16) + '/' + (r.h || 9) + ';width:min(100%,' + (r.w || 640) + 'px)">') + '</div>';
       else if (r.file) b = '<p class="fl"' + N + '>' + esc(r.file) + '</p>';
     }
     if (r.type === 'video' && r.url) b = mine ? '<button type="button" class="tile" data-url' + N + ' aria-label="Изменить ссылку">' + PLAY + '<span>' + esc(r.url) + '</span></button>'
@@ -124,11 +128,11 @@ const OL_EDITOR = (() => {
   /* Лист уже такой, каким станет после правки: перерисовывать нечего */
   const sync = id => { const n = el(id), r = row(id); if (n && r) n._h = inner(r); };
   function paintDate(){
-    const l = D.querySelector('.dt'), i = l && l.querySelector('input');
-    const s = olDay(o.date); if (l && l.firstChild.data !== s) l.firstChild.data = s;
-    if (i && i.value !== o.date) i.value = o.date;
+    const l = D.querySelector('.dt'), s = olDay(o.date) || 'Дата'; if (!l || l.textContent === s) return;
+    l.textContent = s; l.setAttribute('aria-label', 'Дата проповеди: ' + s);
   }
-  /* Картинки: на телефоне видно только имя файла — не качаем */
+  function setDate(d){ if (!o || d === o.date) return; snap(); grp = null; o = Object.assign({}, o, { date:d }); paintDate(); changed(); }
+  /* Картинки: на телефоне видна только скрепка — не качаем */
   const urls = new Map();
   function pics(){
     R.querySelectorAll('img[data-pic]:not([src])').forEach(im => {
@@ -284,18 +288,20 @@ const OL_EDITOR = (() => {
   /* ----- Правка строк ----- */
   function add(k){
     if (saved){
-      const q = saved, i = q.a.i, A = rows()[i], B = rows()[q.b.i]; saved = null; let n;
+      const q = saved, i = q.a.i, A = rows()[i], B = rows()[q.b.i]; saved = null; let n, land;
+      const foc = () => (off = land.text ? null : land.id, land.id);   // слайд готов: курсор — в текст под ним
       if (k === 'scripture'){
         const p = olRefIn(q.text); if (!p) return;
-        act(() => splice(q.b.i + 1, 0, n = olRow(k, { lang:bar.lastTr() })));
-        bar.fromText(n.id, p).then(() => { if (row(n.id)) after(n.id); });
+        act(() => { splice(q.b.i + 1, 0, n = olRow(k, { lang:bar.lastTr() })); land = textAfter(q.b.i + 1); }, foc);
+        bar.fromText(n.id, p);
         return;
       }
       act(() => {
         const head = A.text.slice(0, q.a.off).trim(), tail = B.text.slice(q.b.off).trim();
         n = olRow(k, { text:q.text });
         splice.apply(null, [i, q.b.i - i + 1].concat([head && Object.assign({}, A, { text:head }), n, tail && olRow('text', { text:tail })].filter(Boolean)));
-      }, () => n.id, 'end');
+        land = textAfter(at(n.id));
+      }, foc);
       return;
     }
     const id = cur, i = at(id); if (i < 0) return;
@@ -303,14 +309,15 @@ const OL_EDITOR = (() => {
     let foc = id;
     act(() => {
       splice(i, 1, olRow(k, { id }));
-      if (k === 'splash') foc = blankAfter(i).id;
-      if (k === 'thesis' && (rows()[i + 1] || {}).type !== 'text') blankAfter(i);   // Enter в тезисе — новая строка, поэтому строка под ним нужна сразу
+      if (k === 'splash'){ const n = textAfter(i); foc = n.id; off = n.text ? null : n.id; }
+      if (k === 'thesis' && (rows()[i + 1] || {}).type !== 'text') textAfter(i);   // Enter в тезисе — новая строка, поэтому строка под ним нужна сразу
     }, () => foc);
   }
-  /* Новая строка под id: пустая следующая годится */
+  /* Слайд закончен: курсор — в начало текста под ним, текста нет — новая строка. Ряд вариантов в пустой строке сам не открывается (off):
+     его открывают Enter или касание этой строки. После названия (id === 't') ряд виден: это начало конспекта, а не конец слайда */
   function after(id){
-    const i = id === 't' ? 0 : at(id), n = rows()[i + 1]; let m;
-    if (n && n.type === 'text' && !n.text) focus(n.id); else act(() => { m = blankAfter(i); }, () => m.id);
+    const i = id === 't' ? 0 : at(id), n = rows()[i + 1], hide = m => { off = id === 't' || m.text ? null : m.id; return m.id; }; let m;
+    if (n && n.type === 'text') focus(hide(n)); else act(() => { m = textAfter(i); }, () => hide(m));
   }
   function enter(p){
     const r = rows()[p.i], i = p.i, k = p.off;
@@ -537,7 +544,6 @@ const OL_EDITOR = (() => {
       return;
     }
     const f = e.target.dataset && e.target.dataset.f, n = e.target.closest('.ln');
-    if (e.target.type === 'date'){ if (e.target.value && /^\d{4}-/.test(e.target.value) && e.target.value !== o.date){ group('date', 't'); o = Object.assign({}, o, { date:e.target.value }); paintDate(); changed(); } return; }
     if (f && n){ group('who' + f, n.dataset.id); up(n.dataset.id, { [f]:e.target.value }); sync(n.dataset.id); car = { id:n.dataset.id, f, off:e.target.selectionStart }; changed(); return; }
     if (e.target !== R) return;
     reconcile(); caretSync();
@@ -623,6 +629,7 @@ const OL_EDITOR = (() => {
   }
   function onClick(e){
     const t = e.target.closest('button'), ln = e.target.closest('.ln'), id = ln && ln.dataset.id;
+    if (!t && mine && id && id === off && getSelection().isCollapsed){ off = null; place(); return; }
     if (!t){ if (mine && (e.target === W || e.target === D || e.target === R)) miss(e); return; }
     const d = t.dataset;
     if (d.z){ bar.tap(d.z, e.shiftKey); return; }
@@ -638,7 +645,7 @@ const OL_EDITOR = (() => {
   function miss(e){
     if (down !== e.target || !getSelection().isCollapsed || e.clientX >= W.getBoundingClientRect().left + W.clientWidth) return;
     const l = rows()[rows().length - 1], y = e.clientY;
-    if (y > el(l.id).getBoundingClientRect().bottom){ if (l.type === 'text') focus(l.id, 'end'); else after(l.id); return; }
+    if (y > el(l.id).getBoundingClientRect().bottom){ if (l.type === 'text'){ off = null; focus(l.id, 'end'); } else after(l.id); return; }
     if (e.target === R) return;
     let b = null, best = 1e9;
     R.querySelectorAll('.ln').forEach(n => { const r = n.getBoundingClientRect(), k = Math.max(r.top - y, y - r.bottom, 0); if (k < best){ best = k; b = n; } });
@@ -685,10 +692,11 @@ const OL_EDITOR = (() => {
     C0 = h('div', { class:'cap' }, h('br')); C1 = h('div', { class:'cap' }, h('br'));
     O = h('div', { id:'opts', role:'group', 'aria-label':'Что вставить', hidden:true });
     FILE = h('input', { type:'file', accept:'image/jpeg,image/png,image/webp', hidden:true, onchange:e => picture(e.target.files[0], pend) });
-    const day = mine ? h('label', { class:'dt' }, olDay(o.date) || ' ', h('input', { type:'date', 'aria-label':'Дата проповеди', min:'2000-01-01', max:'2099-12-31', value:o.date, onclick:e => { try { e.target.showPicker(); } catch(q){} } })) : olDay(o.date);
+    const day = mine ? h('button', { type:'button', class:'dt', 'aria-haspopup':'dialog', onclick:() => datePop(day, o.date, setDate) }) : olDay(o.date);
     D = h('div', { class:'doc' }, h('div', { class:'ti' }, T, h('div', { class:'sub doc-sub' }, day, olName(o) ? ' · ' + olName(o) : '')), R, O, FILE);
     host.replaceChildren(D);
     T.innerHTML = txt(o.title);
+    paintDate();
     if (!mine) return;
     D.addEventListener('beforeinput', onBefore); D.addEventListener('input', onInput); D.addEventListener('keydown', onKey); D.addEventListener('keyup', e => { shift = e.shiftKey; });
     D.addEventListener('compositionstart', e => { comp = true; O.hidden = true; if (e.target === R){ const q = whole(); if (q && !q.col && q.a.i !== q.b.i) cut(q); } });
@@ -762,6 +770,7 @@ const OL_EDITOR = (() => {
     if (mine && here && c && !bar.ed && (c.id === 't' || row(c.id))) focus(c.id, c.f ? c : c.off, !near);
   }
   function close(){
+    closeCalendar();
     if (mine && o){
       const id = bar.ed; bar.stop();
       if (id && row(id) && olNoPlace(row(id))){ E.blank(id); changed(); }

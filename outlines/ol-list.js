@@ -69,7 +69,7 @@ const trashDay = ms => new Date(Math.max(Date.now(), ms + OL_TRASH_DAYS * 864000
 function openNew(){
   const err = h('p', { class:'err', role:'alert' });
   const title = h('input', { type:'text', name:'title', maxlength:'300', autocomplete:'off', enterkeyhint:'done' });
-  const date = h('input', { type:'date', name:'date', min:'2000-01-01', max:'2099-12-31', value:nextSunday() });
+  const m = { date:nextSunday() };
   const last = LS.get('swp-space'), space = OL.spaces.find(x => x.id === last) || OL.spaces[0];
   const sel = OL.spaces.length > 1 ? h('select', { name:'space', onchange:() => names() },
     OL.spaces.map(x => h('option', { value:x.id, selected:x === space, text:x.name || x.id }))) : null;
@@ -87,17 +87,16 @@ function openNew(){
     err.textContent = '';
     const t = title.value.trim(), sp = cur();
     if (!t) return bad(title, 'Укажите название');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value)) return bad(date, 'Укажите дату');
     const n = olName(sp) ? sp : { firstName:first.value.trim(), lastName:sur.value.trim() };
     if (!olName(n)) return bad(first, 'Укажите имя и фамилию');
     ok.disabled = true;
     try {
-      const id = await AUTH.api.createOutline(sp.id, AUTH.user, { title:t, date:date.value, firstName:n.firstName, lastName:n.lastName, rows:olNewRows() });
+      const id = await AUTH.api.createOutline(sp.id, AUTH.user, { title:t, date:m.date, firstName:n.firstName, lastName:n.lastName, rows:olNewRows() });
       LS.set('swp-space', sp.id);
       d.close();
       location.hash = olHref({ id, space:sp.id });
     } catch(ex){ err.textContent = olExplain(ex); ok.disabled = false; }
-  } }, field('Название', title), field('Дата', date), sel ? field('Пространство', sel) : null, who, err,
+  } }, field('Название', title), dateField(m, () => {}), sel ? field('Пространство', sel) : null, who, err,
     h('div', { class:'foot' }, h('button', { type:'button', class:'btn', onclick:() => d.close() }, 'Отмена'), ok));
   const d = openDialog('Новый конспект', form);
   title.focus();

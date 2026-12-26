@@ -14,6 +14,9 @@ const app = document.getElementById('app');
 const inAppBrowser = () => /Telegram|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent || '');
 const listReady = () => OL.spaces.every(s => OL.seen.has(s.id));
 
+/* Точка в календаре — на эту дату уже есть свой конспект (кроме открытого) */
+Object.assign(CAL, { has:'уже есть конспект', tips:false, taken:() => new Set(olList().filter(o => o.date && !(OL.cur && OL.cur.id === o.id)).map(o => o.date)) });
+
 /* ----- Вход ----- */
 async function loadAPI(){
   if (window.CROSSPECT_FAKE_API) return window.CROSSPECT_FAKE_API;   // подмена — только в тестах
@@ -258,7 +261,7 @@ function gate(){
 
 /* ----- Окно и сообщение ----- */
 function openDialog(title){
-  const d = h('dialog', { class:'dlg', 'aria-label':title, onclose:() => d.remove() },
+  const d = h('dialog', { class:'dlg', 'aria-label':title, onclose:() => { closeCalendar(); d.remove(); } },
     h('div', { class:'dlg-in' }, h('h2', { text:title }), Array.prototype.slice.call(arguments, 1)));
   document.body.append(d);
   d.showModal();

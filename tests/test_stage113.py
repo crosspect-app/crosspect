@@ -147,6 +147,7 @@ def test_whole_sermon_survives_reload(browser, base_url, size):
     pg.keyboard.type("Сперджен")
     neat(pg, tel)
     pg.keyboard.press("Enter")
+    pg.keyboard.press("Enter")   # ряд вариантов после слайда сам не открывается (этап 11.5)
     add(pg, "image")
     pg.keyboard.type("Вспаханное поле")
     pic = png(browser)
@@ -154,20 +155,24 @@ def test_whole_sermon_survives_reload(browser, base_url, size):
         pg.locator("[data-file]").click()
     f.value.set_files(pic)
     pg.wait_for_function("OL_EDITOR.doc().rows.some(r => r.imageId)")
-    assert pg.locator("[data-file]").inner_text() == "Заменить"
+    assert pg.locator("[data-file]").get_attribute("aria-label") == "Заменить файл"
     if tel:
-        assert pg.locator(".pic").is_hidden() and pg.locator(".tl").inner_text() == "поле.png"
+        assert pg.locator(".pic").is_hidden() and "поле.png" not in pg.inner_text(".rows") and pg.locator(".clip.on svg").is_visible()
     else:
+        assert pg.locator("[data-file]").inner_text() == "Заменить"
         pg.wait_for_function("document.querySelector('.pic').naturalWidth === 900")
         assert abs(pg.locator(".pic").bounding_box()["width"] - (720 - 30)) < 2   # своим размером, но не шире листа
     pg.keyboard.press("Enter")
+    pg.keyboard.press("Enter")   # ряд вариантов после слайда сам не открывается (этап 11.5)
     add(pg, "video")
     pg.keyboard.type("https://youtu.be/abc")
     pg.keyboard.press("Enter")
     pg.wait_for_selector(".tile")
+    pg.keyboard.press("Enter")   # ряд вариантов после слайда сам не открывается (этап 11.5)
     add(pg, "note")
     pg.keyboard.type("Приглушить свет")
     pg.keyboard.press("Enter")
+    pg.keyboard.press("Enter")   # ряд вариантов после слайда сам не открывается (этап 11.5)
     add(pg, "free")
     pg.keyboard.type("Карта Галилеи")
     pg.keyboard.press("Enter")
@@ -205,13 +210,15 @@ def test_title_and_date(browser, base_url):
     pg.keyboard.type("! ")
     pg.keyboard.type("Начало")
     pg.keyboard.press("Enter")
-    assert pg.evaluate("OL_EDITOR.doc().title") == "Сеятель и почва! Начало" and kinds(pg) == ["splash", "text", "text"]
-    pg.locator(".dt input").evaluate("e => { e.value = '2027-01-10'; e.dispatchEvent(new Event('input', { bubbles:true })); }")
-    assert "10 января" in pg.locator(".dt").inner_text() and pg.title().startswith("Сеятель и почва! Начало")
+    assert pg.evaluate("OL_EDITOR.doc().title") == "Сеятель и почва! Начало" and kinds(pg) == ["splash", "text"]   # Enter в названии — к тексту, без новой пустой строки
+    day = pg.evaluate("sundaysAhead(3)[1]")
+    pg.locator(".dt").click()
+    pg.locator(".date-pop .date-chip").nth(1).click()
+    assert pg.locator(".dt").inner_text() == pg.evaluate("d => olDay(d)", day) and pg.title().startswith("Сеятель и почва! Начало")
     saved(pg)
-    assert (cloud(pg)["title"], cloud(pg)["date"]) == ("Сеятель и почва! Начало", "2027-01-10")
+    assert (cloud(pg)["title"], cloud(pg)["date"]) == ("Сеятель и почва! Начало", day)
     pg.keyboard.press("Control+z")
-    assert pg.evaluate("OL_EDITOR.doc().date") != "2027-01-10"
+    assert pg.evaluate("OL_EDITOR.doc().date") != day
     done(ctx, pg)
 
 
@@ -449,10 +456,10 @@ def test_selected_text_becomes_slide(browser, base_url, size):
     assert texts(pg, "#opts button")[0] == "Писание"
     add(pg, "scripture")
     pg.wait_for_function("OL_EDITOR.doc().rows.some(r => r.type === 'scripture' && r.verses.length === 2)")
-    assert kinds(pg) == ["splash", "text", "thesis", "text", "text", "scripture", "text", "text", "text"] and rows(pg)[5]["sel"] == [3, 4]
-    pick(pg, 7, 0, 8, 3)
+    assert kinds(pg) == ["splash", "text", "thesis", "text", "text", "scripture", "text", "text"] and rows(pg)[5]["sel"] == [3, 4]
+    pick(pg, 6, 0, 7, 3)
     add(pg, "quote")   # несколько строк — один слайд
-    assert last(pg)["type"] == "quote" and last(pg)["text"] == "Один\nДва"
+    assert kinds(pg)[-2:] == ["quote", "text"] and rows(pg)[-2]["text"] == "Один\nДва" and last(pg)["text"] == ""   # под слайдом — строка для текста
     dom_ok(pg)
     done(ctx, pg)
 
@@ -538,6 +545,7 @@ def test_scripture_bar(browser, base_url, size):
     pg.keyboard.press("Enter")
     assert kinds(pg) == ["splash", "scripture", "text"] and pg.locator(".rt").inner_text() == "Марка 1"
     put(pg, 2, 0)   # полоса без места — снова пустая строка
+    pg.keyboard.press("Enter")
     add(pg, "scripture")
     pg.locator(".doc-t").click()
     pg.wait_for_function("!document.querySelector('.bar')")

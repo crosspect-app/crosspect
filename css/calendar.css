@@ -1,0 +1,24 @@
+/* Выбор даты (js/calendar.js): общее для формы и «Конспектов». Цвета — переменные страницы; у «Конспектов» свои --cal-* (outlines.css) */
+.date-chips{display:flex;flex-wrap:wrap;gap:6px}
+.date-other .ic{color:var(--cal-sun,var(--accent))}
+.cal{position:fixed;z-index:80;width:300px;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow:auto;padding:14px;border-radius:18px;background:var(--cal-bg,#1a1a1a);border:1px solid var(--line-2);box-shadow:0 18px 50px var(--cal-shade,rgba(0,0,0,.6))}
+.cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font:600 14px 'Unbounded',sans-serif;letter-spacing:-.01em}
+.cal-nav{display:flex;gap:4px}
+.cal-nav .icon-btn{width:28px;height:28px;border-radius:8px;border:1px solid var(--line-2)}
+.cal-nav .icon-btn .ic{width:14px;height:14px}
+.cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.cal-g .wd{font:600 10px 'Inter',sans-serif;letter-spacing:.08em;color:var(--muted);padding:4px 0 6px}
+.cal-g .wd.sun{color:var(--cal-sun,var(--accent))}
+.cal-g .d{position:relative;height:34px;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;font:500 13px 'Inter',sans-serif;color:var(--cal-d,#d8cdbd);cursor:pointer}
+.cal-g .d:hover,.cal-g .d:focus-visible{background:var(--surface-2);outline:none}
+.cal-g .d.out{color:var(--cal-out,#4d4943)}
+.cal-g .d.sun{color:var(--cal-sun,var(--accent));font-weight:700}
+.cal-g .d.today{box-shadow:inset 0 0 0 1px var(--line-2)}
+.cal-g .d.sel{background:var(--accent);color:#141414;font-weight:700}
+.cal-g .d.has::after{content:"";position:absolute;bottom:4px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--cal-dot,#5ad17a)}
+.cal-g .d.sel.has::after{background:#141414}
+.cal-f{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.cal-f .chip{padding:7px 11px;font-size:12px}
+.cal-legend{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:var(--muted)}
+.cal-legend i{width:6px;height:6px;border-radius:50%;background:var(--cal-dot,#5ad17a)}
+.cal.date-pop{width:max-content;max-width:min(340px, calc(100vw - 16px))}

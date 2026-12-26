@@ -8,6 +8,7 @@
   --ok:#2f7a45; --on-ok:#fff; --bad:#b3261e;
   --lg:#1d1c1a; --lg-c:#d9a800; --shade:rgba(30,24,12,.22);
   --mini:rgba(255,255,255,.7); --pl:#ffe183; --sep:rgba(120,90,0,.22); --cell:rgba(255,255,255,.75); --note-b:#2b62a3; --pls:rgba(47,122,69,.5);
+  --clip:#1d1c1a; --on-clip:#ffde59; --cal-bg:#fff; --cal-d:#1d1c1a; --cal-out:#b5aea1; --cal-sun:#8a6500; --cal-dot:#2f7a45; --cal-shade:rgba(30,24,12,.3);
 }
 @media (prefers-color-scheme:dark){
   :root{
@@ -17,6 +18,7 @@
     --ring:#ffde59; --ok:#7ccf93; --on-ok:#12301b; --bad:#ff9d94;
     --lg:#ecdfcf; --lg-c:#ffde59; --shade:rgba(0,0,0,.6);
     --mini:rgba(255,255,255,.09); --pl:#4d431c; --sep:rgba(255,222,89,.2); --cell:rgba(255,255,255,.1); --note-b:#8fc0f5; --pls:rgba(124,207,147,.5);
+    --clip:#ffde59; --on-clip:#1d1c1a; --cal-bg:#24211e; --cal-d:#f0ebe1; --cal-out:#6f685d; --cal-sun:#ffde59; --cal-dot:#7ccf93; --cal-shade:rgba(0,0,0,.6);
   }
 }
 /* Насыщенность 600 — из того же файла Inter (он вариативный); в css/fonts.css её нет, чтобы не менять слайды */
@@ -93,8 +95,6 @@ h1,h2,p,ul{margin:0}
 .fld input,.fld select{display:block;width:100%;height:46px;padding:0 13px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:16px;-webkit-appearance:none;appearance:none}
 .fld select{padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1.5 5 5 5-5' fill='none' stroke='%23888070' stroke-width='1.8'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;background-size:12px;text-overflow:ellipsis}
 .fld input:focus,.fld select:focus{outline:2px solid var(--ring);outline-offset:-1px}
-.fld input[type=date]{text-align:left}
-.fld input::-webkit-date-and-time-value{text-align:left}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .err{color:var(--bad);font-size:15px}
 .err:not(:empty){margin:2px 0 6px}
@@ -102,8 +102,22 @@ h1,h2,p,ul{margin:0}
 .toast{position:fixed;z-index:30;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 32px);padding:8px 18px;min-height:48px;border-radius:14px;background:#2b2925;color:#f3ece0;font-size:15px;line-height:1.4;box-shadow:0 10px 30px var(--shade)}
 .toast button{flex:none;min-height:40px;margin-right:-10px;padding:0 10px;border:0;background:none;color:#ffde59;font-weight:600}
 
+/* ----- дата: кнопки и календарь — js/calendar.js, css/calendar.css ----- */
+.cal,.date-field{--line-2:var(--line);--surface:var(--card);--surface-2:var(--soft);--text:var(--ink);--muted:var(--mut)}
+.date-field{margin-bottom:14px}
+.date-field .lbl{display:block;margin-bottom:5px;font-size:14px;font-weight:600;color:var(--mut)}
+.date-chips .chip,.cal .chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 13px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px;font-weight:500}
+.date-chips .chip.on{border-color:var(--accent);background:var(--accent);color:var(--on-accent);font-weight:700}
+.date-chips .chip small{font-size:12px;font-weight:500;opacity:.75}
+.date-chips .chip .ic svg{width:15px;height:15px}
+.cal-nav .icon-btn{display:grid;place-items:center;padding:0;background:none;color:var(--mut)}
+.cal-nav .icon-btn svg{width:14px;height:14px}
+.cal-g .d.sel{color:var(--on-accent)}
+.cal-f .chip{padding:0 10px;font-size:13px}
+.cal .cal-legend{font-size:13px}
+
 /* ----- вход ----- */
-.gate{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.gate{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:max(24px, env(safe-area-inset-top), env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left), env(safe-area-inset-right))}
 .gate-card{width:100%;max-width:460px;display:flex;flex-direction:column;align-items:flex-start;gap:16px;padding:32px 28px;border:1px solid var(--line);border-radius:24px;background:var(--card)}
 .gate-card h1{font:600 26px/1.15 'Unbounded',system-ui,sans-serif;letter-spacing:-.02em}
 .gate-text{color:var(--mut);overflow-wrap:anywhere}
@@ -148,9 +162,8 @@ html.ed .menu{position:absolute}
 .ti .x{font-size:clamp(26px,6vw,38px);line-height:1.2;font-weight:700;letter-spacing:-.02em}
 .ti .x.e::before{height:1.2em;margin-bottom:-1.2em;color:var(--mut)}
 .sub{color:var(--mut);font-size:15px;margin:2px 0 26px}
-.dt{position:relative;cursor:pointer;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;color:var(--ink)}
-.dt input{position:absolute;left:0;top:-10px;width:100%;height:calc(100% + 20px);opacity:0;border:0;padding:0;font-size:16px;cursor:pointer}
-.dt:focus-within{outline:2px solid var(--ring);outline-offset:3px;border-radius:3px}
+.dt{margin:-8px 0;padding:8px 0;border:0;background:none;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;color:var(--ink)}
+.dt:focus-visible{outline-offset:0;border-radius:6px}
 .box{position:relative;display:flow-root;margin:0 -14px;padding:0 44px 0 14px;border-radius:8px;background:var(--blk);box-shadow:inset 0 0 0 1.5px transparent}
 .cur .box{box-shadow:inset 0 0 0 1.5px var(--ring)}
 .row{display:flex;align-items:flex-start;gap:10px}
@@ -172,7 +185,7 @@ span.fix{padding-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowr
 .who input:focus{box-shadow:0 0 0 1.5px var(--ring)}.who input::placeholder{color:var(--bmut);opacity:1}
 .rt{flex:1;height:36px;border:0;background:none;padding:0;text-align:left;font-size:18px;font-weight:600;line-height:30px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fl{margin:0;padding:0 0 9px;font-size:15px;color:var(--bmut);overflow-wrap:anywhere}.fl .up{text-transform:uppercase}
-.tl{display:none}
+.clip svg,span.clip{display:none}
 .pic{display:block;margin:0 0 12px;border-radius:6px}
 .tile{display:flex;align-items:center;gap:14px;width:min(100%,340px);aspect-ratio:16/9;margin:0 0 12px;border:0;border-radius:6px;background:#1d1c1a;color:#f3ece0;padding:18px;text-align:left;text-decoration:none;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
 .tile svg{flex:none}
@@ -241,6 +254,9 @@ span.fix{padding-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowr
   .hd .back span:not(.ic){display:none}
   .st button{padding:0 11px}
   .dlg{margin-top:max(16px, env(safe-area-inset-top))}
+  .date-chips .chip,.cal .chip{min-height:40px}
+  .cal-nav .icon-btn{width:40px;height:40px}
+  .cal-g .d{height:38px;font-size:15px}
   .foot .btn{flex:1 1 auto;min-height:46px}
 
   /* конспект */
@@ -255,11 +271,19 @@ span.fix{padding-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowr
   #opts:not(.pick).end{-webkit-mask-image:none;mask-image:none}#opts::-webkit-scrollbar{display:none}
   #opts button{flex:none;height:36px;padding:0 9px}#opts.pick{left:-8px;right:auto;flex-wrap:wrap}
   .mini{height:36px;margin-top:0;border:solid transparent;border-width:4px 0;border-radius:10px;background-clip:padding-box}.who input{flex:1 1 0;height:36px;font-size:16px}
-  .pic{display:none}.tl{display:block}
+  .pic{display:none}
+  /* Картинка: описание — ровная колонка, справа скрепка и значок слайда по первой строке; ширина колонки не зависит от того, есть ли файл */
+  .im .row{gap:4px}
+  .clip,span.clip{display:grid;place-items:center;width:36px;padding:0;border-width:4px;color:var(--bmut);background-color:transparent}
+  .clip>span{display:none}
+  .clip svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .clip.on{background-color:var(--clip);color:var(--on-clip)}
+  .clip .r{display:none;stroke-dasharray:30 21;transform-origin:12px 12px}
+  .clip.busy .p{display:none}.clip.busy .r{display:block;animation:sp .8s linear infinite}
   .tr .l{display:none}.tr .s{display:inline}.tr{padding:0 9px}
   .stp button{height:36px;min-width:36px}
   .pl{font-size:17px}.pl button,.pl span{padding-left:12px}.pl button+button{padding-right:9px}
   .bar .trb{padding:0 11px}.lgs button{padding:0 6px;min-width:34px}
 }
 @media (max-width:359px){.st button{padding:0 7px;font-size:14px}}
-@media (prefers-reduced-motion:reduce){.st::before,.st button{transition:none}.st::before,.v p.new,.ok *,.ok.dn{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.st::before,.st button{transition:none}.st::before,.v p.new,.ok *,.ok.dn,.clip .r{animation:none!important}}

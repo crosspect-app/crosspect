@@ -397,90 +397,15 @@ function dropNewSermon(){
   if (state && state.id === id){ state = blank(); selId = null; screen = 'home'; }   // экран — главная: route не запишет пустой черновик
 }
 
-/* ----- Дата: ближайшие воскресенья и календарь ----- */
-const isoOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-const dateOf = s => { const x = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return x ? new Date(+x[1], +x[2] - 1, +x[3]) : null; };
-function sundaysAhead(n){
-  const d = dateOf(nextSunday()), out = [];
-  for (let i = 0; i < n; i++){ out.push(isoOf(d)); d.setDate(d.getDate() + 7); }
-  return out;
-}
+/* ----- Дата: кнопки и календарь — js/calendar.js ----- */
 /* Даты других конспектов этого пространства — точкой в календаре, чтобы не завести второй на то же воскресенье */
 function takenDates(){
   const out = new Set();
   if (cloud.list) cloud.list.forEach((r, id) => { if (r.meta && r.meta.date && (!state || id !== state.id)) out.add(r.meta.date); });
   return out;
 }
-function dateField(m, upd){
-  const wrap = h('div', { class:'field date-field' });
-  const draw = () => {
-    wrap.innerHTML = '';
-    const suns = sundaysAhead(3), cur = m.date || '';
-    const chip = (iso, label, small) => h('button', { type:'button', class:'chip date-chip' + (iso === cur ? ' on' : ''), 'aria-pressed':String(iso === cur),
-      onclick:() => { m.date = iso; upd(); draw(); } }, label, small ? h('small', { text:small }) : null);
-    const row = h('div', { class:'date-chips', role:'group', 'aria-label':'Дата' },
-      suns.map((iso, i) => chip(iso, fmtDay(iso), i === 0 ? 'ближайшее' : '')),
-      cur && !suns.includes(cur) ? chip(cur, rowDateLabel(cur)) : null);
-    const other = h('button', { type:'button', class:'chip date-other', 'aria-haspopup':'dialog', onclick:() => calendarPop(other, m.date, iso => { m.date = iso; upd(); draw(); }) }, ic('calendar'), 'Другая дата…');
-    row.append(other);
-    wrap.append(h('span', { class:'lbl', text:'Дата' }), row);
-  };
-  draw();
-  return wrap;
-}
-/* «Вс, 15 ноября», в другом году — с годом */
-function rowDateLabel(iso){
-  const t = fmtDay(iso); if (!t) return '';
-  return iso.slice(0, 4) === String(new Date().getFullYear()) ? t : t + ' ' + iso.slice(0, 4);
-}
-/* Календарь в стиле формы: Unbounded в заголовке, воскресенья жёлтым, сегодня — в рамке, выбранный день — жёлтый,
-   точка — на эту дату уже есть конспект. Внизу «Ближайшее воскресенье» и «Сегодня». Esc и щелчок мимо — закрыть */
-const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
-let calEl = null;
-function closeCalendar(){ if (calEl){ calEl.remove(); calEl = null; } }
-function calendarPop(anchor, value, pick){
-  if (calEl){ closeCalendar(); return; }
-  const today = isoOf(new Date()), taken = takenDates();
-  const sel = dateOf(value) || dateOf(nextSunday());
-  let y = sel.getFullYear(), mo = sel.getMonth();
-  const done = iso => { closeCalendar(); pick(iso); anchor.focus(); };
-  calEl = h('div', { class:'cal', role:'dialog', 'aria-label':'Календарь' });
-  const draw = () => {
-    calEl.innerHTML = '';
-    const first = new Date(y, mo, 1), start = new Date(y, mo, 1 - ((first.getDay() + 6) % 7));   // неделя с понедельника
-    const days = [];
-    for (let i = 0; i < 42; i++){
-      const d = new Date(start); d.setDate(start.getDate() + i);
-      if (i >= 35 && d.getMonth() !== mo) break;
-      const iso = isoOf(d), out = d.getMonth() !== mo, sun = d.getDay() === 0;
-      days.push(h('button', { type:'button', class:'d' + (out ? ' out' : '') + (sun ? ' sun' : '') + (iso === today ? ' today' : '') + (iso === value ? ' sel' : '') + (taken.has(iso) ? ' has' : ''),
-        'aria-label':fmtDay(iso) + (taken.has(iso) ? ', уже есть презентация' : ''), 'aria-pressed':String(iso === value), onclick:() => done(iso) }, String(d.getDate())));
-    }
-    const shift = k => { mo += k; if (mo < 0){ mo = 11; y--; } if (mo > 11){ mo = 0; y++; } draw(); };
-    calEl.append(
-      h('div', { class:'cal-h' }, h('span', { text:MONTHS[mo] + ' ' + y }),
-        h('span', { class:'cal-nav' }, iconBtn('back', 'Предыдущий месяц', () => shift(-1)), iconBtn('next', 'Следующий месяц', () => shift(1)))),
-      h('div', { class:'cal-g' }, ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(w => h('span', { class:'wd' + (w === 'Вс' ? ' sun' : ''), text:w })), days),
-      h('div', { class:'cal-f' },
-        h('button', { type:'button', class:'chip', onclick:() => done(nextSunday()) }, 'Ближайшее воскресенье'),
-        h('button', { type:'button', class:'chip', onclick:() => done(today) }, 'Сегодня')));
-    if (taken.size) calEl.append(h('div', { class:'cal-legend' }, h('i'), 'уже есть презентация'));
-  };
-  draw();
-  document.body.append(calEl);
-  const r = anchor.getBoundingClientRect(), w = 300;
-  const left = Math.max(8, Math.min(innerWidth - w - 8, r.left));
-  calEl.style.left = left + 'px';
-  const below = r.bottom + 8, hgt = calEl.offsetHeight;
-  calEl.style.top = (below + hgt > innerHeight - 8 ? Math.max(8, r.top - hgt - 8) : below) + 'px';
-  setTimeout(() => {
-    const away = e => { if (!calEl){ document.removeEventListener('pointerdown', away, true); return; } if (!calEl.contains(e.target) && e.target !== anchor){ closeCalendar(); document.removeEventListener('pointerdown', away, true); } };
-    document.addEventListener('pointerdown', away, true);
-  }, 0);
-  const sb = calEl.querySelector('.d.sel') || calEl.querySelector('.d.today') || calEl.querySelector('.d');
-  if (sb) sb.focus({ preventScroll:true });
-}
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && (calEl || ddEl)){ e.preventDefault(); e.stopImmediatePropagation(); closeCalendar(); closeDropdown(); } }, true);
+CAL.taken = () => takenDates();
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && ddEl){ e.preventDefault(); e.stopImmediatePropagation(); closeDropdown(); } }, true);
 
 /* Окно закрыли: шапка и заставка показывают новые название, дату и проповедника */
 function afterMeta(){

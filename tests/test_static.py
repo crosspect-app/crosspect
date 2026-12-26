@@ -7,7 +7,7 @@ import subprocess
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-FILES = sorted((ROOT / "js").glob("*.js")) + sorted((ROOT / "js").glob("*.mjs")) + [ROOT / "css" / "style.css", ROOT / "index.html"]
+FILES = sorted((ROOT / "js").glob("*.js")) + sorted((ROOT / "js").glob("*.mjs")) + [ROOT / "css" / "style.css", ROOT / "css" / "calendar.css", ROOT / "index.html"]
 FILES += sorted((ROOT / "bible").glob("*.*"))   # страница Библии (этап 20.7.1)
 FILES += sorted((ROOT / "outlines").glob("*.*"))   # «Конспекты» (этап 11.2)
 BAD = {" ": "U+00A0", "­": "U+00AD", " ": "U+2028", " ": "U+2029"}

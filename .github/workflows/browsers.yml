@@ -27,7 +27,7 @@ jobs:
           - { engine: firefox, shard: 4, of: 6, files: tests }
           - { engine: firefox, shard: 5, of: 6, files: tests }
           - { engine: firefox, shard: 6, of: 6, files: tests }
-          - { engine: webkit, shard: 1, of: 3, files: &wk tests/test_form.py tests/test_stage1051.py tests/test_stage1091.py tests/test_stage1096.py tests/test_stage93.py tests/test_phone.py tests/test_stage113.py tests/test_stage114.py }
+          - { engine: webkit, shard: 1, of: 3, files: &wk tests/test_form.py tests/test_stage1051.py tests/test_stage1091.py tests/test_stage1096.py tests/test_stage93.py tests/test_phone.py tests/test_stage113.py tests/test_stage114.py tests/test_stage115.py }
           - { engine: webkit, shard: 2, of: 3, files: *wk }
           - { engine: webkit, shard: 3, of: 3, files: *wk }
     env:

@@ -77,24 +77,23 @@ def test_create_outline_name_from_people(browser, base_url, size):
     ctx, pg = start(browser, base_url, size)
     pg.locator("#new").click()
     d = pg.locator("dialog")
-    assert texts(pg, "dialog .fld:visible span") == ["Название", "Дата"]   # имя и фамилия есть в «Людях», пространство одно
-    sunday = datetime.date.fromisoformat(pg.locator("[name=date]").input_value())
+    assert texts(pg, "dialog .fld:visible span, dialog .lbl") == ["Название", "Дата"]   # имя и фамилия есть в «Людях», пространство одно
+    assert pg.locator(".date-chip").count() == 3 and "ближайшее" in pg.locator(".date-chip.on").inner_text()
+    sunday = datetime.date.fromisoformat(pg.evaluate("sundaysAhead(3)[0]"))
     assert sunday.weekday() == 6 and 0 <= (sunday - datetime.date.today()).days < 8
     fits(pg)
     d.locator("[type=submit]").click()
     assert texts(pg, "dialog .err") == ["Укажите название"]
     pg.locator("[name=title]").fill("Сеятель и почва")
-    pg.locator("[name=date]").fill("")
-    d.locator("[type=submit]").click()
-    assert texts(pg, "dialog .err") == ["Укажите дату"]
-    pg.locator("[name=date]").fill("2027-01-10")
+    second = pg.evaluate("sundaysAhead(3)[1]")
+    pg.locator(".date-chip").nth(1).click()
     d.locator("[type=submit]").click()
     pg.wait_for_selector(".doc-t")
     assert re.fullmatch(r"#o=\w+&sp=sp1", pg.evaluate("location.hash"))
     assert pg.locator("dialog").count() == 0
     assert pg.locator(".doc-t").inner_text() == "Сеятель и почва" and "Иван Петров" in pg.locator(".doc-sub").inner_text()
     o = list(pg.evaluate("fakeCloud.db().outlines").values())[0]
-    assert (o["firstName"], o["lastName"], o["status"], o["owner"], o["rev"], o["date"]) == ("Иван", "Петров", "work", "ivan@x.pl", 1, "2027-01-10")
+    assert (o["firstName"], o["lastName"], o["status"], o["owner"], o["rev"], o["date"]) == ("Иван", "Петров", "work", "ivan@x.pl", 1, second)
     assert [r["type"] for r in o["rows"]] == ["splash", "text"]
     if size is TEL:   # на компьютере размеры кнопок листа — из прототипа
         fits(pg)

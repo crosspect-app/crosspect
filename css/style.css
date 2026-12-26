@@ -239,7 +239,7 @@ button.org-pick{display:block;white-space:nowrap;overflow:hidden;text-overflow:e
 .card-wrap{position:relative}
 
 /* Облако: вход, пометки у карточек */
-.gate{min-height:calc(100vh - 80px);min-height:calc(100dvh - 80px);display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.gate{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:max(24px, env(safe-area-inset-top), env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left), env(safe-area-inset-right))}   /* по центру экрана: шапки на экране входа нет, поля сверху и снизу равны */
 .gate-card{width:100%;max-width:460px;padding:32px 28px;border-radius:24px;border:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;gap:14px}
 .gate-logo{display:flex;align-items:center;gap:9px;font:700 15px/1 'Unbounded',sans-serif;text-transform:uppercase;color:var(--accent);letter-spacing:-.01em}
 .gate-logo .logo-mark{height:22px}
@@ -1031,7 +1031,6 @@ body.wall-on .home-bg .hb-haze{animation-play-state:running}
 /* Этап 7.7: заставка входа расплывается в список; экран проповеди уезжает вправо; заготовка экрана проповеди */
 /* Заставка при открытии: знак крупно, без карточки; строка про облако — только если ждать дольше ~1,5 с */
 .topbar.is-splash{display:none}
-.gate.full{min-height:100vh;min-height:100dvh}   /* заставка при открытии — без шапки (этап 7.8) */
 .gate-card.splash{background:transparent;border-color:transparent;align-items:center;gap:22px;text-align:center}
 .gate-card.splash .gate-logo{font-size:30px;gap:16px}
 .gate-card.splash .gate-logo .logo-mark{height:46px}
@@ -1081,13 +1080,11 @@ html.no-motion *:not(path),html.no-motion *::before,html.no-motion *::after{anim
 .meta-sheet .set-grid[inert] .input,.meta-sheet .set-grid[inert] .dfield{background:var(--surface-3);border-color:transparent;color:var(--muted);box-shadow:none}
 .meta-sheet .set-grid[inert] .dfield .ic,.meta-sheet .set-grid[inert] .date-other{display:none}
 .meta-sheet .set-grid[inert] .date-chip:not(.on){opacity:.45}
-.date-chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);font:500 13px 'Inter',sans-serif;white-space:nowrap;cursor:pointer}
 .chip:hover{border-color:#4a4230}
 .chip.on{background:var(--accent);border-color:var(--accent);color:#141414;font-weight:700}
 .chip small{font-size:11px;font-weight:500;opacity:.7}
 .chip .ic{width:15px;height:15px}
-.date-other .ic{color:var(--accent)}
 .dfield{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:0 14px;border-radius:13px;background:var(--surface-2);border:1px solid var(--line-2);color:var(--text);font:500 14px 'Inter',sans-serif;text-align:left;cursor:pointer}
 .dfield:hover{border-color:#4a4230}
 .dfield:focus-visible,.dfield[aria-expanded=true]{border-color:var(--accent);outline:none}
@@ -1109,26 +1106,6 @@ html.no-motion *:not(path),html.no-motion *::before,html.no-motion *::after{anim
 .dd-list hr{border:0;height:1px;background:var(--line-2);margin:6px 4px;flex:none}
 .dd-list .man{color:var(--accent)}
 .dd-list .dd-act{color:var(--accent)}   /* «Настроить пространства…» под чертой (этап 10.1.2) */
-.cal{position:fixed;z-index:80;width:300px;padding:14px;border-radius:18px;background:#1a1a1a;border:1px solid var(--line-2);box-shadow:0 18px 50px rgba(0,0,0,.6)}
-.cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font:600 14px 'Unbounded',sans-serif;letter-spacing:-.01em}
-.cal-nav{display:flex;gap:4px}
-.cal-nav .icon-btn{width:28px;height:28px;border-radius:8px;border:1px solid var(--line-2)}
-.cal-nav .icon-btn .ic{width:14px;height:14px}
-.cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
-.cal-g .wd{font:600 10px 'Inter',sans-serif;letter-spacing:.08em;color:var(--muted);padding:4px 0 6px}
-.cal-g .wd.sun{color:var(--accent)}
-.cal-g .d{position:relative;height:34px;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;font:500 13px 'Inter',sans-serif;color:#d8cdbd;cursor:pointer}
-.cal-g .d:hover,.cal-g .d:focus-visible{background:var(--surface-2);outline:none}
-.cal-g .d.out{color:#4d4943}
-.cal-g .d.sun{color:var(--accent);font-weight:700}
-.cal-g .d.today{box-shadow:inset 0 0 0 1px var(--line-2)}
-.cal-g .d.sel{background:var(--accent);color:#141414;font-weight:700}
-.cal-g .d.has::after{content:"";position:absolute;bottom:4px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:#5ad17a}
-.cal-g .d.sel.has::after{background:#141414}
-.cal-f{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.cal-f .chip{padding:7px 11px;font-size:12px}
-.cal-legend{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:var(--muted)}
-.cal-legend i{width:6px;height:6px;border-radius:50%;background:#5ad17a}
 @media (max-width:520px){ .grid-eq{grid-template-columns:1fr} }
 /* «Как пользоваться» (этап 7.8) */
 .hd-help .ic{width:17px;height:17px}
@@ -1831,7 +1808,8 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
 .picc-h.c-ne{right:-9px;top:-9px;cursor:nesw-resize}.picc-h.c-sw{left:-9px;bottom:-9px;cursor:nesw-resize}
 
 /* ---------- Экран выбора «Библия» / «Конспекты» / «Презентации» (этапы 20.7.3 и 11.2, pick.js) ---------- */
-.pick,.pk-gate{min-height:calc(100vh - 80px);min-height:calc(100dvh - 80px);display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.pk-gate{margin-top:calc(-1 * var(--hd, 59px));min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:max(24px, var(--hd, 59px)) 16px}   /* «Нет доступа»: по центру экрана, а не места под шапкой */
+.pick{min-height:calc(100vh - 80px);min-height:calc(100dvh - 80px);display:flex;align-items:center;justify-content:center;padding:24px 16px}
 .pk-wins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;width:100%;max-width:700px}
 .pk-wins.three{grid-template-columns:repeat(3,minmax(0,1fr));max-width:1020px}
 .pk-win{display:block;overflow:hidden;border-radius:18px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);text-decoration:none;transition:border-color var(--motion-fast),transform var(--motion) var(--ease-out)}
