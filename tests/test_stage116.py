@@ -598,6 +598,30 @@ def test_pencil_starts_editing_only_if_allowed(browser, base_url):
 
 # ---------- Просмотр и правка, шапка, статус ----------
 
+def test_right_side_of_slide_rows(browser, base_url):
+    """Справа у строк-слайдов: в правке — всегда ×, в просмотре — ничего, кроме перевода и скрепки"""
+    ctx, pg = opened(browser, base_url, RICH)
+    side = """() => [...document.querySelectorAll('.ln:not(.t):not(.cont)')].map(n => { const b = n.querySelector('.rm'); return [n.dataset.id, !!b && b.querySelectorAll('svg').length === 1 && getComputedStyle(b.querySelector('svg')).opacity === '1']; })"""
+    pg.mouse.move(5, 5)
+    rows = pg.evaluate(side)
+    assert len(rows) == 16 and all(x for _, x in rows), rows
+    assert pg.locator(".ln[data-id=i1] .clip svg").is_visible() and pg.locator(".ln[data-id=i1] .clip").get_attribute("aria-label") == "Прикрепить файл" and pg.locator(".ln[data-id=i1] .clip").inner_text() == ""
+    pg.locator(".hd-act").click()
+    pg.wait_for_function("ed.mode === 'view'")
+    assert pg.locator(".paper .rm").count() == 0 and pg.locator(".ln[data-id=m1] .tr").is_visible()
+    assert pg.evaluate("[...document.querySelectorAll('.paper .row svg')].every(s => s.classList.contains('tic') || s.closest('.clip'))")
+    done(ctx, pg)
+
+
+@pytest.mark.parametrize("w", [1440, 1280])
+def test_splash_settings_fit_the_narrow_panel(browser, base_url, w):
+    ctx, pg = opened(browser, base_url, RICH, view="slides", viewport={"width": w, "height": 800})
+    pg.evaluate("selectBlock('sp')")
+    pg.wait_for_selector(".splash-kind")
+    assert pg.evaluate("(() => { const s = document.querySelector('.side'); return s.scrollWidth <= s.clientWidth; })()")
+    done(ctx, pg)
+
+
 HEAD = "() => ['.hd-back', '.hd-title', '.stdrop', '.seg', '.hd-share', '.hd-act', '.hd-more'].map(s => { const r = document.querySelector('.topbar ' + s).getBoundingClientRect(); return [s, Math.round(r.left), Math.round(r.width)]; })"
 LINES = "() => [...document.querySelectorAll('.ln')].map(n => { const r = n.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; })"
 

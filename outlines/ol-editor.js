@@ -32,7 +32,7 @@ const OL_EDITOR = (() => {
   const N = ' contenteditable="false"', isUrl = s => /^\s*https?:\/\/\S+\s*$/.test(s);
   const isTxt = r => !!r && r.type in PH && r.cx === undefined, isle = r => !isTxt(r), more = r => !!(r.imageId || r.file || r.url || r.first || r.last);
 
-  const TIC = { thesis:1, image:1, video:1 };   // вид слайда — значком перед текстом
+  const TIC = { thesis:1, image:1, video:1, free:1 };   // вид слайда — значком перед текстом; у остальных он понятен и так
   const CAN_FMT = { text:1, thesis:1, quote:1 }, LIST = /^\s*(•|\d{1,2}[.)])\s+/;
   const FMT = [['b', 'Жирный', '<b>Ж</b>'], ['i', 'Курсив', '<i>К</i>'], ['u', 'Подчеркнуть', '<u>Ч</u>'], ['mark', 'Выделить цветом', '<span class="mk"></span>'], ['up', 'Все прописные', 'АА'],
     ['•', 'Список с точками', '•'], ['1', 'Нумерованный список', '1.'], ['clear', 'Убрать оформление', 'Т<sub>×</sub>']];
@@ -106,10 +106,9 @@ const OL_EDITOR = (() => {
     if (r.cx !== undefined){}
     else if (r.type === 'quote') b = mine ? '<div class="auth"' + N + '><div class="au">' + inp(r, 'first', 'Имя') + inp(r, 'last', 'Фамилия') + '</div></div>' : r.first || r.last ? '<div class="auth"><p class="sig">' + esc(r.first) + ' <b class="up">' + esc(r.last) + '</b></p></div>' : '';
     if (r.type === 'image'){
-      /* На компьютере — слова, на телефоне — скрепка (outlines.css): место под описание одно и то же, есть файл или нет */
       const busy = busyPic.has(r.id), has = !!(r.imageId || r.file), on = !busy && !!r.imageId && !badPic.has(r.imageId);
       if (r.many){}   // картинок на слайде несколько: какую менять, видно только в «Слайдах»
-      else if (mine) a += '<button type="button" class="mini clip' + (on ? ' on' : '') + (busy ? ' busy' : '') + '" data-file' + N + (busy ? ' disabled' : '') + ' aria-label="' + (busy ? 'Загружаю…' : has ? 'Заменить файл' : 'Прикрепить файл') + '"><span>' + (busy ? 'Загружаю…' : has ? 'Заменить' : 'Прикрепить файл') + '</span>' + CLIP + '</button>';
+      else if (mine) a += '<button type="button" class="mini clip' + (on ? ' on' : '') + (busy ? ' busy' : '') + '" data-file' + N + (busy ? ' disabled' : '') + ' aria-label="' + (busy ? 'Загружаю…' : has ? 'Заменить файл' : 'Прикрепить файл') + '">' + CLIP + '</button>';
       else if (on) a += '<span class="mini clip on" role="img" aria-label="Файл прикреплён">' + CLIP + '</span>';
       if (r.imageId && !ctx.pics){}
       else if (r.imageId) b = '<div' + N + '>' + (badPic.has(r.imageId) ? '<p class="fnm">' + esc(r.file || 'Картинка') + '</p>' : '<img class="pic" data-pic="' + esc(r.imageId) + '" alt="' + esc(r.text || 'Картинка') + '" style="aspect-ratio:' + (r.w || 16) + '/' + (r.h || 9) + ';width:min(100%,' + (r.w || 640) + 'px)">') + '</div>';
@@ -119,10 +118,8 @@ const OL_EDITOR = (() => {
       : '<a class="tile" target="_blank" rel="noopener" href="' + esc(isUrl(r.url) ? r.url : '#') + '">' + PLAY + '<span>' + esc(r.url) + '</span></a>';
     (r.extra || []).forEach(t => { b += '<p class="fnm"' + N + '>' + esc(t) + '</p>'; });
     a = (r.type === 'note' ? '<div class="ntag" data-l="Оператору"' + N + '><svg viewBox="0 0 24 24" aria-hidden="true">' + ICO.note + '</svg></div>' : '') + '<div class="row">' + a + '</div>';
-    const own = !!TIC[r.type] || r.type === 'note';   // значок у них свой, перед текстом: справа только крестик
-    const k = own ? '' : '<svg class="k" viewBox="0 0 24 24" aria-hidden="true">' + (ICO[r.type] || '') + '</svg>';
-    return '<div class="box">' + a + b + (first || !mine ? own ? '' : '<span class="rm fxd" aria-hidden="true"' + N + '>' + k + '</span>'
-      : '<button type="button" class="rm' + (own ? ' only' : '') + '" data-rm tabindex="-1"' + N + ' aria-label="Удалить: ' + (r.type === 'note' ? 'заметка оператору' : name.toLowerCase()) + '">' + k + '<svg class="d" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>') + '</div>';
+    return '<div class="box">' + a + b + (first || !mine ? ''   // справа — только крестик, и только в правке
+      : '<button type="button" class="rm" data-rm tabindex="-1"' + N + ' aria-label="Удалить: ' + (r.type === 'note' ? 'заметка оператору' : name.toLowerCase()) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>') + '</div>';
   }
   const cls = (r, n) => 'ln ' + (r.type === 'text' ? 't' : CLS[r.type] || 'un') + (r.k ? ' cont' : '') + (r.of && n && n.k && n.of === r.of ? ' join' : '') + (r.type === 'scripture' && mine && grpOf(r) === hot ? ' hot' : '') + (r.id === marked ? ' sel' : '') + (r.id === cur ? ' cur' : '');
   /* «Горячее» место Писания — под мышью, а если её нет — с курсором: все его части сразу */

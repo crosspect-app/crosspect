@@ -159,7 +159,7 @@ def test_whole_sermon_survives_reload(browser, base_url, size):
     if tel:
         assert pg.locator(".pic").is_hidden() and "поле.png" not in pg.inner_text(".rows") and pg.locator(".clip.on svg").is_visible()
     else:
-        assert pg.locator("[data-file]").inner_text() == "Заменить"
+        assert pg.locator(".clip.on svg").is_visible() and pg.locator("[data-file]").inner_text() == ""
         pg.wait_for_function("document.querySelector('.pic').naturalWidth === 900")
         assert abs(pg.locator(".pic").bounding_box()["width"] - (pg.locator(".rows").bounding_box()["width"] - 30)) < 2   # своим размером, но не шире листа
     pg.keyboard.press("Enter")
@@ -466,7 +466,7 @@ def test_selected_text_becomes_slide(browser, base_url, size):
 
 def test_rows_removed_by_button_and_first_splash_stays(browser, base_url):
     ctx, pg = sheet(browser, base_url, WEB, {"type": "thesis", "text": "Тезис"}, {"type": "splash"}, {"type": "note", "text": "Свет"})
-    assert pg.locator(".rm").count() == 4 and pg.locator(".ln").first.locator("button.rm").count() == 0
+    assert pg.locator(".rm").count() == 3 and pg.locator(".ln").first.locator("button.rm").count() == 0
     pg.locator(".ln.sp .fix").first.click()
     pg.keyboard.press("Backspace")
     pg.keyboard.press("Delete")
@@ -887,7 +887,7 @@ def test_errors_are_told(browser, base_url):
     f.value.set_files({"name": "x.png", "mimeType": "image/png", "buffer": b"not a picture"})
     pg.wait_for_selector(".toast")
     assert "Нужен файл PNG, WebP или JPEG" in texts(pg, ".toast")[0] and rows(pg)[2]["imageId"] == ""
-    assert pg.locator("[data-file]").inner_text() == "Прикрепить файл"
+    assert pg.locator("[data-file]").get_attribute("aria-label") == "Прикрепить файл"
     pg.evaluate("() => { AUTH.api.saveOutline = async () => { throw Object.assign(new Error('x'), { code:'too-big' }); }; }")
     put(pg, 1, 6)
     pg.keyboard.type("!")

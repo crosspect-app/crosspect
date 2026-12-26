@@ -201,20 +201,20 @@ def test_other_slides_have_even_text_too(browser, base_url, size):
     got = pg.evaluate("""() => [...document.querySelectorAll('.ln:not(.sp) .x')].map(x => { const r = x.getBoundingClientRect(), k = x.closest('.ln').querySelector('.rm').getBoundingClientRect(); return [r.left, r.width, k.left >= r.right]; })""")
     quote = got.pop()   # у цитаты слева полоса: текст правее на 16 px
     video, free, note, thesis = got
-    assert free == note and all(g[2] for g in got), got
-    assert video == thesis == [free[0] + 30, free[1] - 30, True]   # у видео и тезиса слева значок (этап 11.6)
-    assert quote == [free[0] + 16, free[1] - 16, True]
+    assert all(g[2] for g in got), got
+    assert video == thesis == free == [note[0] + 30, note[1] - 30, True]   # слева значок (этап 11.6)
+    assert quote == [note[0] + 16, note[1] - 16, True]
     done(ctx, pg)
 
 
-def test_picture_on_computer_keeps_words(browser, base_url):
+def test_picture_on_computer_has_a_clip_too(browser, base_url):
     ctx, pg = sheet(browser, base_url, WEB, {"type": "image", "text": "Поле"})
-    assert pg.locator("[data-file]").inner_text() == "Прикрепить файл" and pg.locator(".clip svg").is_hidden()
+    assert pg.locator("[data-file]").get_attribute("aria-label") == "Прикрепить файл" and pg.locator(".clip svg").is_visible() and pg.locator("[data-file]").inner_text() == ""   # скрепка, как на телефоне (этап 11.6)
     with pg.expect_file_chooser() as f:
         pg.locator("[data-file]").click()
     f.value.set_files(png(browser))
     pg.wait_for_selector(".pic[src]")
-    assert pg.locator("[data-file]").inner_text() == "Заменить" and pg.locator(".pic").is_visible() and pg.locator(".clip svg").is_hidden()
+    assert pg.locator("[data-file]").get_attribute("aria-label") == "Заменить файл" and pg.locator(".pic").is_visible() and pg.locator(".clip.on svg").is_visible()
     done(ctx, pg)
 
 

@@ -55,8 +55,7 @@
 /* Подпись «Оператору» — из CSS: в текст, копирование и выделение не попадает */
 :where(.cols) .ntag{display:flex;align-items:center;gap:7px;font-size:12px;line-height:16px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;user-select:none;-webkit-user-select:none}
 :where(.cols) .ntag svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}:where(.cols) .ntag::after{content:attr(data-l)}
-:where(.cols) :is(.th,.im,.vi) .row{gap:9px}:where(.cols) .tic{flex:none;width:21px;height:21px;margin-top:7px;fill:none;stroke:var(--tic);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-:where(.cols) .rm.only .d{opacity:1}
+:where(.cols) :is(.th,.im,.vi,.fr) .row{gap:9px}:where(.cols) .tic{flex:none;width:21px;height:21px;margin-top:7px;fill:none;stroke:var(--tic);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 /* Писание в покое — нейтральное, границ слайдов не видно; жёлтое и с делением — под мышью или с курсором в нём, пока лист правят (.hot).
    Высота от этого не меняется */
 :where(.cols) .sc .box{background:var(--sc);transition:background-color .15s}:where(.cols) .sc.sel .box{background:var(--sc-on)}:where(.cols) .sc :is(.rm,.v i:first-child),:where(.cols) .sc .mini{color:var(--sc-m)}:where(.cols) .sc .mini{background:var(--sc-b)}
@@ -73,12 +72,16 @@
 :where(.cols) span.fix{padding-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 :where(.cols) .fix:focus-visible,:where(.cols) .rt:focus-visible{outline:0}
 :where(.cols) .rm{position:absolute;right:4px;top:0;width:36px;height:36px;border:0;border-radius:8px;background:none;padding:0;display:grid;place-items:center;color:var(--bmut)}
-:where(.cols) .rm.fxd{pointer-events:none}
 :where(.cols) .rm svg{grid-area:1/1;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-:where(.cols) .rm .d{opacity:0}
-:where(.cols) .cur button.rm .d,:where(.cols) .rm:focus-visible .d{opacity:1}:where(.cols) .cur button.rm .k,:where(.cols) .rm:focus-visible .k{opacity:0}
-@media (hover:hover){:where(.cols) .box:hover button.rm .d{opacity:1}:where(.cols) .box:hover button.rm .k{opacity:0}}
+@media (hover:hover){:where(.cols) .rm:hover{background:var(--mini)}}
 :where(.cols) .mini{flex:none;height:28px;margin-top:4px;border:0;border-radius:6px;background:var(--mini);padding:0 10px;font-size:14px;font-weight:600;line-height:28px;color:var(--bmut);white-space:nowrap}
+/* Скрепка: файл прикреплён — плашка */
+:where(.cols) .clip{display:grid;place-items:center;width:28px;padding:0;color:var(--bmut);background:none}
+:where(.cols) .clip svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+:where(.cols) .clip.on{background-color:var(--clip);color:var(--on-clip)}
+:where(.cols) .clip .r{display:none;stroke-dasharray:30 21;transform-origin:12px 12px}
+:where(.cols) .clip.busy .p{display:none}:where(.cols) .clip.busy .r{display:block;animation:clsp .8s linear infinite}
+@media (hover:hover){:where(.cols) button.clip:not(.on):hover{background:var(--mini)}}
 /* Цитата: полоса вдоль текста и подписи, автор — под текстом */
 :where(.cols) .qu .box::before{content:"";position:absolute;left:14px;top:9px;bottom:11px;width:3px;border-radius:3px;background:var(--ring)}
 :where(.cols) .qu .row{padding-left:16px}
@@ -97,7 +100,6 @@
 :where(.cols) .sig{padding:4px 10px;font-size:16px;line-height:24px;overflow-wrap:anywhere}:where(.cols) .sig .up{text-transform:uppercase}
 :where(.cols) .rt{flex:1;height:36px;border:0;background:none;padding:0;text-align:left;font-size:18px;font-weight:600;line-height:30px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 :where(.cols) .fnm{margin:0;padding:0 0 9px;font-size:15px;color:var(--bmut);overflow-wrap:anywhere}
-:where(.cols) .clip svg,:where(.cols) span.clip{display:none}
 :where(.cols) .pic{display:block;margin:0 0 12px;border-radius:6px}
 :where(.cols) .tile{display:flex;align-items:center;gap:14px;width:min(100%,340px);aspect-ratio:16/9;margin:0 0 12px;border:0;border-radius:6px;background:#1d1c1a;color:#f3ece0;padding:18px;text-align:left;text-decoration:none;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
 :where(.cols) .tile svg{flex:none}
@@ -199,15 +201,10 @@ html:is([data-cols="1"],[data-cols="2"]).mine-over :where(.cols) .veil{display:b
   :where(.cols) #opts:not(.pick).end{-webkit-mask-image:none;mask-image:none}:where(.cols) #opts::-webkit-scrollbar{display:none}
   :where(.cols) #opts button{flex:none;height:36px;padding:0 9px}:where(.cols) #opts.pick{left:-8px;right:auto;flex-wrap:wrap}
   :where(.cols) .mini{height:36px;margin-top:0;border:solid transparent;border-width:4px 0;border-radius:10px;background-clip:padding-box}
+  :where(.cols) .clip{width:36px;border-width:4px;background-color:transparent}
   :where(.cols) .nm{--h:36px}:where(.cols) .sig{padding:6px 0}
   :where(.cols) .pic{display:none}
   /* Картинка: описание — ровная колонка, справа скрепка и значок слайда по первой строке; ширина колонки не зависит от того, есть ли файл */
-  :where(.cols) .clip,:where(.cols) span.clip{display:grid;place-items:center;width:36px;padding:0;border-width:4px;color:var(--bmut);background-color:transparent}
-  :where(.cols) .clip>span{display:none}
-  :where(.cols) .clip svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-  :where(.cols) .clip.on{background-color:var(--clip);color:var(--on-clip)}
-  :where(.cols) .clip .r{display:none;stroke-dasharray:30 21;transform-origin:12px 12px}
-  :where(.cols) .clip.busy .p{display:none}:where(.cols) .clip.busy .r{display:block;animation:clsp .8s linear infinite}
   :where(.cols) .tr .l{display:none}:where(.cols) .tr .s{display:inline}:where(.cols) .tr{padding:0 9px}
   :where(.cols) .stp button{height:36px;min-width:36px}
   :where(.cols) .pl{font-size:17px}:where(.cols) .pl button,:where(.cols) .pl span{padding-left:12px}:where(.cols) .pl button+button{padding-right:9px}
