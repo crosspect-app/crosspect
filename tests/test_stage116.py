@@ -782,6 +782,24 @@ def test_scripture_is_calm_until_touched(browser, base_url, theme):
     done(ctx, pg)
 
 
+@pytest.mark.parametrize("theme", ["light", "dark"])
+@pytest.mark.parametrize("size", [{"viewport": {"width": 1440, "height": 900}}, IPHONE], ids=["web", "iphone"])
+def test_outlines_have_the_same_look(browser, base_url, size, theme):
+    """«Конспекты» — тот же лист: значки, фиолетовая заметка, 20 px между слайдами, спокойное место Писания; просмотра и оглавления там нет"""
+    from test_stage113 import sheet
+    mk = {"type": "scripture", "lang": "ru", "book": 41, "chapter": 4, "sel": [3, 4], "verses": [{"num": "3", "text": "слушайте"}, {"num": "4", "text": "и когда сеял"}]}
+    ctx, pg = sheet(browser, base_url, size, "Начало", {"type": "thesis", "text": "Мысль"}, {"type": "image", "text": "Поле"}, {"type": "video", "text": "Ролик"}, {"type": "note", "text": "Свет"}, mk, "Конец", color_scheme=theme)
+    assert pg.evaluate("[...document.querySelectorAll('.tic')].map(x => x.getAttribute('aria-label'))") == ["Тезис", "Картинка", "Видео"]
+    assert [v for k, v in pg.evaluate(GAPS) if k == "s"] == [20] * 4
+    look = pg.evaluate("s => [...document.querySelectorAll(s)].map(n => getComputedStyle(n)).map(c => [c.backgroundColor, c.textTransform])", ".nt .box, .nt .x")
+    assert look[0][0] == ("rgb(106, 76, 147)" if theme == "light" else "rgb(125, 92, 171)") and look[1][1] == "uppercase"
+    calm = pg.evaluate("getComputedStyle(document.querySelector('.sc .box')).backgroundColor")
+    pg.locator(".sc .v").click()
+    pg.wait_for_function("c => getComputedStyle(document.querySelector('.sc .box')).backgroundColor !== c", arg=calm)
+    assert pg.locator(".toc, .hd-act").count() == 0 and pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    done(ctx, pg)
+
+
 # ---------- Телефон, скорость ----------
 
 @pytest.mark.parametrize("theme", ["light", "dark"])
