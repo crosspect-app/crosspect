@@ -357,3 +357,62 @@ def test_title_enter_goes_to_text(browser, base_url, size):
     pg.keyboard.press("Enter")
     assert state(pg) == ([1, 0], False) and lines(pg) == ["Текст"]
     done(ctx, pg)
+
+
+# ----- Тема -----
+
+LOOK = """() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor, getComputedStyle(document.documentElement).colorScheme, document.querySelector('meta[name=theme-color]').content]"""
+LIGHT, DARK = ["light", "rgb(247, 246, 243)", "light", "#f7f6f3"], ["dark", "rgb(23, 22, 20)", "dark", "#171614"]
+
+
+@SIZES
+@pytest.mark.parametrize("system", ["light", "dark"])
+def test_theme_choice(browser, base_url, size, system):
+    own, other, name = (LIGHT, DARK, "Тёмная") if system == "light" else (DARK, LIGHT, "Светлая")
+    ctx, pg = start(browser, base_url, size, outlines=[outline("a")], color_scheme=system)
+    pg.wait_for_selector(".list")
+    assert pg.evaluate(LOOK) == own
+    pg.locator(".user").click()
+    assert texts(pg, ".theme-g button") == ["Как в системе", "Светлая", "Тёмная"] and texts(pg, ".theme-g [aria-checked=true]") == ["Как в системе"]
+    fits(pg)
+    pg.locator(".theme-g button", has_text=name).click()
+    assert pg.evaluate(LOOK) == other and texts(pg, ".theme-g [aria-checked=true]") == [name]
+    # после перезагрузки тема стоит до первой отрисовки: ещё до появления <body>
+    ctx.add_init_script("new MutationObserver((m, o) => { if (document.body){ window.__first = document.documentElement.dataset.theme; o.disconnect(); } }).observe(document, { childList:true, subtree:true })")
+    pg.reload()
+    pg.wait_for_selector(".list")
+    assert pg.evaluate("__first") == other[0] and pg.evaluate(LOOK) == other
+    # окно и календарь — в той же теме
+    pg.locator("#new").click()
+    pg.locator(".date-other").click()
+    card = pg.evaluate("getComputedStyle(document.querySelector('.cal')).backgroundColor")
+    assert card == pg.evaluate("getComputedStyle(document.querySelector('.dlg')).backgroundColor") == ("rgb(255, 255, 255)" if other is LIGHT else "rgb(36, 33, 30)")
+    pg.keyboard.press("Escape")
+    pg.keyboard.press("Escape")
+    # «Как в системе» снова следит за системой
+    pg.locator(".user").click()
+    pg.locator(".theme-g button").first.click()
+    assert pg.evaluate(LOOK) == own and pg.evaluate("localStorage.getItem('ol-theme')") is None
+    pg.emulate_media(color_scheme="dark" if system == "light" else "light")
+    pg.wait_for_function("t => document.documentElement.dataset.theme === t", arg=other[0])
+    done(ctx, pg)
+
+
+def test_theme_from_open_outline_and_on_gate(browser, base_url):
+    ctx, pg = sheet(browser, base_url, WEB, "Текст")
+    pg.locator(".user").click()
+    pg.locator(".theme-g button", has_text="Тёмная").click()
+    assert pg.evaluate(LOOK) == DARK and lines(pg) == ["Текст"]
+    pg.locator(".menu [role=menuitem]", has_text="Выйти").click()
+    pg.wait_for_selector(".gate-card h1")
+    assert pg.evaluate(LOOK) == DARK
+    done(ctx, pg)
+
+
+def test_theme_without_storage(browser, base_url):
+    """Хранилище закрыто: тема меняется до перезагрузки, страница работает."""
+    ctx, pg = start(browser, base_url, WEB)
+    pg.wait_for_selector("#new")
+    pg.evaluate("() => { Storage.prototype.setItem = () => { throw new Error('нет'); }; THEME.set('dark'); }")
+    assert pg.evaluate(LOOK) == DARK
+    ctx.close()

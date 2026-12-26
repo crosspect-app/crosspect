@@ -241,7 +241,13 @@ function userMenu(){
       h('div', { class:'menu-mail', text:(AUTH.user || {}).email || '' }),
       h('a', { role:'menuitem', href:'../bible/' }, 'Библия'),
       AUTH.form ? h('a', { role:'menuitem', href:'../#list' }, 'Презентации') : null,
+      themeSwitch(),
       h('button', { type:'button', role:'menuitem', onclick:() => { closeMenu(); signOut(); } }, 'Выйти')));
+}
+function themeSwitch(){
+  const g = h('div', { class:'theme-g', role:'group', 'aria-label':'Тема' }, Object.keys(THEME.NAMES).map(k =>
+    h('button', { type:'button', role:'menuitemradio', 'data-theme-k':k, 'aria-checked':String(THEME.pick === k), onclick:() => { THEME.set(k); g.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.themeK === k))); } }, THEME.NAMES[k])));
+  return h('div', { class:'theme' }, h('div', { class:'theme-t', text:'Тема' }), g);
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && OL.menu){ closeMenu(); const u = document.querySelector('.user'); if (u) u.focus(); } });
 

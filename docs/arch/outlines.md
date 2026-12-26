@@ -6,7 +6,8 @@
 
 | Файл | Что внутри |
 |---|---|
-| `outlines/index.html`, `outlines.css` | страница; цвета — из прототипа `docs/mockups/11/`, светлая или тёмная — как в системе (переменные `:root`), телефон — блок `max-width:760px` в конце |
+| `outlines/index.html`, `outlines.css` | страница; цвета — из прототипа `docs/mockups/11/`, переменные `:root` и `:root[data-theme=dark]`, телефон — блок `max-width:760px` в конце |
+| `ol-theme.js` | тема: `THEME.pick`, `THEME.set(k)`; стоит в `<head>` до стилей, ставит `html[data-theme]` и `theme-color` |
 | `ol-model.js` | модель: `OL_KINDS`, `OL_FIELDS`, `olRow(type, поля)`, `normRow`, `normOutline`, `olNewRows`; подписи `olDay`, `olRef`, `olName`, `olTitle` |
 | `ol-editor.js` | лист: `OL_EDITOR.open(host, o, ctx)`, `update(o)`, `close()`, `undo`, `redo`, `setStatus(k)`, `doc()`; ctx: `{ id, mine, session, pics, onChange, onHist }` |
 | `ol-bar.js` | место Писания: `olBar(E)`; разбор «мк 4 3-4» — `olSplit`, `olNums`, `olRefIn`; короткие названия переводов `OL_TR` |
