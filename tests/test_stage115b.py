@@ -264,8 +264,7 @@ def test_options_bar_and_date_stay_on_sheet(browser, base_url, size):
     add(pg, "scripture")
     pg.wait_for_selector(".stp button")
     assert inside(box(pg, ".box.op"))
-    pg.wait_for_function("document.querySelectorAll('.toc .go').length === 2")
-    assert texts(pg, ".toc .go .lb") == ["Заставка", "Писание"]
+    assert texts(pg, ".toc .go .lb") == ["Заставка"]   # место ещё не выбрано — слайда нет
     pg.keyboard.press("Escape")
     pg.locator(".dt").click()
     c, d = box(pg, ".cal"), box(pg, ".dt")

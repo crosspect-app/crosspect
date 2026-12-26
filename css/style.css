@@ -1789,7 +1789,7 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
   .topbar.is-doc .hd-back{order:0;margin-left:-6px}
   .topbar.is-doc :is(.hd-back,.hd-more){width:40px;height:40px}
   .topbar.is-doc .hd-title{min-height:40px}
-  .date-pop .date-chip{min-height:38px}
+  .date-pop :is(.date-chip,.date-other){min-height:38px}
   .topbar:not(.is-home) .hd-title{order:1;flex:1 1 0;min-width:0;max-width:none}
   .topbar:not(.is-home) .hd-name{max-width:100%;font-size:16px}
   .topbar:not(.is-home) .actions{order:2;margin-left:0}

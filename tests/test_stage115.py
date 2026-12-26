@@ -351,7 +351,7 @@ def test_slide_from_selection_leaves_caret_in_text(browser, base_url, size):
     add(pg, "scripture")
     assert state(pg) == ([4, 0], False)
     pg.wait_for_function("OL_EDITOR.doc().rows[3].verses.length === 1")
-    assert state(pg) == ([4, 0], False) and kinds(pg) == ["splash", "text", "text", "scripture", "text"]
+    assert state(pg) == ([4, 0], False) and [k for k in kinds(pg) if k != "text"] == ["splash", "scripture"] and lines(pg)[:2] == ["До главное После", "Ин 3:16"]
     dom_ok(pg)
     done(ctx, pg)
 

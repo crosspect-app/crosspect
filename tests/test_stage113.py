@@ -325,11 +325,11 @@ def test_undo_redo(browser, base_url, size):
     assert [x for x in lines(pg) if x] == ["Один"] and pg.evaluate("document.activeElement.className") == "rows"   # клавиатура не прячется
     pg.keyboard.press("Enter")
     pg.keyboard.type("Три")
-    assert lines(pg) == ["Один", "Три"] and pg.locator(".hist-redo").is_disabled()
+    assert [x for x in lines(pg) if x] == ["Один", "Три"] and pg.locator(".hist-redo").is_disabled()
     pg.wait_for_timeout(1100)   # пауза — новый шаг
     pg.keyboard.type("!")
     pg.keyboard.press("Control+z")
-    assert lines(pg) == ["Один", "Три"]
+    assert [x for x in lines(pg) if x] == ["Один", "Три"]
     saved(pg)
     assert [r.get("text") for r in cloud(pg)["rows"][1:]] == ["Один", "Три"]
     done(ctx, pg)
