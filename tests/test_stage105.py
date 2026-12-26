@@ -468,7 +468,7 @@ def test_no_claude_role(page):
     assert page.evaluate("'claude' in ROLE_LABEL") is False
     assert page.evaluate("typeof photoAsk") == "undefined"
     rules = (ROOT / "cloud" / "firestore.rules").read_text(encoding="utf-8")
-    assert "['editor', 'preacher', 'operator']" in rules and "'claude'" not in rules
+    assert "['editor', 'preacher', 'speaker', 'operator']" in rules and "'claude'" not in rules
     # старая запись с этой ролью показывается оператором
     page.evaluate("() => { const db = fakeCloud.db(); db.members['p-old001'] = { role:'claude', firstName:'Виталий', tg:'vitaliy_b' }; fakeCloud.put(db); }")
     page.wait_for_function("(cloud.people || []).some(p => p.key === 'p-old001' && p.role === 'operator')")
