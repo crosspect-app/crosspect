@@ -97,6 +97,7 @@ export function createCloudAPI(fb){
   }
 
   /* Документ → проповедь в том виде, как её хранит форма (id, миллисекунды), плюс облачные поля */
+  const LIVE = { includeMetadataChanges: true };
   function fromDoc(space, snap, opt){
     const d = snap.data(opt);
     return {
@@ -865,15 +866,16 @@ export function createCloudAPI(fb){
        Конспект: { id, space, v, title, date, firstName, lastName, status ('work' | 'ready'), rows, owner, rev, createdAt, updatedAt, deletedAt }.
        Строки (rows) описаны в outlines/ol-model.js */
     /* Живой список по сводкам (rows: null), вместе с корзиной. owner — почта: только свои; null — все (редактор и админ, этап 11.4) */
+    /* LIVE: база ответила то же, что лежит в копии браузера (список и там пуст), — без этого Firestore промолчит, и страница решит, что связи нет */
     watchOutlines(space, owner, onList, onError){
       const c = F.collection(db, 'spaces', space, 'outlineSums');
-      return F.onSnapshot(owner ? F.query(c, F.where('owner', '==', lower(owner))) : c, snap => {
+      return F.onSnapshot(owner ? F.query(c, F.where('owner', '==', lower(owner))) : c, LIVE, snap => {
         onList(snap.docs.map(d => fromOutline(space, d, { serverTimestamps: 'estimate' })), { fromCache: snap.metadata.fromCache });
       }, onError);
     },
     /* Один конспект: сразу и при каждом изменении; null — его нет. Чужой в работе и чужой в корзине — ошибка permission-denied */
     watchOutline(space, id, onDoc, onError){
-      return F.onSnapshot(olDoc(space, id), snap => {
+      return F.onSnapshot(olDoc(space, id), LIVE, snap => {
         onDoc(snap.exists() ? fromOutline(space, snap, { serverTimestamps: 'estimate' }) : null, { fromCache: snap.metadata.fromCache, pending: snap.metadata.hasPendingWrites });
       }, onError);
     },
