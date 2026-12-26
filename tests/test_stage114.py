@@ -7,6 +7,7 @@ import pytest
 
 from conftest import ME, ROOT, cloud_page
 from test_bible import built  # noqa: F401  (тексты переводов: data/bible)
+from test_stage112 import done
 
 WEB = {"viewport": {"width": 1080, "height": 800}}
 TEL = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True, "device_scale_factor": 2}
@@ -73,11 +74,6 @@ def fits(pg, sel):
       document.querySelectorAll(sel + ' [title]').forEach(e => { if (e.title !== 'Закрыть') out.push('подсказка ' + e.title); });
       return out; }""", sel)
     assert not bad, bad
-
-
-def done(ctx, pg):
-    assert not pg.errors, pg.errors
-    ctx.close()
 
 
 LIST = [ol("p1", "Прошлая", day(-3)), ol("p2", "Давняя", day(-30)), ol("n1", "Ближайшая", day(2)), ol("n2", "Тоже ближайшая", day(2), first="Пётр", last="Зёрнов"),
