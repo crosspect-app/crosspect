@@ -199,7 +199,9 @@ def test_picture_text_is_an_even_column(browser, base_url, size):
 def test_other_slides_have_even_text_too(browser, base_url, size):
     ctx, pg = sheet(browser, base_url, size, *[{"type": k, "text": LONG} for k in ("video", "free", "note", "thesis", "quote")])
     got = pg.evaluate("""() => [...document.querySelectorAll('.ln:not(.sp) .x')].map(x => { const r = x.getBoundingClientRect(), k = x.closest('.ln').querySelector('.rm').getBoundingClientRect(); return [r.left, r.width, k.left >= r.right]; })""")
-    assert len(got) == 5 and all(g == got[0] and g[2] for g in got), got
+    quote = got.pop()   # у цитаты слева полоса: текст правее на 16 px
+    assert len(got) == 4 and all(g == got[0] and g[2] for g in got), got
+    assert quote == [got[0][0] + 16, got[0][1] - 16, True]
     done(ctx, pg)
 
 

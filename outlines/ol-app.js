@@ -14,8 +14,8 @@ const app = document.getElementById('app');
 const inAppBrowser = () => /Telegram|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent || '');
 const listReady = () => OL.spaces.every(s => OL.seen.has(s.id));
 
-/* Точка в календаре — на эту дату уже есть свой конспект (кроме открытого) */
-Object.assign(CAL, { has:'уже есть конспект', tips:false, taken:() => new Set(olList().filter(o => o.date && !(OL.cur && OL.cur.id === o.id)).map(o => o.date)) });
+/* Точка в календаре — на эту дату уже есть свой конспект (кроме того, чью дату меняют) */
+Object.assign(CAL, { has:'уже есть конспект', tips:false, taken:() => new Set(olList().filter(o => o.date && !(OL.cur && OL.cur.id === o.id && !document.querySelector('dialog[open]'))).map(o => o.date)) });
 
 /* ----- Вход ----- */
 async function loadAPI(){
@@ -89,7 +89,7 @@ function stopLists(){
   OL.unsubs.forEach(f => { try { f(); } catch(e){} });
   OL.unsubs = []; OL.lists = new Map(); OL.seen = new Set(); OL.listError = '';
 }
-const listChanged = () => { if (AUTH.mode === 'in' && !OL.cur) render(); };
+const listChanged = () => { if (AUTH.mode !== 'in' || OL.next) return; if (OL.cur) OL_PANELS.paint(); else render(); };
 function stopAll(){ closeOutline(); OL_SYNC.reset(); stopLists(); OL.spaces = []; OL.menu = false; document.querySelectorAll('dialog').forEach(d => d.close()); }
 
 /* Ошибки словами. Общие (связь, вход, лимит) — explain из cloud-api.mjs */
@@ -112,7 +112,7 @@ function route(){
   if (!id){ closeOutline(); render(); window.scrollTo(0, 0); return; }
   const sp = p.get('sp') || (OL.spaces[0] || {}).id;
   if (OL.cur && OL.cur.id === id && OL.cur.space === sp) return;
-  closeOutline();
+  closeOutline(true);
   if (!OL.spaces.some(s => s.id === sp)){ leave('Этот конспект\u00a0— из\u00a0пространства, куда у\u00a0вас нет доступа'); return; }
   openOutline(sp, id);
 }
@@ -125,7 +125,7 @@ async function openOutline(space, id){
   const gone = 'Этот конспект не\u00a0открыть: его нет или он ещё в\u00a0работе';
   render();
   const s = cur.s = await OL_SYNC.open(space, id, {
-    apply:o => { if (OL.cur === cur && cur.o){ cur.o = Object.assign({}, cur.o, o); OL_EDITOR.update(cur.o); paintStatus(); setTitle(); } },
+    apply:o => { if (OL.cur === cur && cur.o){ cur.o = Object.assign({}, cur.o, o); OL_EDITOR.update(cur.o); paintStatus(); setTitle(); OL_PANELS.touch(); } },
     state:k => { if (OL.cur === cur) paintSave(k); },
     moved:n => { if (OL.cur === cur) location.hash = olHref({ id:n, space }); }
   });
@@ -136,8 +136,9 @@ async function openOutline(space, id){
     render();
     OL_EDITOR.open(cur.shell, cur.o, { id, mine, pics:img => OL_SYNC.pics.get(s, img),
       session:{ add:p => OL_SYNC.pics.add(s, p), now:() => OL_SYNC.now(s) },
-      onChange:o => { cur.o = o; OL_SYNC.edit(s, olContent(o)); paintStatus(); setTitle(); },
+      onChange:o => { cur.o = o; OL_SYNC.edit(s, olContent(o)); paintStatus(); setTitle(); OL_PANELS.touch(); },
       onHist:(u, r) => { const h = document.querySelectorAll('.hd .hist'); if (h.length){ h[0].disabled = !u; h[1].disabled = !r; } } });
+    OL_PANELS.fresh();
     paintSave(s.st, true);
     if (s.conf) OL_SYNC.ask(s);
   };
@@ -157,14 +158,16 @@ async function openOutline(space, id){
   });
   if (OL.cur === cur) cur.unsub = off; else off();
 }
-function closeOutline(){
+/* next — сразу откроется другой: страница остаётся во всю высоту, иначе «Мои конспекты» прокрутятся в начало */
+function closeOutline(next){
   const cur = OL.cur;
   if (!cur) return;
   if (cur.o) OL_EDITOR.close();
-  OL.cur = null;
-  document.documentElement.classList.remove('ed');
+  OL.cur = null; OL.next = !!next;
+  if (!next) document.documentElement.classList.remove('ed');
   if (cur.unsub) try { cur.unsub(); } catch(e){}
   if (cur.s) OL_SYNC.leave(cur.s);
+  OL.next = false;
 }
 /* Сохранение в шапке: ok — всё в облаке, busy — уходит, off — нет связи (правки в браузере), err — ошибка, conf — две версии */
 const SAVE = { ok:'Сохранено', busy:'Сохраняю…', off:'Нет связи', err:'Не сохранено', conf:'Две версии' };
@@ -219,7 +222,13 @@ function render(){
   const cur = OL.cur;
   document.documentElement.classList.toggle('ed', !!cur);   // конспект — во всю высоту окна, прокручивается лист
   if (cur) cur.shell = h('div', { class:'sheet' }, cur.o ? null : h('p', { class:'msg', role:'status', text:'Загружаю…' }));
-  app.replaceChildren(topBar(cur), cur ? h('main', { class:'scr' }, cur.shell) : location.hash === '#trash' ? trashScreen() : listScreen());
+  const main = cur && h('main', { class:'scr' }, cur.shell), cols = cur && app.querySelector('.cols');
+  if (cols){   // из конспекта в конспект: панели остаются на месте
+    app.firstElementChild.replaceWith(topBar(cur)); cols.querySelector('.scr').replaceWith(main);
+    const m = app.querySelector('.menu-wrap'); if (m) m.remove();
+  }
+  else app.replaceChildren(topBar(cur), cur ? OL_PANELS.cols(main) : location.hash === '#trash' ? trashScreen() : listScreen());
+  if (cur){ OL_PANELS.fit(); OL_PANELS.paint(); }
   if (OL.menu) app.append(userMenu());
 }
 function topBar(cur){

@@ -14,24 +14,26 @@ header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-betw
 nav{display:flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:14px;background:var(--soft)}
 nav button{min-height:44px;padding:0 14px;border-radius:10px;font-weight:600}
 nav button[aria-pressed=true]{background:#ffde59;color:#1d1c1a}
+nav span{align-self:center;padding:0 8px 0 12px;font-size:14px}
 #z{min-height:44px;padding:0 16px;border:1px solid var(--edge);border-radius:10px;font-weight:600}
 main{flex:1;min-height:0;position:relative;overflow:hidden;background:#fff}
 iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:#fff}
 </style></head><body>
-<header><nav aria-label="Варианты"><button type="button">Сейчас</button><button type="button">1. Лист</button><button type="button">2. Слайды слева</button><button type="button">3. Конспекты слева</button><button type="button">4. Конспекты и слайды</button></nav><button type="button" id="z">На весь экран</button></header>
+<header><nav aria-label="Варианты"><button type="button">Сейчас</button><button type="button">1. Лист</button><button type="button">2. Слайды слева</button><button type="button">3. Конспекты слева</button><button type="button">4. Конспекты и слайды</button></nav><nav id="q" aria-label="Подпись цитаты"><span>Цитата</span><button type="button">Чёрточка</button><button type="button">Линия</button><button type="button">Полоса слева</button></nav><button type="button" id="z">На весь экран</button></header>
 <main id="m"><iframe id="f" src="mock.html" title="Макет редактора"></iframe></main>
 <script>
 {
-const $=i=>document.getElementById(i),B=[...document.querySelectorAll('nav button')],f=$('f'),m=$('m');let k=4;
-const send=()=>f.contentWindow&&f.contentWindow.postMessage({m:String(k)},'*');
+const $=i=>document.getElementById(i),B=[...document.querySelectorAll('nav:first-child button')],Q=[...document.querySelectorAll('#q button')],f=$('f'),m=$('m');let k=4,q=3;const setQ=n=>{q=n;Q.forEach((b,i)=>b.setAttribute('aria-pressed',i===q-1));send()};
+const send=()=>f.contentWindow&&f.contentWindow.postMessage({m:String(k),q:String(q)},'*');
 const show=n=>{k=(n+5)%5;B.forEach((b,i)=>b.setAttribute('aria-pressed',i===k));send()};
 const fit=()=>{const w=m.clientWidth,h=m.clientHeight,W=Math.max(w,1360),s=w/W;f.style.width=W+'px';f.style.height=h/s+'px';f.style.transform='scale('+s+')'};
 B.forEach((b,i)=>b.addEventListener('click',()=>show(i)));
+Q.forEach((b,i)=>b.addEventListener('click',()=>setQ(i+1)));
 const ro=new ResizeObserver(fit);ro.observe(m);
 $('z').addEventListener('click',()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(()=>{})});
 document.addEventListener('fullscreenchange',()=>{$('z').textContent=document.fullscreenElement?'Свернуть':'На весь экран'});
 addEventListener('message',e=>{if(e.source!==f.contentWindow||!e.data)return;if(e.data.ready)send();else if(e.data.step)show(k+e.data.step)});
 addEventListener('keydown',e=>{if(e.key==='ArrowRight')show(k+1);else if(e.key==='ArrowLeft')show(k-1)});
-f.addEventListener('load',send);fit();show(4);
+f.addEventListener('load',send);fit();show(4);setQ(3);
 }
 </script></body></html>

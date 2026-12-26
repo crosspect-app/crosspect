@@ -7,8 +7,8 @@ const OL_TRASH_DAYS = 30;
 
 /* Неотправленные правки (нет связи) видны и в списке: название, дата и статус — из черновика */
 const olAll = () => [].concat(...OL.lists.values()).map(o => { const d = !o.deletedAt && OL_SYNC.draftOf(o.space, o.id); return d ? Object.assign({}, o, { title:d.title, date:d.date, status:d.status, unsent:OL_SYNC.stuck(o.space, o.id) }) : o; });
-/* Ближайшие сверху: по дате проповеди от поздней к ранней, при равной — последние правки */
-const olList = () => olAll().filter(o => !o.deletedAt).sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt);
+/* Ближайшие сверху: по дате проповеди от поздней к ранней, при равной — последние правки. open — открытый конспект: он новее сводки */
+const olList = open => olAll().map(o => open && open.id === o.id && open.space === o.space ? Object.assign({}, o, { title:open.title, date:open.date, status:open.status }) : o).filter(o => !o.deletedAt).sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt);
 const olTrashList = () => olAll().filter(o => o.deletedAt).sort((a, b) => b.deletedAt - a.deletedAt);
 const olSpaceName = id => (OL.spaces.find(x => x.id === id) || {}).name || '';
 const olHref = o => '#o=' + encodeURIComponent(o.id) + '&sp=' + encodeURIComponent(o.space);

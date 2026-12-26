@@ -65,7 +65,9 @@ const OL_EDITOR = (() => {
   /* ----- Отрисовка: меняются только те строки, которые изменились ----- */
   const txt = s => esc(s) + (!s || s.endsWith('\n') ? '<br>' : '');
   const X = r => '<div class="x' + (r.text ? '' : ' e') + '" data-ph="' + (r.type !== 'text' && (r.imageId || r.file || r.url) ? 'Название' : PH[r.type]) + '">' + txt(r.text) + '</div>';
-  const inp = (r, f, label) => '<input data-f="' + f + '" aria-label="' + label + ' автора" placeholder="' + label + '" autocomplete="off" autocapitalize="words" enterkeyhint="next" maxlength="100" value="' + esc(r[f]) + '">';
+  /* Автор цитаты: ширину поля держит невидимая копия текста (data-v → ::after), поэтому вид в цитате и вне её совпадает до пикселя */
+  const nmCls = (f, v) => 'nm ' + (f === 'first' ? 'f' : 'l') + (v ? '' : ' e');
+  const inp = (r, f, label) => '<span class="' + nmCls(f, r[f]) + '" data-v="' + esc(r[f] || label) + '"><input data-f="' + f + '" aria-label="' + label + ' автора" placeholder="' + label + '" autocomplete="off" autocapitalize="words" enterkeyhint="next" maxlength="100" value="' + esc(r[f]) + '"></span>';
   function inner(r){
     if (r.type === 'text') return X(r);
     const name = OL_KINDS[r.type] || 'Строка', first = r.type === 'splash' && rows()[0] === r;
@@ -80,7 +82,7 @@ const OL_EDITOR = (() => {
     }
     else if (isTxt(r)) a = X(r);
     else a = '<span class="fix">' + esc(r.text || name) + '</span>';   // вид строки из новой версии: показать, что есть, и не трогать
-    if (r.type === 'quote') b = mine ? '<div class="who"' + N + '>' + inp(r, 'first', 'Имя') + inp(r, 'last', 'Фамилия') + '</div>' : r.first || r.last ? '<p class="fl">' + esc(r.first) + ' <b class="up">' + esc(r.last) + '</b></p>' : '';
+    if (r.type === 'quote') b = mine ? '<div class="who"' + N + '><div class="au">' + inp(r, 'first', 'Имя') + inp(r, 'last', 'Фамилия') + '</div></div>' : r.first || r.last ? '<div class="who"><p class="sig">' + esc(r.first) + ' <b class="up">' + esc(r.last) + '</b></p></div>' : '';
     if (r.type === 'image'){
       /* На компьютере — слова, на телефоне — скрепка (outlines.css): место под описание одно и то же, есть файл или нет */
       const busy = busyPic.has(r.id), has = !!(r.imageId || r.file), on = !busy && !!r.imageId && !badPic.has(r.imageId);
@@ -544,7 +546,7 @@ const OL_EDITOR = (() => {
       return;
     }
     const f = e.target.dataset && e.target.dataset.f, n = e.target.closest('.ln');
-    if (f && n){ group('who' + f, n.dataset.id); up(n.dataset.id, { [f]:e.target.value }); sync(n.dataset.id); car = { id:n.dataset.id, f, off:e.target.selectionStart }; changed(); return; }
+    if (f && n){ group('who' + f, n.dataset.id); up(n.dataset.id, { [f]:e.target.value }); const m = e.target.parentElement; m.dataset.v = e.target.value || e.target.placeholder; m.className = nmCls(f, e.target.value); sync(n.dataset.id); car = { id:n.dataset.id, f, off:e.target.selectionStart }; changed(); return; }
     if (e.target !== R) return;
     reconcile(); caretSync();
     if (cur) see(cur);
@@ -630,7 +632,8 @@ const OL_EDITOR = (() => {
   function onClick(e){
     const t = e.target.closest('button'), ln = e.target.closest('.ln'), id = ln && ln.dataset.id;
     if (!t && mine && id && id === off && getSelection().isCollapsed){ off = null; place(); return; }
-    if (!t){ if (mine && (e.target === W || e.target === D || e.target === R)) miss(e); return; }
+    if (!t && mine && e.target.classList.contains('who')){ focus(id, { f:'last', off:'end' }); return; }   // пустое место рядом с автором
+    if (!t){ if (mine && ((e.target === W && !OL_PANELS.wide()) || e.target === D || e.target === R)) miss(e); return; }
     const d = t.dataset;
     if (d.z){ bar.tap(d.z, e.shiftKey); return; }
     if (d.add) add(d.add);

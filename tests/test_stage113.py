@@ -161,7 +161,7 @@ def test_whole_sermon_survives_reload(browser, base_url, size):
     else:
         assert pg.locator("[data-file]").inner_text() == "Заменить"
         pg.wait_for_function("document.querySelector('.pic').naturalWidth === 900")
-        assert abs(pg.locator(".pic").bounding_box()["width"] - (720 - 30)) < 2   # своим размером, но не шире листа
+        assert abs(pg.locator(".pic").bounding_box()["width"] - (pg.locator(".rows").bounding_box()["width"] - 30)) < 2   # своим размером, но не шире листа
     pg.keyboard.press("Enter")
     pg.keyboard.press("Enter")   # ряд вариантов после слайда сам не открывается (этап 11.5)
     add(pg, "video")

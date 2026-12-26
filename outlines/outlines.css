@@ -9,6 +9,7 @@
   --lg:#1d1c1a; --lg-c:#d9a800; --shade:rgba(30,24,12,.22);
   --mini:rgba(255,255,255,.7); --pl:#ffe183; --sep:rgba(120,90,0,.22); --cell:rgba(255,255,255,.75); --note-b:#2b62a3; --pls:rgba(47,122,69,.5);
   --clip:#1d1c1a; --on-clip:#ffde59; --cal-bg:#fff; --cal-d:#1d1c1a; --cal-out:#b5aea1; --cal-sun:#8a6500; --cal-dot:#2f7a45; --cal-shade:rgba(30,24,12,.3);
+  --desk:#eae7e0; --paper:#fff; --lift:0 1px 2px rgba(60,50,30,.08),0 10px 34px rgba(60,50,30,.09); --hov:rgba(120,100,50,.1);   /* серый фон, лист и его тень (компьютер) */
 }
 :root[data-theme=dark]{   /* ставит ol-theme.js: выбор в меню или тема системы */
   color-scheme:dark;
@@ -18,6 +19,7 @@
   --lg:#ecdfcf; --lg-c:#ffde59; --shade:rgba(0,0,0,.6);
   --mini:rgba(255,255,255,.09); --pl:#4d431c; --sep:rgba(255,222,89,.2); --cell:rgba(255,255,255,.1); --note-b:#8fc0f5; --pls:rgba(124,207,147,.5);
   --clip:#ffde59; --on-clip:#1d1c1a; --cal-bg:#24211e; --cal-d:#f0ebe1; --cal-out:#6f685d; --cal-sun:#ffde59; --cal-dot:#7ccf93; --cal-shade:rgba(0,0,0,.6);
+  --desk:#131210; --paper:#1e1c19; --lift:0 0 0 1px rgba(255,240,210,.045),0 10px 34px rgba(0,0,0,.35); --hov:rgba(255,235,190,.07);
 }
 /* Насыщенность 600 — из того же файла Inter (он вариативный); в css/fonts.css её нет, чтобы не менять слайды */
 @font-face{font-family:'Inter';font-weight:600;font-display:swap;src:url(../fonts/inter-400-cyrillic-ext.woff2) format('woff2');unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
@@ -183,17 +185,30 @@ span.fix{padding-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowr
 .cur button.rm .d,.rm:focus-visible .d{opacity:1}.cur button.rm .k,.rm:focus-visible .k{opacity:0}
 @media (hover:hover){.box:hover button.rm .d{opacity:1}.box:hover button.rm .k{opacity:0}}
 .mini{flex:none;height:28px;margin-top:4px;border:0;border-radius:6px;background:var(--mini);padding:0 10px;font-size:14px;font-weight:600;line-height:28px;color:var(--bmut);white-space:nowrap}
-.who{display:flex;gap:8px;padding:0 0 9px}
-.who input{flex:0 1 150px;height:26px;border:0;border-radius:6px;background:var(--mini);padding:0 8px;font-size:15px;outline:0}
-.who [data-f=last]{font-weight:700;text-transform:uppercase}.who [data-f=last]::placeholder{font-weight:400;text-transform:none}
-.who input:focus{box-shadow:0 0 0 1.5px var(--ring)}.who input::placeholder{color:var(--bmut);opacity:1}
+/* Цитата: полоса вдоль текста и подписи, автор — под текстом */
+.qu .box::before{content:"";position:absolute;left:14px;top:9px;bottom:11px;width:3px;border-radius:3px;background:var(--ring)}
+.qu .row{padding-left:16px}
+.who{display:flex;margin:0 0 6px 6px}
+.au{display:inline-flex;flex-wrap:wrap;max-width:100%;border-radius:8px;transition:background-color .2s}
+.cur .au,.au:focus-within{background:var(--mini)}
+.nm{position:relative;display:inline-grid;max-width:100%;overflow:hidden;--h:32px;font-size:16px;line-height:var(--h)}
+.nm::after{content:attr(data-v);grid-area:1/1;height:var(--h);visibility:hidden;white-space:pre}
+.nm.f::after{padding:0 3px 0 10px}.nm.l::after{padding:0 10px 0 2px}
+.nm.l{font-weight:700;text-transform:uppercase}.nm.l.e{font-weight:400;text-transform:none}
+.nm input{position:absolute;inset:0;width:100%;height:var(--h);margin:0;border:0;border-radius:0;background:none;-webkit-appearance:none;appearance:none;outline:0;font:inherit;text-transform:inherit;text-overflow:ellipsis;cursor:text}
+.nm.f input{padding:0 1px 0 10px}.nm.l input{padding:0 8px 0 2px}   /* справа на 2 px меньше копии: место для курсора */
+.nm input::placeholder{color:transparent;opacity:1;transition:color .2s}.cur .nm input::placeholder,.nm input:focus::placeholder{color:var(--bmut)}
+.nm::before{content:"";position:absolute;bottom:3px;height:2px;border-radius:2px;transition:background-color .15s}.nm.f::before{left:10px;right:3px}.nm.l::before{left:2px;right:10px}
+.nm:focus-within::before{background:var(--ring)}
+.sig{padding:4px 10px;font-size:16px;line-height:24px;overflow-wrap:anywhere}.sig .up{text-transform:uppercase}
 .rt{flex:1;height:36px;border:0;background:none;padding:0;text-align:left;font-size:18px;font-weight:600;line-height:30px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fl{margin:0;padding:0 0 9px;font-size:15px;color:var(--bmut);overflow-wrap:anywhere}.fl .up{text-transform:uppercase}
+.fl{margin:0;padding:0 0 9px;font-size:15px;color:var(--bmut);overflow-wrap:anywhere}
 .clip svg,span.clip{display:none}
 .pic{display:block;margin:0 0 12px;border-radius:6px}
 .tile{display:flex;align-items:center;gap:14px;width:min(100%,340px);aspect-ratio:16/9;margin:0 0 12px;border:0;border-radius:6px;background:#1d1c1a;color:#f3ece0;padding:18px;text-align:left;text-decoration:none;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
 .tile svg{flex:none}
 .tile span{max-height:100%;overflow:hidden}
+@media (pointer:coarse){.nm{--h:36px}.sig{padding-block:6px}}
 
 /* Выбор и подсказки лежат поверх листа и места в нём не занимают */
 #opts{position:absolute;z-index:4;left:10px;height:36px;display:flex;align-items:center;gap:0;font-size:15px;white-space:nowrap}
@@ -232,6 +247,55 @@ span.fix{padding-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowr
 .v p.new{animation:vin .24s ease-out}
 @keyframes vin{from{opacity:0;transform:translateY(-5px)}}
 .tr .s{display:none}
+
+/* ----- компьютер: лист на сером фоне, слева «Мои конспекты», справа «Слайды» (ol-panels.js; образец — docs/mockups/11/layout, вариант 4).
+   html[data-cols]: 0 — только лист во всю ширину, как на телефоне; 1 — лист, 2 — лист и «Слайды», 3 — всё ----- */
+.cols{display:contents}
+.side,.veil{display:none}
+html.ed:not([data-cols="0"]) .hd{background:var(--paper)}
+html.ed:not([data-cols="0"]) .cols{--side:210px;--px:40px;--py:4px;position:relative;flex:1;min-height:0;overflow:hidden;display:grid;grid-template:minmax(0,1fr)/var(--grid);background:var(--desk);--grid:60px minmax(0,1fr)}
+html.ed[data-cols="1"] .cols{--py:clamp(4px, 50vw - 460px, 24px)}
+/* «Мои конспекты» свёрнуты: лист сдвигается влево, «Слайды» чуть шире. Все колонки — длины, иначе переход не плавный */
+html.ed[data-cols="2"] .cols{--grid:60px calc(100% - 60px - var(--side)) var(--side)}
+html.ed[data-cols="3"].mine-off .cols{--wide:min(340px, 100% - 885px);--grid:60px calc(100% - 60px - var(--wide)) var(--wide)}
+html.ed[data-cols="3"]:not(.mine-off) .cols{--grid:var(--side) calc(100% - 2*var(--side)) var(--side)}
+html.ed .cols.mv{transition:grid-template-columns .26s cubic-bezier(.3,.7,.3,1)}
+@media (min-width:1400px){html.ed[data-cols] .cols{--side:240px;--px:52px;--py:24px}}
+@media (min-width:1500px){html.ed[data-cols] .cols{--side:270px;--px:70px}}
+html:not([data-cols="0"]) .cols .scr{grid-area:1/2;height:100%;padding:28px var(--py) 60px;cursor:default;scrollbar-color:var(--line) transparent}
+html:not([data-cols="0"]) .cols .sheet{display:flex;flex-direction:column;max-width:860px;min-height:100%;margin:0 auto;border-radius:14px;background:var(--paper);box-shadow:var(--lift);cursor:text}
+html:not([data-cols="0"]) .cols .ro .sheet{cursor:auto}
+html:not([data-cols="0"]) .cols .doc{flex:1 0 auto;width:100%;max-width:none;padding:56px var(--px) max(100px,30vh)}
+html:not([data-cols="0"]) .cols .msg{width:100%;padding:60px var(--px);animation:late .4s .4s both}   /* «Загружаю…» — если ждать долго */
+@keyframes late{from{opacity:0}}
+html:not([data-cols="0"]) #opts{left:calc(var(--px) + 10px)}
+html:not([data-cols="0"]) .side{grid-row:1;display:flex;flex-direction:column;min-height:0;padding:28px 0 0;font-size:15px;line-height:1.4}
+html:not([data-cols="0"]) .mine{grid-column:1}html:not([data-cols="0"]) .plan{grid-column:3}
+html[data-cols="1"] .plan{display:none!important}
+.side .lst{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none;padding:0 14px 28px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.ph{flex:none;display:flex;align-items:center;min-height:40px;margin-bottom:6px;padding:0 14px 0 26px;font-weight:600;font-size:14px;color:var(--mut)}
+.mine .ph{padding-left:14px}.mine{overflow:hidden}.mine>*{width:var(--side)}
+.ph span{white-space:nowrap}
+.ph .tgl{margin-right:6px}.ph .add{margin-left:auto}
+.ph svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.side .lst>*{width:100%;border:0;border-radius:10px;background:none;text-align:left;text-decoration:none;color:var(--mut);overflow-wrap:anywhere}
+.side .lst>:focus-visible{outline-offset:-2px}
+.mine .lst>*{display:block;padding:11px 14px;margin-bottom:4px}
+.mine b{display:block;font-weight:600;color:var(--ink)}.mine .lst span{font-size:14px}.mine .lst span+span{white-space:nowrap}.mine .lst .ready{color:var(--ok);font-weight:600}
+.plan .lst>*{display:flex;gap:10px;padding:9px 12px}
+.plan i{flex:none;min-width:16px;font-style:normal;font-variant-numeric:tabular-nums;opacity:.8}
+.plan .lst span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.side .lst>.on{background:var(--pl);color:var(--ink)}
+@media (hover:hover){.side .lst>:hover:not(.on),.ph .icon:hover{background:var(--hov)}}
+.mine .lst,.mine .ph span,.mine .ph .add{transition:opacity .2s,visibility .2s}
+html[data-cols="3"].mine-off .mine .lst,html[data-cols="3"].mine-off .mine .ph :is(span,.add),html:is([data-cols="1"],[data-cols="2"]):not(.mine-over) .mine :is(.lst,.ph>span,.add){opacity:0;visibility:hidden}
+@media (max-width:1399px){html[data-cols="3"] :is(.lst,.mine .ph){padding-left:6px;padding-right:6px}html[data-cols="3"] .mine .lst>*{padding-inline:12px}html[data-cols="3"] .tgl{margin-right:0}html[data-cols="3"] .plan .ph{padding-left:18px}}
+/* Узкое окно: «Мои конспекты» — поверх листа, кнопка на том же месте */
+html:is([data-cols="1"],[data-cols="2"]) .mine{position:absolute;z-index:7;left:0;top:0;bottom:0;width:60px}html:is([data-cols="1"],[data-cols="2"]) .mine>*{width:290px}
+html:is([data-cols="1"],[data-cols="2"]).mine-over .mine{width:290px;background:var(--desk);box-shadow:0 0 40px var(--shade)}
+html:is([data-cols="1"],[data-cols="2"]).mine-over .veil{display:block;position:absolute;inset:0;z-index:6}
+.ln.hit .box{animation:hit 1s ease-out}
+@keyframes hit{0%,40%{box-shadow:0 0 0 3px var(--ring)}}
 
 /* Две версии одного конспекта */
 .ver{margin-top:14px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
@@ -274,7 +338,8 @@ span.fix{padding-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowr
   #opts:not(.pick){right:-20px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent)}
   #opts:not(.pick).end{-webkit-mask-image:none;mask-image:none}#opts::-webkit-scrollbar{display:none}
   #opts button{flex:none;height:36px;padding:0 9px}#opts.pick{left:-8px;right:auto;flex-wrap:wrap}
-  .mini{height:36px;margin-top:0;border:solid transparent;border-width:4px 0;border-radius:10px;background-clip:padding-box}.who input{flex:1 1 0;height:36px;font-size:16px}
+  .mini{height:36px;margin-top:0;border:solid transparent;border-width:4px 0;border-radius:10px;background-clip:padding-box}
+  .nm{--h:36px}.sig{padding:6px 0}
   .pic{display:none}
   /* Картинка: описание — ровная колонка, справа скрепка и значок слайда по первой строке; ширина колонки не зависит от того, есть ли файл */
   .im .row{gap:4px}
@@ -290,4 +355,7 @@ span.fix{padding-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowr
   .bar .trb{padding:0 11px}.lgs button{padding:0 6px;min-width:34px}
 }
 @media (max-width:359px){.st button{padding:0 7px;font-size:14px}}
-@media (prefers-reduced-motion:reduce){.st::before,.st button{transition:none}.st::before,.v p.new,.ok *,.ok.dn,.clip .r{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.st::before,.st button{transition:none}.st::before,.v p.new,.ok *,.ok.dn,.clip .r{animation:none!important}
+  .ln.hit .box{animation:none;box-shadow:0 0 0 3px var(--ring)}
+  html.ed .cols.mv{transition:none}
+  .au,.nm::before,.nm input::placeholder,.mine .lst,.mine .ph span,.mine .ph .add{transition:none}}
