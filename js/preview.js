@@ -371,7 +371,7 @@ function fitSlide(sl, b){
   const w = sl.clientWidth; if (!w) return null;
   typoLang = textLang(b);   // этап 9.6: неразрывные пробелы — по языку этого слайда
   sl.style.setProperty('--s', w / SL.W);
-  if (w < SL.W && !sl.closest('.film, .rail, .scfg, .hb-wall, .slideshow, .fmt-prev')) lastScale = w / SL.W;   // масштаб берём с крупных слайдов, не с миниатюр
+  if (w < SL.W && !sl.closest('.film, .toc, .scfg, .hb-wall, .slideshow, .fmt-prev')) lastScale = w / SL.W;   // масштаб берём с крупных слайдов, не с миниатюр
   const fit = b.type === 'scripture' ? layoutAt : b.type === 'splash' ? layoutSplash : layoutBox;
   if (b.type === 'splash' && !b.meta){   // этап 10.9.1.1: заставка с картинкой — название и линия скрыты (.sl-picsplash на кадре, чтобы это попало и в JPEG)
     const on = picOn(b), bg = isBgSplash(b), st = sl.querySelector('.sl-stage'), im = sl.querySelector('.sl-pic img');

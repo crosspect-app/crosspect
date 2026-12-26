@@ -78,8 +78,8 @@ function showSermon(p){
   LS.set('swp-sermon:last', state.id);
   if (was && was !== view){   // переход «Слайды» ↔ «Текст» (этап 7.6): растворение, выбранная миниатюра «перетекает» в свой блок и обратно
     const sel = selId, toText = view === 'text';
-    const thumb = () => document.querySelector(toText ? '.film .st[data-id="' + sel + '"] .st-thumb' : '.rs[data-k="' + sel + '"] .sl');
-    const thumbNew = () => document.querySelector(toText ? '.rs[data-k="' + sel + '"] .sl' : '.film .st[data-id="' + sel + '"] .st-thumb');
+    const thumb = () => document.querySelector(toText ? '.film .st[data-id="' + sel + '"] .st-thumb' : '.it[data-k="' + sel + '"] .pvw .sl');
+    const thumbNew = () => document.querySelector(toText ? '.it[data-k="' + sel + '"] .pvw .sl' : '.film .st[data-id="' + sel + '"] .st-thumb');
     // из «Текста» в «Слайды»: лента сразу прокручена к выбранному слайду, он ближе к середине (этап 7.7)
     viewTransition(() => { renderAll(); if (!toText) { window.scrollTo(0, 0); filmReveal(sel, { center:true, instant:true }); } }, { from:thumb, to:thumbNew });
   } else {

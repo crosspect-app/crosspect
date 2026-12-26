@@ -919,5 +919,5 @@ const OL_EDITOR = (() => {
     ['--vh', '--vt'].forEach(k => document.documentElement.style.removeProperty(k));
   }
   function setStatus(k){ if (!o || !mine) return; o = Object.assign({}, o, { status:k }); changed(); }
-  return { open, update, close, undo, redo, setStatus, focus, select, commit(){ if (o && mine) rows().forEach(r => link(r.id)); }, doc:() => o, car:() => car, node:el, on:() => !!R };
+  return { ICO, open, update, close, undo, redo, setStatus, focus, select, commit(){ if (o && mine) rows().forEach(r => link(r.id)); }, doc:() => o, car:() => car, node:el, on:() => !!R };
 })();

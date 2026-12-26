@@ -5,8 +5,8 @@
    Стол общий для «Конспектов» (ol-app.js) и вкладки «Текст» (js/texttab.js); страница отдаёт ему данные:
      OL_PANELS.use({ words: [заголовок, «скрыть», «показать», «новый»], add(),
                      list() → [{ k, href, title, day, st, stText, on }], sig() → строка: поменялась — список слева перерисовать,
-                     rows() → строки листа или null, num(строка, i), slides — свой узел списка слайдов (нет — колонка справа),
-                     mark(id) — выбран слайд, go(id) — слайд нажали в списке (нет — прокрутить лист), spy: false — прокрутка листа выбор не меняет })
+                     rows() → строки листа или null, mark(id) — выбран слайд,
+                     aside — своя правая колонка (узел) и draw() — обновить её (нет — список «Слайды» здесь же); тогда выбор ведёт только курсор })
      OL_PANELS.cols(main)     сетка с панелями вокруг <main class="scr">; при смене документа меняется только лист
      OL_PANELS.fit()          сколько колонок помещается: html[data-cols] — 0 (телефон, планшет в вертикали: только лист, как раньше),
                               1 — лист, 2 — лист и «Слайды», 3 — всё. При 1 и 2 левая панель открывается поверх листа (html.mine-over)
@@ -24,15 +24,15 @@ const OL_PANELS = (() => {
   /* ----- Разметка ----- */
   function cols(main){
     tgl = h('button', { type:'button', class:'icon tgl', 'aria-controls':'mine-l', onclick:toggle, html:PANEL });
-    mine = h('div', { class:'lst', id:'mine-l' }); plan = src.slides || h('div', { class:'lst' }); sig = on = '';
-    const el = h('div', { class:'cols' + (src.slides ? ' olp' : '') },   // olp — палитра листа: в форме она действует только здесь
+    mine = h('div', { class:'lst', id:'mine-l' }); plan = h('div', { class:'lst' }); sig = on = '';
+    const el = h('div', { class:'cols' + (src.aside ? ' olp' : '') },   // olp — палитра листа: в форме она действует только здесь
       h('nav', { class:'pan mine', 'aria-label':src.words[0] },
         h('div', { class:'pnh' }, tgl, h('span', { text:src.words[0] }), h('button', { type:'button', class:'icon add', 'aria-label':src.words[3], onclick:() => { close(); src.add(); } }, ic('plus'))), mine),
       main,
-      src.slides ? null : h('nav', { class:'pan plan', 'aria-label':'Слайды' }, h('div', { class:'pnh' }, h('span', { text:'Слайды' })), plan),
+      src.aside || h('nav', { class:'pan plan', 'aria-label':'Слайды' }, h('div', { class:'pnh' }, h('span', { text:'Слайды' })), plan),
       h('div', { class:'veil', onclick:close }));
     /* Панели и серый фон курсор из листа не забирают */
-    el.addEventListener('mousedown', e => { const n = e.target; if (level && !n.closest('.paper') && !(n.matches('.scr,.lst') && e.offsetX >= n.clientWidth)) e.preventDefault(); });
+    el.addEventListener('mousedown', e => { const n = e.target; if (level && !n.closest('.paper') && !(n.matches('.scr,.lst,.tl') && e.offsetX >= n.clientWidth)) e.preventDefault(); });
     el.addEventListener('wheel', () => { pin = null; }, { passive:true });
     label();
     return el;
@@ -86,9 +86,10 @@ const OL_PANELS = (() => {
   };
   /* Вид «Слайдов» — только здесь: host — прокручиваемая колонка, по кнопке на слайд, data-k — id строки (ставит same) */
   function drawSlides(host, slides){
-    same(host, slides.map(r => ({ k:r.id, s:slideName(r), n:src.num ? src.num(r) : 0 })), x => h('button', { type:'button', onclick:() => (src.go || go)(x.k) }, h('i'), h('span')), (n, x, i) => { say(n.children[0], String(x.n || i + 1)); say(n.children[1], x.s); if (src.item) src.item(n, x); });
+    same(host, slides.map(r => ({ k:r.id, s:slideName(r) })), x => h('button', { type:'button', onclick:() => go(x.k) }, h('i'), h('span')), (n, x, i) => { say(n.children[0], String(i + 1)); say(n.children[1], x.s); });
   }
   function paintPlan(){
+    if (src.aside){ src.draw(); return; }
     drawSlides(plan, (src.rows() || []).filter(r => r.type !== 'text' && r.type !== 'note'));
     spy();
   }
@@ -113,7 +114,7 @@ const OL_PANELS = (() => {
   const scr = () => document.querySelector('.cols > .scr'), line = (w, id) => w.querySelector('.ln[data-id="' + CSS.escape(id) + '"]');
   const near = (box, n) => { if (!n) return; const a = n.getBoundingClientRect(), b = box.getBoundingClientRect(); if (a.top < b.top) box.scrollTop -= b.top - a.top + 8; else if (a.bottom > b.bottom) box.scrollTop += a.bottom - b.bottom + 8; };
   function mark(id){
-    if (src.mark) src.mark(id);
+    if (src.mark){ src.mark(id); return; }
     [...plan.children].forEach(b => { const y = b.dataset.k === id; b.classList.toggle('on', y); if (y) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
     if (on !== id){ on = id; near(plan, plan.querySelector('.on')); }
   }
@@ -137,7 +138,7 @@ const OL_PANELS = (() => {
   /* Текущий — последний слайд выше черты. Черта — у верха листа, а к концу прокрутки опускается: иначе последние слайды её не достигнут.
      После нажатия и там, где курсор, текущий — выбранный (pin), пока лист не прокрутили сами */
   function spy(){
-    const w = scr(); if (!w || level < 2 || !plan.firstChild) return;
+    const w = scr(); if (!w || level < 2 || src.aside || !plan.firstChild) return;
     if (pin && !line(w, pin.id)) pin = null;
     if (pin && pin.caret && Date.now() - pin.at < 300) pin.top = w.scrollTop;   // лист подвинулся за курсором
     if (pin){
@@ -145,7 +146,6 @@ const OL_PANELS = (() => {
       if (here) pin.done = true; else if (pin.done || pin.caret || Date.now() - pin.at > 2000) pin = null;
       if (pin){ mark(pin.id); return; }
     }
-    if (src.spy === false) return;
     const H = w.clientHeight, max = w.scrollHeight - H, span = Math.min(max, H * 0.6), k = max > 1 ? Math.max(0, (w.scrollTop - max + span) / span) : 0;
     const y = w.getBoundingClientRect().top + 140 + (H - 140) * Math.min(1, k), at = new Map([...w.querySelectorAll('.ln')].map(n => [n.dataset.id, n]));
     let id = plan.firstChild.dataset.k;
@@ -158,5 +158,5 @@ const OL_PANELS = (() => {
   document.addEventListener('focusin', caret);           // имя и фамилия автора, заставка, Писание
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && over && !document.querySelector('dialog[open]')){ close(); tgl.focus(); } });
   document.addEventListener('pointerdown', e => { if (over && !e.target.closest('.cols')) close(); });
-  return { use, cols, fit, touch, fresh, close, paint, go, mark, level:() => level, wide:() => level > 0 };
+  return { use, cols, fit, touch, fresh, close, paint, go, mark, same, near, name:slideName, level:() => level, wide:() => level > 0 };
 })();

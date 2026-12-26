@@ -2,14 +2,12 @@
 
 /* ========= Вкладка «Текст» (этап 11.6) =========
    Основная работа с проповедью: лист из «Конспектов» (outlines/ol-editor.js) поверх блоков этой презентации, слева — свои презентации
-   (outlines/ol-panels.js), справа — слайды: превью или список. Документ один со «Слайдами»; как строки становятся блоками — textrows.js,
+   (outlines/ol-panels.js), справа — «Слайды»: оглавление, под строкой раскрывается сам слайд. Документ один со «Слайдами»; как строки становятся блоками — textrows.js,
    устройство — docs/arch/text.md.
-   Превью стоят плотной стопкой и едут вместе с листом: у линии чтения слайд — напротив своей строки (txLay, txPlace); текст под слайды
-   не раздвигается. Слайд рисуется, когда он рядом с экраном и поменялся (отпечаток thumbFp).
+   Лист и оглавление прокручиваются отдельно. Слайд рисуется, когда он раскрыт, виден и поменялся (отпечаток thumbFp).
    Правят по тем же правилам, что «Слайды»: замок и автосохранение — lock.js, отмена — history.js. */
-const TX = { id:'', mine:false, scr:null, rail:null, stk:null, list:null, leave:null, car:null, mark:'', cards:new Map(), kn:[[0, 0]], bias:0, ro:null, raf:0, t:0, late:0 };
+const TX = { id:'', mine:false, scr:null, toc:null, tl:null, all:null, items:new Map(), open:new Set(), eye:null, leave:null, car:null, mark:'', t:0, late:0 };
 const txOn = () => screen === 'sermon' && view === 'text' && OL_EDITOR.on();
-const txMode = () => LS.get('swp-text-slides') === 'list' ? 'list' : 'view';   // справа: список или превью — помнится в браузере
 const txCar = () => txOn() ? txCarOf(OL_EDITOR.car(), OL_EDITOR.doc().rows) : null;
 
 /* Страница под «Текст»: во всю высоту окна, цвет — по теме («Конспекты» → «Тема», тот же выбор) */
@@ -24,8 +22,8 @@ document.addEventListener('themechange', () => { if (document.documentElement.cl
 /* ----- Экран ----- */
 function renderTextView(){
   OL_PANELS.use(TX_DESK);
-  TX.list = h('div', { class:'lst tx-l' });
-  mainEl.append(OL_PANELS.cols(txScreen()));
+  const scr = txScreen(); txTocMake();
+  mainEl.append(OL_PANELS.cols(scr));
   txOpen();
 }
 /* Экран уже стоит: обновить на месте. Другая презентация, правка началась или закончилась — новый лист, панели те же */
@@ -36,7 +34,7 @@ function txSync(){
     TX_ROWS.rows = rows;
     const at = txCarAt(c, rows);
     OL_EDITOR.update(txDoc(rows), at || undefined);
-    OL_PANELS.paint(); txLater();
+    OL_PANELS.paint();
     if (c && (!at || at.id !== 't')) txMark(selId);
     return true;
   }
@@ -48,44 +46,28 @@ function txSync(){
 }
 const txDoc = rows => ({ title:state.meta.title || '', date:state.meta.date || '', firstName:state.meta.firstName || '', lastName:state.meta.lastName || '', rows });
 function txScreen(){
-  const seg = (k, label, svg) => h('button', { type:'button', 'data-v':k, 'aria-label':label, 'aria-pressed':String(txMode() === k), html:'<svg viewBox="0 0 24 24" aria-hidden="true">' + svg + '</svg>', onclick:() => txSetMode(k) });
-  TX.stk = h('div', { class:'stk' }); TX.cards = new Map(); TX.mark = '';
-  TX.rail = h('div', { class:'rail ' + txMode(), role:'navigation', 'aria-label':'Слайды' }, TX.stk,
-    h('div', { class:'rh' }, h('span', { text:'Слайды' }), seg('view', 'Превью', '<rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="7" rx="1.5"/>'), seg('list', 'Список', '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>')), TX.list);
   TX.host = h('div', { class:'paper' });
-  TX.pg = h('div', { class:'pg' }, TX.host, TX.rail);
-  TX.scr = h('div', { class:'scr' }, TX.pg);
-  TX.rail.addEventListener('click', e => { const x = e.target.closest('[data-k]'); if (!x) return; if (e.target.closest('.edit')){ e.stopPropagation(); txEdit(x.dataset.k); } else if (e.detail === 2){ e.stopPropagation(); clearTimeout(TX.goT); txEdit(x.dataset.k); } else if (x.classList.contains('rs')) txPick(x.dataset.k); }, true);
-  let y0 = 0;   // сдвиг к выбранному слайду (bias) сходит на нет за 400 px прокрутки; прокрутка сама остановилась после выбора — слайд снова на виду
-  TX.scr.addEventListener('scroll', () => {
-    const y = TX.scr.scrollTop, d = Math.abs(y - y0); y0 = y; TX.bias = Math.abs(TX.bias) < 2 ? 0 : TX.bias * Math.max(0, 1 - d / 400);
-    txPlace(); txSoon();
-    if (TX.want){ clearTimeout(TX.still); TX.still = setTimeout(() => { TX.want = false; txShow(); }, 90); }
-  }, { passive:true });
-  ['wheel', 'touchmove'].forEach(k => TX.scr.addEventListener(k, () => { TX.want = false; }, { passive:true }));
+  TX.scr = h('div', { class:'scr' }, h('div', { class:'pg' }, TX.host));
   TX.scr.addEventListener('click', txRead);
   return TX.scr;
 }
 function txOpen(old){
   const mine = !readOnly(), L = TX.leave, back = L && L.id === state.id ? L : null;
-  TX.leave = null; TX.id = state.id; TX.mine = mine; TX.bias = 0; TX_ROWS.fresh.clear();
+  TX.leave = null; TX.id = state.id; TX.mine = mine; TX.open = txOpened(); TX_ROWS.fresh.clear();
   const rows = TX_ROWS.rows = txDerive(old);
   OL_EDITOR.open(TX.host, txDoc(rows), Object.assign({ id:state.id, mine }, TX_CTX));
-  if (TX.ro) TX.ro.disconnect();
-  if (window.ResizeObserver){ TX.ro = new ResizeObserver(() => txLater()); TX.ro.observe(TX.scr); TX.ro.observe(TX.host.querySelector('.rows')); }
-  OL_PANELS.fit(); OL_PANELS.fresh(); txLay();
+  OL_PANELS.fit(); OL_PANELS.fresh();
   if (!unitById(selId)) selId = (units()[0] || {}).id || null;
   const car = TX.car || (back && back.sel === selId && back.car && (back.car.u === selId || back.car.u === 't') ? back.car : null); TX.car = null;   // курсор был в другом слайде — остаётся выбранный
   if (back && back.sel === selId) TX.scr.scrollTop = back.top; else if (back || (selId && units()[0] && selId !== units()[0].id)) txGo(selId, true);
   const at = mine && matchMedia('(pointer:fine)').matches && !settingsOverlay.classList.contains('open') && txCarAt(car, rows);
   if (at) OL_EDITOR.focus(at.id, at.f ? at : at.off, true);
-  txMark(selId, true); txPlace(); txPaint();
+  txMark(selId, true); txSeen();
 }
 /* Уходим с листа: дописать незаконченное и запомнить место */
 function txLeave(){
   if (!OL_EDITOR.on()) return;
   TX.leave = { id:TX.id, sel:selId, top:TX.scr.scrollTop, car:txCarOf(OL_EDITOR.car(), OL_EDITOR.doc().rows) };
-  if (TX.ro) TX.ro.disconnect();
   OL_EDITOR.close();
   TX.host.inert = true;   // до следующего экрана лист только виден: набранное после этого никуда бы не попало
 }
@@ -104,7 +86,7 @@ function txChange(o){
     if (!r.dirty && dirty) change();
   } else if (dirty) change();
   if (!dirty){ hist.step = undefined; hist.car = null; }
-  OL_PANELS.touch(); txLater();
+  OL_PANELS.touch();
   return rows;
 }
 const TX_CTX = {
@@ -140,12 +122,10 @@ function txCaret(id){
 }
 function txMark(id, quiet){
   id = id ? txSlideOf(id) : '';
-  if (OL_PANELS.level() > 1 && TX.list) [...TX.list.children].forEach(b => { const on = b.dataset.k === id; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
   OL_EDITOR.select(id);
   if (TX.mark === id) return;
-  const a = TX.cards.get(TX.mark), b = TX.cards.get(id); TX.mark = id;
-  if (a) a.classList.remove('on'); if (b) b.classList.add('on');
-  if (!quiet){ TX.want = true; txShow(); }
+  TX.mark = id; TX.items.forEach(txOnItem);
+  if (!quiet) txSeen();
 }
 /* Слайд выбрали справа: лист — к его строке. Курсор ставим туда же, если лист правят */
 function txGo(id, still){
@@ -158,18 +138,13 @@ function txGo(id, still){
   }
   txMark(id);
 }
-/* Нажали слайд: выбран сразу, а лист едет чуть позже — вдруг это двойной щелчок: тогда слайд под мышью уехать не должен */
-function txPick(id){
-  if (!unitById(id)) return;
-  selId = id; histSel(id); txMark(id, true);
-  clearTimeout(TX.goT); TX.goT = setTimeout(() => { if (txOn()) txGo(id); }, 220);
-}
-/* «Редактировать» на слайде и двойной щелчок: «Слайды» на этом слайде. В просмотре — и начать правку, если можно */
+/* Карандаш и нажатие на превью: «Слайды» на этом слайде. В просмотре — и начать правку, если можно */
+const txCanEdit = () => !readOnly() || (canEditCloud() && !authorWaits() && !otherLock());
 function txEdit(id){
   if (!unitById(id)) return;
   selId = id; histSel(id);
   setView('slides');
-  if (readOnly() && canEditCloud() && !authorWaits() && !otherLock()) startEdit();
+  if (readOnly() && txCanEdit()) startEdit();
 }
 /* Просмотр: щелчок в текст выбирает его слайд и подсвечивает «Редактировать» */
 function txRead(e){
@@ -178,67 +153,95 @@ function txRead(e){
   roHint();
 }
 
-/* ----- Слайды справа ----- */
+/* ----- «Слайды» справа: оглавление ----- */
 const txSlides = () => units().filter(u => TYPES[u.type].slide);
-function txSetMode(k){
-  LS.set('swp-text-slides', k);
-  TX.rail.classList.toggle('list', k === 'list'); TX.rail.classList.toggle('view', k !== 'list');
-  TX.rail.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === k)));
-  txLay(); txPaint(); if (k !== 'list') txShow();
+/* Что раскрыто — помнится в браузере для каждой презентации: { id: [id слайдов] }, последние 50 */
+const TX_OPEN = 'swp-text-open';
+const txOpenAll = () => { try { return JSON.parse(LS.get(TX_OPEN)) || {}; } catch(e){ return {}; } };
+const txOpened = () => new Set(txOpenAll()[state.id] || []);
+function txKeepOpen(){
+  const all = txOpenAll(), have = new Set(txSlides().map(u => u.id)), a = [...TX.open].filter(id => have.has(id));
+  delete all[state.id]; if (a.length) all[state.id] = a;
+  const k = Object.keys(all); k.slice(0, Math.max(0, k.length - 50)).forEach(x => delete all[x]);
+  LS.set(TX_OPEN, JSON.stringify(all));
 }
-const txLater = () => { if (!TX.raf) TX.raf = requestAnimationFrame(() => { TX.raf = 0; if (txOn()){ txLay(); txSoon(); } }); };
-const txSoon = () => { if (!TX.t) TX.t = setTimeout(() => { TX.t = 0; if (txOn()) txPaint(); }, 90); };
-/* Где какой слайд стоит в стопке: не ближе высоты превью, а если текст длиннее — напротив своей строки. kn — «строка листа → место в стопке» */
-function txLay(){
-  TX.pg.style.minHeight = '';
-  const on = txMode() === 'view' && OL_PANELS.level() > 1; if (!on){ TX.stk.replaceChildren(); TX.cards.clear(); return; }
-  const us = txSlides(), nums = slideNums(), p = TX.pg.getBoundingClientRect().top, hh = TX.rail.clientWidth * 9 / 16 + 16, seen = new Set();
-  const tops = us.map(u => { const n = OL_EDITOR.node(u.id), b = n && (n.querySelector('.box') || n); return b ? b.getBoundingClientRect().top - p : null; });
-  let pt = 0, pr = 0, ref = TX.stk.firstChild; const kn = [[0, 0]];
-  us.forEach((u, i) => {
-    if (tops[i] == null) return;
-    let c = TX.cards.get(u.id); if (!c){ c = txCard(u.id); TX.cards.set(u.id, c); }
-    seen.add(u.id); if (c === ref) ref = ref.nextSibling; else TX.stk.insertBefore(c, ref);
-    const y = kn.length > 1 ? pr + Math.max(hh, tops[i] - pt) : tops[i], n = String(nums[u.id]);
-    c.classList.toggle('todo', !!todoOn(u));   // «доработать» — номер цветом, как в ленте «Слайдов»
-    if (c._y !== y){ c._y = y; c.style.top = y + 'px'; }
-    if (c.firstChild.textContent !== n){ c.firstChild.textContent = n; c.children[1].setAttribute('aria-label', 'Слайд ' + n); }
-    kn.push([tops[i], y]); pt = tops[i]; pr = y;
+function txTocMake(){
+  TX.items = new Map(); TX.mark = '';
+  TX.all = h('button', { type:'button', class:'tb', onclick:() => {
+    const ids = txSlides().map(u => u.id), all = ids.every(id => TX.open.has(id));
+    ids.forEach(id => all ? TX.open.delete(id) : TX.open.add(id)); txKeepOpen(); txToc(); txSeen();
+  } });
+  TX.tl = h('div', { class:'tl' });
+  TX.toc = h('nav', { class:'pan plan toc', 'aria-label':'Слайды' }, h('div', { class:'pnh' }, h('span', { text:'Слайды' }), TX.all), TX.tl);
+  if (TX.eye) TX.eye.disconnect();
+  TX.eye = new IntersectionObserver(es => { es.forEach(e => { e.target._vis = e.isIntersecting; }); txPaint(); }, { root:TX.tl, rootMargin:'400px 0px' });
+  TX.tl.addEventListener('click', e => {
+    const b = e.target.closest('button'), it = b && b.closest('.it'); if (!it) return;
+    const id = it._u;
+    if (b.classList.contains('go')) txGo(id);
+    else if (b.classList.contains('pv')){
+      TX.open.has(id) ? TX.open.delete(id) : TX.open.add(id); txKeepOpen(); txToc();
+      if (TX.open.has(id)) txNear(it);
+    } else txEdit(id);
   });
-  TX.cards.forEach((c, id) => { if (!seen.has(id)){ c.remove(); TX.cards.delete(id); } });
-  if (TX.mark && TX.cards.has(TX.mark)) TX.cards.get(TX.mark).classList.add('on');
-  const H = TX.scr.clientHeight, end = pr + hh + 24; let h2 = TX.pg.scrollHeight;
-  if (end > H && h2 < H + (end - H) * 0.35){ h2 = H + (end - H) * 0.35; TX.pg.style.minHeight = h2 + 'px'; }   // короткий лист, а слайдов много: до последнего надо дойти прокруткой
-  kn.push([Math.max(h2, pt + 1), Math.max(end, pr + h2 - pt)]);
-  TX.kn = kn; txPlace();
 }
-const txRailAt = y => { const a = TX.kn; let i = 1; while (i < a.length - 1 && a[i][0] < y) i++; const p = a[i - 1], q = a[i] || p; return q[0] === p[0] ? q[1] : p[1] + (y - p[0]) * (q[1] - p[1]) / (q[0] - p[0]); };
-/* Линия чтения: вверху листа — верх окна, внизу — низ */
-function txPlace(){
-  const s = TX.scr, m = Math.max(1, s.scrollHeight - s.clientHeight), y = s.scrollTop + s.scrollTop / m * s.clientHeight;
-  TX.dy = y - txRailAt(y) + TX.bias; TX.stk.style.transform = 'translateY(' + TX.dy.toFixed(1) + 'px)';
+const TX_SVG = (p, a) => '<svg viewBox="0 0 24 24" ' + (a ? 'role="img" aria-label="' + a + '"' : 'aria-hidden="true"') + '>' + p + '</svg>';
+const TX_PEN = TX_SVG('<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/>'), TX_DOWN = TX_SVG('<path d="m7 10 5 5 5-5"/>');
+const TX_ALL = [TX_SVG('<path d="m7 9 5-5 5 5M7 15l5 5 5-5"/>'), TX_SVG('<path d="m7 4 5 5 5-5M7 20l5-5 5 5"/>')];
+/* Строки оглавления по листу: { k, u — слайд, n — номер, name, type, kid — часть отрывка, head — отрывок целиком } */
+function txTocList(){
+  const nums = slideNums(), rows = new Map(OL_EDITOR.doc().rows.map(r => [r.id, r])), out = [];
+  state.blocks.forEach(b => {
+    if (!TYPES[b.type].slide) return;
+    const us = unitsOf(b), kid = us.length > 1;
+    if (kid) out.push({ k:'+' + b.id, u:us[0].id, n:'', name:olRef(rows.get(us[0].id) || {}) || OL_KINDS.scripture, type:b.type, head:true });
+    us.forEach((u, i) => {
+      const r = rows.get(u.id) || { type:b.type }, s = (r.type === 'quote' && String(r.text || '').replace(/\s+/g, ' ').trim().slice(0, 300)) || OL_PANELS.name(r);
+      out.push({ k:u.id, u:u.id, n:String(nums[u.id]), name:kid ? s.replace(/^.*?(?=\d+:)/, '') : s, type:b.type, kid, end:i === us.length - 1, todo:!!todoOn(u) });
+    });
+  });
+  return out;
 }
-/* Выбранный слайд — всегда на виду */
-function txShow(){
-  const c = TX.cards.get(TX.mark); if (!c || !c.isConnected || txMode() !== 'view') return;
-  const w = TX.scr.getBoundingClientRect(), q = c.getBoundingClientRect(), d = q.top < w.top + 58 ? w.top + 58 - q.top : q.bottom > w.bottom - 16 ? w.bottom - 16 - q.bottom : 0;
-  if (!d) return;
-  TX.bias += d; TX.stk.classList.add('mv'); txPlace(); txSoon();
-  clearTimeout(TX.mv); TX.mv = setTimeout(() => TX.stk.classList.remove('mv'), 260);
+/* Строки не пересоздаются, а правятся на месте: фокус, прокрутка и нарисованные слайды остаются */
+function txToc(){
+  if (!OL_EDITOR.on() || !TX.tl) return;
+  const list = txTocList(), can = txCanEdit(), put = (n, a, v) => { if (n.getAttribute(a) !== v) n.setAttribute(a, v); }, say = (n, s) => { if (n.textContent !== s) n.textContent = s; };
+  OL_PANELS.same(TX.tl, list, x => {
+    const go = h('button', { type:'button', class:'go' }, h('i'), h('span', { class:'ti-c' }), h('span', { class:'lb' }));
+    return h('div', { class:'it' }, h('div', { class:'ih' }, go, x.head ? null : [h('button', { type:'button', class:'tb pen', html:TX_PEN }), h('button', { type:'button', class:'tb pv', html:TX_DOWN })]));
+  }, (n, x) => {
+    const [num, ico, lb] = n.firstChild.firstChild.children; n._u = x.u;
+    n.classList.toggle('kid', !!x.kid); n.classList.toggle('end', !!x.end); n.classList.toggle('head', !!x.head); n.classList.toggle('todo', !!x.todo);   // «доработать» — номер цветом, как в ленте «Слайдов»
+    say(num, x.n); say(lb, x.name);
+    const t = x.kid ? '' : x.type; if (n._t !== t){ n._t = t; ico.innerHTML = t ? TX_SVG(OL_EDITOR.ICO[t], OL_KINDS[t]) : ''; }
+    if (x.head) return;
+    const [, pen, pv] = n.firstChild.children, on = TX.open.has(x.k);
+    put(pen, 'aria-label', (can ? 'Редактировать' : 'Открыть') + ' слайд ' + x.n); put(pv, 'aria-label', 'Превью слайда ' + x.n); put(pv, 'aria-expanded', String(on));
+    let w = n.children[1];
+    if (on && !w){ w = h('button', { type:'button', class:'pvw' }); n.append(w); TX.eye.observe(w); }
+    else if (!on && w){ TX.eye.unobserve(w); w.remove(); w = null; }
+    if (w) put(w, 'aria-label', 'Открыть слайд ' + x.n);
+  });
+  TX.items = new Map([...TX.tl.children].filter(n => !n.classList.contains('head')).map(n => [n.dataset.k, n])); TX.items.forEach(txOnItem);
+  const all = TX.items.size > 0 && [...TX.items.keys()].every(id => TX.open.has(id));
+  if (TX.all._on !== all){ TX.all._on = all; TX.all.innerHTML = TX_ALL[+all]; TX.all.setAttribute('aria-label', all ? 'Свернуть все превью' : 'Развернуть все превью'); }
+  txSoon();
 }
-const txCard = id => h('div', { class:'rs', 'data-k':id }, h('span', { class:'n' }), h('button', { type:'button', class:'rs-b' }), h('button', { type:'button', class:'edit', text:'Редактировать' }));
-/* Нарисовать слайды рядом с экраном: новые и те, у которых поменялось содержимое */
+const txOnItem = (n, id) => { const on = id === TX.mark, go = n.firstChild.firstChild; n.classList.toggle('on', on); if (on) go.setAttribute('aria-current', 'true'); else go.removeAttribute('aria-current'); };
+const txNear = n => OL_PANELS.near(TX.tl, n);
+/* Выбранная строка всегда на виду */
+const txSeen = () => { const n = TX.items.get(TX.mark); if (n && n.offsetParent) txNear(n.firstChild); };
+const txSoon = () => { if (!TX.t) TX.t = setTimeout(() => { TX.t = 0; if (txOn()) txPaint(); }, 60); };
+/* Нарисовать раскрытые слайды рядом с экраном: новые и те, у которых поменялось содержимое */
 function txPaint(){
-  if (txMode() !== 'view' || !TX.cards.size) return;
-  const a = TX.scr.scrollTop - 700 - TX.dy, z = a + TX.scr.clientHeight + 1400;
-  txSlides().forEach(u => {
-    const c = TX.cards.get(u.id); if (!c || c._y > z || c._y + 400 < a) return;
-    const fp = thumbFp(u) + '|' + SLIDES_AT; if (c._fp === fp) return;
-    const had = c._fp !== undefined; c._fp = fp;
-    const box = c.children[1], cur = box.firstElementChild;
+  TX.items.forEach((n, id) => {
+    const box = n.children[1]; if (!box || !box._vis) return;
+    const u = unitById(id); if (!u) return;
+    const fp = thumbFp(u) + '|' + SLIDES_AT; if (box._fp === fp) return;
+    const had = box._fp !== undefined, cur = box.firstElementChild; box._fp = fp;
     if (!slideDrawn(u)){ box.replaceChildren(thumbBody(u, 0)); return; }
     if (!cur || !cur.classList.contains('sl') || !had) box.replaceChildren(slideEl(u));
-    clearTimeout(previewTimers[u.id]); runPreview(u);
+    clearTimeout(previewTimers[id]); runPreview(u);
   });
 }
 let SLIDES_AT = 0;   // настройки слайдов поменялись (refreshSlides): все превью — заново
@@ -255,11 +258,9 @@ const TX_DESK = {
     if (!state.cloudOwner || state.cloudOwner === me) a.push(state);   // открытая — с нынешним названием, даже если в облако оно ещё не ушло
     return a.sort(homeOrder).map(d => { const s = sermonStatus(d); return { k:d.id, href:sermonHash(d.id), title:d.meta.title || 'Без названия', day:rowDate(d.meta.date), st:s.key, stText:s.label, on:d.id === state.id }; });
   },
-  num:r => slideNums()[r.id],
-  item(n, x){ if (!n.querySelector('.edit')) n.append(h('span', { class:'edit' }, h('b', { text:'Редактировать' }))); n.classList.toggle('on', x.k === TX.mark); const u = unitById(x.k); n.classList.toggle('todo', !!u && !!todoOn(u)); },
   mark:id => { if (id !== TX.mark) txMark(id); },
-  go:txPick, spy:false,
-  get slides(){ return TX.list; }
+  draw:() => txToc(),
+  get aside(){ return TX.toc; }
 };
 
 /* Тема в меню «⋯» */
