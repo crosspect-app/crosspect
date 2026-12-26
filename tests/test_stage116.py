@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from conftest import FIXTURES, ME, cloud_page, open_sermon
+from conftest import ENGINE, FIXTURES, ME, cloud_page, open_sermon
 from test_stage113 import keys
 
 IPHONE = dict(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
@@ -576,7 +576,7 @@ def test_contents_list(browser, base_url, theme):
     assert pg.locator(".toc .pvw").count() == 0
     # полоса прокрутки тонкая и без дорожки; светлой заливки в тёмной теме нет
     bars = pg.evaluate("[...document.querySelectorAll('.cols .scr, .cols .lst, .tl')].map(n => [n.className, getComputedStyle(n).scrollbarWidth, getComputedStyle(n).scrollbarColor])")
-    assert len(bars) == 3 and all(b[1] == "thin" and b[2].replace(" ", "").endswith(("transparent", ",0)")) for b in bars), bars
+    assert len(bars) == 3 and all(b[1] == ("none" if ENGINE == "firefox" else "thin") and b[2].replace(" ", "").endswith(("transparent", ",0)")) for b in bars), bars   # в Firefox полосы прячет сам Playwright
     done(ctx, pg)
 
 
