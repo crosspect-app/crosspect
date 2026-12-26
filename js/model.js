@@ -131,7 +131,7 @@ function newBlock(type){
     case 'image':      return Object.assign({ id, type, name:'', mode:'ask', desc:'' }, slide);   // этап 10.9.2: «Попросить редактора»
     case 'video':      return Object.assign({ id, type, name:'', mode:'ask', url:'', from:'', to:'', desc:'' }, slide);   // from, to — «1:30» или «1:02:30»; пусто — с начала и до конца
     case 'free':       return Object.assign({ id, type, name:'', desc:'' }, slide);
-    case 'note':       return { id, type, text:'' };
+    case 'note':       return { id, type, text:'' };   // at — место внутри «Текста к слайду» (textrows.js)
   }
 }
 /* Автор цитаты (этап 10.5): «Имя Фамилия» из двух полей — для названия слайда, «Текста», PDF, оператора и счёта символов */
@@ -347,6 +347,9 @@ function normalize(d){
       nb.speech = sanitize(b.speech);
       nb.todo = !!b.todo;   // с 25 декабря 2026 форма сама отметку не ставит
     } else { delete nb.speech; delete nb.todo; }
+    if (b.type === 'note' && nb.at){   // где заметка стоит внутри «Текста к слайду» (этап 11.6, textrows.js): { s: слайд или часть отрывка перед ней, n: после какого абзаца }
+      if (typeof nb.at.s === 'string' && Number.isInteger(nb.at.n) && nb.at.n >= 0) nb.at = { s:nb.at.s, n:nb.at.n }; else delete nb.at;
+    }
     if (b.type === 'scripture'){
       let items = b.items;
       if (!Array.isArray(items)){   // старые файлы: parts / одно место + «пояснение»

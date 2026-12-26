@@ -120,6 +120,11 @@ function showSkeleton(){
   const was = mainEl.querySelector('.home');
   mainEl.innerHTML = '';
   svFor = null; filmEl = stageEl = sideEl = null;
+  if (new URLSearchParams(location.hash.slice(1)).get('v') !== 'slides'){   // откроется «Текст» (этап 11.6): вместо миниатюр — пустой лист
+    mainEl.append(h('div', { class:'sv sk-sv sk-text', role:'status', 'aria-label':'Открываю презентацию…', 'aria-busy':'true' }, h('div', { class:'sk-line w2' }), h('div', { class:'sk-line w3' }), h('div', { class:'sk-line w3' }), h('div', { class:'sk-line w1' })));
+    if (was) motionAnimate(mainEl.firstElementChild, [{ opacity:0 }, { opacity:1 }], MOTION.ms('--motion', 200));
+    return;
+  }
   mainEl.append(h('div', { class:'sv sk-sv', role:'status', 'aria-label':'Открываю презентацию…', 'aria-busy':'true' },
     h('div', { class:'film' }, [0, 1, 2, 3, 4].map(() => h('div', { class:'sk-thumb' }, h('div', { class:'sk-img' }), h('div', { class:'sk-line w1' })))),
     h('div', { class:'stage' }, h('div', { class:'sk-stage' }, h('div', { class:'sk-img' }))),

@@ -83,3 +83,6 @@ html.ed:is([data-cols="2"],[data-cols="3"]) .rail{position:absolute;inset:0 0 0 
 .menu .theme-g button{flex:1 0 auto;justify-content:center;width:auto;padding:7px 10px;border-radius:999px;font-size:12px;font-weight:600;color:var(--muted)}
 .menu .theme-g [aria-checked=true]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.2)}
 @media (prefers-reduced-motion:reduce){.stk.mv,.rs-b,.rs .edit{transition:none}}
+
+/* Заготовка, пока презентация открывается дольше 300 мс */
+.sk-text.sk-sv{display:grid;align-content:start;gap:18px;width:min(760px, 100% - 40px);height:auto;margin:60px auto}
