@@ -18,7 +18,7 @@
    слушателями из cloud.js: setPeople, setSeriesData. Операторы этапа 10.1 (config/operators) переносятся в людей: migrateOps. */
 
 const FREE_SERIES = 'Свободная тема';
-const ROLE_LABEL = { editor:'Редактор', preacher:'Автор', operator:'Оператор' };
+const ROLE_LABEL = { editor:'Редактор', preacher:'Автор', speaker:'Проповедник', operator:'Оператор' };   // speaker (этап 11.2) видит только «Конспекты»; preacher в данных — «Автор»
 const NO_LOGIN = { operator:'Оператор в форму не входит' };
 const canSpace = () => cloudOn() && (cloud.role === 'admin' || cloud.role === 'editor');
 /* Пространства, которые человек настраивает: админ — все, редактор — те, где он редактор */
@@ -31,18 +31,18 @@ const personLabel = p => preacherName(p) || p.email || (p.tg ? '@' + p.tg : '');
 function sortPeople(list){
   return (list || []).slice().sort((a, b) => (preacherKey(a) || a.email || a.tg || a.key || '').localeCompare(preacherKey(b) || b.email || b.tg || b.key || '', 'ru'));
 }
-/* Пришёл список людей текущего пространства: авторы для «О проповеди» — только роль «Автор» (этап 10.1.2) */
+/* Пришёл список людей текущего пространства: авторы для «О проповеди» — роли «Автор» (этап 10.1.2) и «Проповедник» (11.2) */
 function setPeople(list){
   cloud.people = sortPeople(list);
   const keys = new Set();
-  cloud.people.forEach(p => { const k = p.role === 'preacher' && preacherKey(p); if (k) keys.add(k); });
+  cloud.people.forEach(p => { const k = (p.role === 'preacher' || p.role === 'speaker') && preacherKey(p); if (k) keys.add(k); });
   PREACHERS.length = 0;
   [...keys].sort((a, b) => a.localeCompare(b, 'ru')).forEach(k => PREACHERS.push(k));
 }
 /* Кому отправить ссылку в Telegram (operator.js): все люди текущего пространства с Telegram, любой роли */
 const tgPeople = () => (cloud.people || []).filter(p => p.tg).map(p => ({ name:preacherName(p) || '@' + p.tg, tg:p.tg, role:p.role, key:preacherKey(p), email:p.email }))
   .sort((a, b) => a.name.localeCompare(b.name, 'ru') || a.tg.localeCompare(b.tg));
-/* Группы для списка «В Telegram»: автор этого конспекта (если отправляет не он сам), операторы, авторы, редакторы. Пустые группы не показываются */
+/* Группы для списка «В Telegram»: автор этого конспекта (если отправляет не он сам), операторы, авторы, проповедники, редакторы. Пустые группы не показываются */
 function tgGroups(){
   const all = tgPeople(), ak = preacherKey((state && state.meta) || {});
   const isAuthor = p => !!ak && p.key === ak, mine = p => !!p.email && p.email === myEmail();
@@ -52,7 +52,8 @@ function tgGroups(){
     { title:'Автор проповеди', list:author },
     { title:'Операторы', list:rest.filter(p => p.role === 'operator') },
     { title:'Авторы', list:rest.filter(p => p.role === 'preacher') },
-    { title:'Редакторы', list:rest.filter(p => p.role !== 'operator' && p.role !== 'preacher') },
+    { title:'Проповедники', list:rest.filter(p => p.role === 'speaker') },
+    { title:'Редакторы', list:rest.filter(p => p.role === 'editor') },
   ].filter(g => g.list.length);
 }
 /* «Последний вход»: сегодня, 15:20 · вчера, 15:20 · 3 нояб., 15:20 (другой год — с годом) */
@@ -661,6 +662,7 @@ function spaceGeneral(){
       adm ? row('Удаление', '', deleteSpaceField(sp)) : null));
 }
 /* Удалить пространство (этап 10.1.2): только админ и только пустое — ни конспектов, ни корзины */
+const outlinesMsg = n => 'В пространстве есть конспекты (' + n + '). Удалить их могут только владельцы конспектов: пусть удалят их и очистят корзину.';   // «Конспекты» (этап 11.2)
 const notEmptyMsg = n => 'В пространстве есть презентации (' + n + '). Удалите их и очистите корзину, потом удалите пространство.';
 function deleteSpaceField(sp){
   const err = h('p', { class:'sp-err', role:'alert' });
@@ -669,9 +671,10 @@ function deleteSpaceField(sp){
     try {
       const u = await cloud.api.spaceUsage(sp.id);
       if (u.sermons > 0){ err.textContent = notEmptyMsg(u.sermons); return; }
+      if (u.outlines > 0){ err.textContent = outlinesMsg(u.outlines); return; }
       if (!confirm('Удалить пространство «' + sp.name + '»? Вместе с ним удалятся люди, серии проповедей и настройки слайдов. Вернуть их будет нельзя.')) return;
       await cloud.api.deleteSpace(sp.id);
-    } catch(e){ err.textContent = e && e.code === 'not-empty' ? notEmptyMsg(e.count || 1) : cloudExplain(e) || 'Не получилось удалить'; return; }
+    } catch(e){ err.textContent = e && e.code === 'not-empty' ? e.outlines ? outlinesMsg(e.outlines) : notEmptyMsg(e.count || 1) : cloudExplain(e) || 'Не получилось удалить'; return; }
     finally { btn.disabled = false; }
     spaceGone(sp);
   } }, ic('trash'), 'Удалить пространство');

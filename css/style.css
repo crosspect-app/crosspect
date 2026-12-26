@@ -1807,9 +1807,10 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
 .picc-h.c-nw{left:-9px;top:-9px;cursor:nwse-resize}.picc-h.c-se{right:-9px;bottom:-9px;cursor:nwse-resize}
 .picc-h.c-ne{right:-9px;top:-9px;cursor:nesw-resize}.picc-h.c-sw{left:-9px;bottom:-9px;cursor:nesw-resize}
 
-/* ---------- Экран выбора «Библия» / «Конспекты» (этап 20.7.3, pick.js) ---------- */
+/* ---------- Экран выбора «Библия» / «Конспекты» / «Презентации» (этапы 20.7.3 и 11.2, pick.js) ---------- */
 .pick,.pk-gate{min-height:calc(100vh - 80px);min-height:calc(100dvh - 80px);display:flex;align-items:center;justify-content:center;padding:24px 16px}
 .pk-wins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;width:100%;max-width:700px}
+.pk-wins.three{grid-template-columns:repeat(3,minmax(0,1fr));max-width:1020px}
 .pk-win{display:block;overflow:hidden;border-radius:18px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);text-decoration:none;transition:border-color var(--motion-fast),transform var(--motion) var(--ease-out)}
 .pk-win:hover{border-color:#555;transform:translateY(-2px)}
 .pk-win:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
@@ -1826,6 +1827,10 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
 .pk-pair{display:flex;flex-direction:column;line-height:1.25}
 .pk-gr{font-size:10.5px}
 .pk-ru{font-size:7.5px;color:var(--accent)}
+.pk-page{align-self:flex-end;display:flex;flex-direction:column;gap:7px;width:172px;height:148px;padding:15px 16px 0;border-radius:9px 9px 0 0;background:#f7f6f3}
+.pk-page i{flex:none;height:4px;border-radius:2px;background:#cfcabf}
+.pk-page i.t{height:9px;border-radius:3px;background:#1d1c1a;margin-bottom:3px}
+.pk-page i.b{height:14px;border-radius:4px;background:#ffe183}
 .pk-com{display:flex;flex-direction:column;gap:6px}
 .pk-com i{display:block;height:4px;border-radius:2px;background:#4a453d}
 .pk-com i.h{background:var(--accent)}
@@ -1956,7 +1961,9 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
 /* экран выбора: окна друг под другом, надпись Crosspect в шапке остаётся (этап 20.7.3) */
 @media (max-width:760px){
   .topbar.is-home.is-pick .logo .logo-t{display:inline}
-  .pk-wins{grid-template-columns:minmax(0,1fr);gap:16px;max-width:360px}
+  .pk-wins,.pk-wins.three{grid-template-columns:minmax(0,1fr);gap:16px;max-width:360px}
+  .pk-wins.three .pk-art{height:116px}
+  .pk-wins.three .pk-page{height:100px}
   .pk-art{height:140px}
   .pk-scr{height:104px}
   .pk-name{font-size:18px}

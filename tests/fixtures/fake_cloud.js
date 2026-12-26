@@ -48,6 +48,24 @@
   const authorBlocked = (db, email, r, status) => !isEditor(db, email) && (atEditor(r) || (status != null && !['draft', 'submitted'].includes(status)));
   function notify(){ listeners.forEach(f => { try { f(); } catch(e){} }); }   // слушатель удалённого пространства молчит, как в Firestore
   window.addEventListener('storage', e => { if (e.key === KEY) notify(); });   // «база» общая у всех вкладок этого браузера: чужая запись доходит и сюда
+  /* «Конспекты» (этап 11.2) */
+  const canOutline = (x, email) => isAdmin(email) || ['admin', 'editor', 'preacher', 'speaker'].includes((x.members[email] || {}).role);
+  const olReadable = (x, o) => { const u = me(); return !!(u && o && canOutline(x, u.email) && (o.owner === u.email || (o.status === 'ready' && !o.deletedAt && isEditor(x, u.email)))); };
+  const olView = (x, o, sum) => Object.assign(JSON.parse(JSON.stringify(o)), { space:x.space.id, deletedAt:o.deletedAt || 0 }, sum ? { rows:null } : {});
+  const olWrite = async (space, id, change) => {
+    offline();
+    const db = load(), x = S(db, space), u = me(), cur = (x.outlines || {})[id];
+    if (!u || !cur || cur.owner !== u.email || !canOutline(x, u.email)) throw fail('missing', 'Конспекта нет');
+    const upd = change(cur, x);
+    if (upd){
+      const at = tick(db);
+      if (upd.updatedAt) upd.updatedAt = at;
+      Object.assign(cur, upd, { rev:cur.rev + 1 });
+      if (!cur.deletedAt) delete cur.deletedAt;
+      store(db); notify();
+    }
+    return olView(x, cur);
+  };
   window.fakeCloud = {   // для тестов: «другой человек» правит базу напрямую
     db: load, put(db){ store(db); notify(); },
     calls: { save:0, lock:0, beat:0, release:0, flags:0, list:0 },
@@ -244,7 +262,7 @@
     async spaceUsage(space){
       const x = S(load(), space), series = {};
       Object.values(x.sermons).forEach(r => { const id = r.meta && r.meta.series; if (id) series[id] = (series[id] || 0) + 1; });
-      return { sermons:Object.keys(x.sermons).length, series };
+      return { sermons:Object.keys(x.sermons).length, series, outlines:Object.keys(x.outlines || {}).length };
     },
     async deleteSpace(space){
       calls.delSpace = (calls.delSpace || 0) + 1; offline();
@@ -252,6 +270,8 @@
       if (!u || !isAdmin(u.email)) throw denied();
       const n = Object.keys(x.sermons).length;
       if (n) throw fail('not-empty', 'В пространстве есть презентации', { count:n });
+      const ols = Object.keys(x.outlines || {}).length;
+      if (ols) throw fail('not-empty', 'В пространстве есть конспекты', { count:0, outlines:ols });
       if (x === db){ db.space = null; db.members = {}; db.series = {}; delete db.slides; delete db.seriesImages; }   // первое пространство лежит в корне
       else delete db.spaces[space];
       store(db); notify();
@@ -485,5 +505,67 @@
       if (!cur || !u || (!isEditor(x, u.email) && cur.owner !== u.email)) throw denied();
       return JSON.parse(JSON.stringify((x.versions || {})[id] || []));
     },
+    /* «Конспекты» (этап 11.2): x.outlines[id] = { …, rows, owner, rev, deletedAt }; картинки — x.outlineImages[id][img].
+       Права — как в правилах: правит только владелец, чужой виден редактору и админу, когда он «Готово» и не в корзине */
+    watchOutlines(space, owner, onList, onError){
+      calls.outlines = (calls.outlines || 0) + 1;
+      const f = () => {
+        const x = S(load(), space), u = me();
+        if (!u || !canOutline(x, u.email) || (owner !== u.email && !isEditor(x, u.email))){ if (onError) onError(denied()); return; }
+        onList(Object.values(x.outlines || {}).filter(o => !owner || o.owner === owner).map(o => olView(x, o, true)), { fromCache:false });
+      };
+      listeners.add(f); setTimeout(f, 0); return () => listeners.delete(f);
+    },
+    watchOutline(space, id, onDoc, onError){
+      const f = () => { const x = S(load(), space), o = (x.outlines || {})[id]; if (olReadable(x, o)) onDoc(olView(x, o), { fromCache:false }); else if (onError) onError(denied()); };
+      listeners.add(f); setTimeout(f, 0); return () => listeners.delete(f);
+    },
+    async outline(space, id){ const x = S(load(), space), o = (x.outlines || {})[id]; return olReadable(x, o) ? olView(x, o) : null; },
+    async createOutline(space, who, o){
+      calls.createOutline = (calls.createOutline || 0) + 1; offline();
+      const db = load(), x = S(db, space);
+      if (!canOutline(x, who.email) || !o.title || !/^\d{4}-\d\d-\d\d$/.test(o.date) || !o.rows.length || o.rows[0].type !== 'splash') throw denied();
+      const at = tick(db), id = 'ol' + db.clock;
+      x.outlines = x.outlines || {};
+      x.outlines[id] = Object.assign(JSON.parse(JSON.stringify(o)), { id, v:o.v || 1, status:'work', owner:who.email, rev:1, createdAt:at, updatedAt:at });
+      store(db); notify(); return id;
+    },
+    async saveOutline(space, o, base, opts){
+      calls.saveOutline = (calls.saveOutline || 0) + 1;
+      return olWrite(space, o.id, (cur, x) => {
+        if (cur.deletedAt) throw fail('trashed', 'Конспект в корзине');
+        const f = {}; ['v', 'title', 'date', 'firstName', 'lastName', 'status', 'rows'].forEach(k => { f[k] = JSON.parse(JSON.stringify(o[k])); });
+        if (cur.rev !== base && !(opts && opts.force)){
+          if (Object.keys(f).every(k => JSON.stringify(f[k]) === JSON.stringify(cur[k]))) return null;
+          throw fail('conflict', 'Конспект изменён на другом устройстве', { remote:olView(x, cur) });
+        }
+        return Object.assign(f, { updatedAt:1 });
+      });
+    },
+    async setOutlineStatus(space, id, status){
+      return olWrite(space, id, cur => { if (cur.deletedAt) throw fail('trashed', 'Конспект в корзине'); return cur.status === status ? null : { status, updatedAt:1 }; });
+    },
+    async trashOutline(space, id){ return olWrite(space, id, cur => cur.deletedAt ? null : { deletedAt:Date.now() }); },
+    async restoreOutline(space, id){ return olWrite(space, id, cur => cur.deletedAt ? { deletedAt:0 } : null); },
+    async removeOutline(space, id){
+      calls.removeOutline = (calls.removeOutline || 0) + 1; offline();
+      const db = load(), x = S(db, space), u = me(), cur = (x.outlines || {})[id];
+      if (!u || !cur || cur.owner !== u.email || !cur.deletedAt) throw denied();
+      delete x.outlines[id]; if (x.outlineImages) delete x.outlineImages[id];
+      store(db); notify();
+    },
+    async putOutlineImage(space, id, img, bytes, w, h){
+      offline(); const db = load(), x = S(db, space), u = me(), cur = (x.outlines || {})[id];
+      if (!u || !cur || cur.owner !== u.email || cur.deletedAt) throw denied();
+      x.outlineImages = x.outlineImages || {}; const m = x.outlineImages[id] = x.outlineImages[id] || {};
+      if (m[img]) throw denied();
+      m[img] = { img:toB64(bytes), w, h }; store(db);
+    },
+    async outlineImage(space, id, img){
+      offline(); const x = S(load(), space), r = ((x.outlineImages || {})[id] || {})[img];
+      if (!olReadable(x, (x.outlines || {})[id])) throw denied();
+      return r ? { bytes:fromB64(r.img), w:r.w, h:r.h } : null;
+    },
+    async removeOutlineImage(space, id, img){ offline(); const db = load(), x = S(db, space); delete ((x.outlineImages || {})[id] || {})[img]; store(db); },
   };
 })();

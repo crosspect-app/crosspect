@@ -1,7 +1,7 @@
 'use strict';
 
 /* ========= Экраны, шапка, окно «О проповеди» =========
-   Адрес: пусто — экран выбора «Библия» / «Конспекты» (этап 20.7.3, pick.js); #list — список конспектов; #s=<id>&sp=<пространство> — проповедь в виде «Слайды»; …&v=text — в виде «Текст»; #op=<ключ> — страница оператора (этап 9).
+   Адрес: пусто — экран выбора «Библия» / «Конспекты» / «Презентации» (этапы 20.7.3 и 11.2, pick.js); #list — список презентаций; #s=<id>&sp=<пространство> — проповедь в виде «Слайды»; …&v=text — в виде «Текст»; #op=<ключ> — страница оператора (этап 9).
    sp (этап 8) — в каком пространстве проповедь: ссылка открывает её, даже если человек сейчас в другом.
    Ссылка без sp (до этапа 8) открывает проповедь в текущем пространстве. */
 const LIST_HASH = '#list';
@@ -218,7 +218,7 @@ function renderTopbar(){
   }
   const who = () => cloud.user ? h('span', { class:'who hide-sm', title:cloud.user.email,
     text:(cloud.user.name || cloud.user.email) + ' · ' + (cloudOn() ? ROLE_NAMES[cloud.role] || '' : 'оператор') }) : null;
-  const home = { href:'#', title:'Crosspect: Библия и презентации' };   // Crosspect в шапке — на экран выбора
+  const home = { href:'#', title:'Crosspect: все разделы' };   // Crosspect в шапке — на экран выбора
   if (screen === 'pick' || screen === 'nonotes'){
     topbar.className = 'topbar is-home is-pick';
     logoReset();

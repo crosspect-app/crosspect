@@ -17,6 +17,8 @@ const ROLE_NAMES = { admin:'админ', editor:'редактор', preacher:'а
    list — живой список проповедей текущего пространства: Map id → строка-сводка (cloud-api.mjs, fromSummary) */
 const cloud = { mode:'wait', api:null, user:null, admin:false, spaces:[], space:'', spaceName:'', role:'', member:null, settings:{}, people:null,
   list:null, fromCache:false, listError:'', error:'', unsub:null, started:false, authOn:false };
+/* Роли участника, с которыми входят в «Презентации» (admin — старая, это редактор). Проповедник (speaker) и оператор сюда не входят */
+const FORM_ROLES = ['admin', 'editor', 'preacher'];
 const cloudOn = () => cloud.mode === 'in';
 /* Что показывать вместо главной и проповеди: null — ничего, можно работать */
 const cloudGate = () => cloudOn() || cloud.mode === 'nonotes' ? (introHold() ? 'wait' : cloudOn() ? null : 'nonotes') : cloud.mode;   // при открытии формы заставка держится ~1,5 с (motion.js)
@@ -57,12 +59,13 @@ function startAuth(){
 
 async function cloudUser(user){
   stopListen(); resetCloud(); photoBankStop();   // фотобанк общий, слушается с первого обращения (photos.js); сменился человек — заново
-  Object.assign(cloud, { user, admin:false, operator:false, spaces:[], list:null, space:'', spaceName:'', role:'', member:null, settings:{}, error:'' });
+  Object.assign(cloud, { user, admin:false, operator:false, speaker:false, spaces:[], list:null, space:'', spaceName:'', role:'', member:null, settings:{}, error:'' });
   if (!user){ cloud.mode = 'out'; cloudChanged(); return; }
   cloud.mode = 'wait'; cloudChanged();
   try {
     cloud.spaces = await spacesFor(user.email);
     if (cloud.user !== user) return;   // пока ждали, вошли под другой почтой или вышли
+    if (!cloud.spaces.length && !cloud.admin && cloud.speaker){ location.replace('outlines/'); return; }   // проповеднику — сразу его конспекты (этап 11.2)
     if (!cloud.spaces.length){ cloud.mode = cloud.admin ? 'nospaces' : cloud.operator ? 'nonotes' : 'noaccess'; cloudChanged(); return; }
     // «Последний вход» в таблице людей (этап 10.1.2): при каждом входе во всех пространствах, где человек участник
     if (cloud.api.markSeen) cloud.spaces.forEach(sp => { if (sp.member) cloud.api.markSeen(sp.id, user.email).catch(() => {}); });
@@ -82,8 +85,9 @@ async function cloudUser(user){
 async function spacesFor(email){
   cloud.admin = cloud.api.isAdmin ? await cloud.api.isAdmin(email) : false;
   const member = (await cloud.api.spacesOf(email)).filter(m => m.role !== 'claude');   // claude — бывшая роль «Claude User» (этап 10.5, убрана): без входа
-  const mine = member.filter(m => m.role !== 'operator');
-  cloud.operator = mine.length < member.length;   // где-то оператор: экран выбора и Библия открыты, конспекты того пространства — нет
+  const mine = member.filter(m => FORM_ROLES.includes(m.role));   // только названные роли: неизвестная не должна сойти за редактора
+  cloud.speaker = member.some(m => m.role === 'speaker');   // «Проповедник» (этап 11.2): где-то ему открыты только «Конспекты»
+  cloud.operator = member.some(m => m.role === 'operator');   // где-то оператор: экран выбора и Библия открыты, конспекты того пространства — нет
   let list;
   if (cloud.admin){
     const all = await cloud.api.allSpaces();

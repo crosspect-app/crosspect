@@ -990,7 +990,7 @@ describe('пространства, люди и серии (этап 10)', () =>
     const s = sermon('del1', 'Мешает');
     s.meta.series = 'a1';
     await ed2.save(sp.id, s, me('ed2@x.pl'));
-    assert.deepEqual(await admin.spaceUsage(sp.id), { sermons: 1, series: { a1: 1 } });
+    assert.deepEqual(await admin.spaceUsage(sp.id), { sermons: 1, series: { a1: 1 }, outlines: 0 });
     await assert.rejects(ed2.deleteSpace(sp.id));
     await assert.rejects(admin.deleteSpace(sp.id), (e) => e.code === 'not-empty' && e.count === 1);
     await ed2.trash(sp.id, 'del1', me('ed2@x.pl'));
@@ -1030,5 +1030,97 @@ describe('пространства, люди и серии (этап 10)', () =>
     await ivan.save('sp1', Object.assign(s, { cloudAt: r.cloudAt }), me('ivan@x.pl'));
     assert.equal((await raw('spaces/sp1/sermons/ser1')).meta.series, undefined);
     assert.equal((await raw('spaces/sp1/summaries/ser1')).series, undefined);
+  });
+});
+
+describe('«Конспекты» (этап 11.2): запросы страницы проходят правила', () => {
+  const raw = async (path) => {
+    let d = null;
+    await env.withSecurityRulesDisabled(async (ctx) => { const s = await ctx.firestore().doc(path).get(); d = s.exists ? s.data() : null; });
+    return d;
+  };
+  const once = (watch) => new Promise((res, rej) => { let off = null; off = watch((x) => { setTimeout(() => off && off()); res(x); }, rej); });
+  const rows = [{ id: 'r1', type: 'splash' }, { id: 'r2', type: 'text', text: 'Привет', extra: undefined }];
+  const draft = (extra = {}) => ({ title: 'Сеятель', date: '2026-12-27', firstName: 'Семён', lastName: 'Проповедник', rows, ...extra });
+  let S, A1, P;   // клиенты: проповедник, админ, автор
+  before(async () => {
+    A1 = await client('admin@x.pl');
+    assert.equal(await A1.addMember('sp1', me('admin@x.pl'), { email: 'sem@x.pl', role: 'speaker', firstName: 'Семён', lastName: 'Проповедник' }), 'sem@x.pl');
+    S = await client('sem@x.pl'); P = await client('petr@x.pl');
+  });
+
+  test('вход проповедника: своя запись с именем, название пространства, отметка входа; людей и презентаций не видно', async () => {
+    const [m] = await S.spacesOf('sem@x.pl');
+    assert.deepEqual([m.spaceId, m.role, m.firstName, m.lastName], ['sp1', 'speaker', 'Семён', 'Проповедник']);
+    assert.equal((await S.getSpace('sp1')).name, 'Тест');
+    await S.markSeen('sp1', 'sem@x.pl');
+    assert.ok((await raw('spaces/sp1/members/sem@x.pl')).seenAt);
+    await assert.rejects(once((f, e) => S.watchMembers('sp1', f, e)), (e) => /permission-denied/.test(e.code));
+    await assert.rejects(once((f, e) => S.listen('sp1', null, f, e)), (e) => /permission-denied/.test(e.code));
+    await assert.rejects(once((f, e) => S.listen('sp1', 'sem@x.pl', f, e)), (e) => /permission-denied/.test(e.code));
+    await assert.rejects(S.save('sp1', sermon('spk1', 'Чужая форма'), me('sem@x.pl')), (e) => /permission-denied/.test(e.code));
+  });
+  test('создать, сохранить, статус, конфликт двух устройств', async () => {
+    const id = await S.createOutline('sp1', me('sem@x.pl'), draft());
+    const o = await S.outline('sp1', id);
+    assert.deepEqual([o.title, o.date, o.firstName, o.status, o.owner, o.rev, o.rows.length, o.deletedAt], ['Сеятель', '2026-12-27', 'Семён', 'work', 'sem@x.pl', 1, 2, 0]);
+    assert.ok(o.createdAt > 0 && o.updatedAt === o.createdAt);
+    const sums = await once((f, e) => S.watchOutlines('sp1', 'sem@x.pl', f, e));
+    assert.deepEqual(sums.map((x) => [x.id, x.title, x.rows, x.rev]), [[id, 'Сеятель', null, 1]]);
+    const phone = await client('sem@x.pl');
+    const a = await S.saveOutline('sp1', { ...o, title: 'С компьютера' }, 1);
+    assert.equal(a.rev, 2);
+    assert.equal((await S.saveOutline('sp1', { ...o, title: 'С компьютера' }, 1)).rev, 2);   // повтор той же записи — не конфликт
+    await assert.rejects(phone.saveOutline('sp1', { ...o, title: 'С телефона' }, 1), (e) => e.code === 'conflict' && e.remote.title === 'С компьютера' && e.remote.rev === 2);
+    assert.equal((await phone.saveOutline('sp1', { ...o, title: 'С телефона' }, 1, { force: true })).rev, 3);
+    assert.equal((await S.setOutlineStatus('sp1', id, 'ready')).rev, 4);
+    assert.equal((await S.setOutlineStatus('sp1', id, 'ready')).rev, 4);   // уже такой — без записи
+    const sum = await raw('spaces/sp1/outlineSums/' + id);
+    assert.deepEqual([sum.title, sum.status, sum.rev, 'rows' in sum], ['С телефона', 'ready', 4, false]);
+    await assert.rejects(S.saveOutline('sp1', { ...o, rows: [{ id: 'x', type: 'text', text: 'я'.repeat(500000) }] }, 4), (e) => e.code === 'too-big');
+  });
+  test('чужой: админ видит сводки всех, текст — только у «Готово», править не может; автор чужого не видит', async () => {
+    const id = await S.createOutline('sp1', me('sem@x.pl'), draft({ title: 'Для админа' }));
+    const all = await once((f, e) => A1.watchOutlines('sp1', null, f, e));
+    assert.ok(all.some((x) => x.id === id && x.status === 'work' && x.rows === null));
+    assert.equal(await A1.outline('sp1', id), null);   // «В работе» — закрыт
+    await assert.rejects(once((f, e) => P.watchOutlines('sp1', null, f, e)), (e) => /permission-denied/.test(e.code));
+    assert.deepEqual(await once((f, e) => P.watchOutlines('sp1', 'petr@x.pl', f, e)), []);
+    await S.putOutlineImage('sp1', id, 'pic1', new Uint8Array(100).fill(7), 20, 10);
+    await S.setOutlineStatus('sp1', id, 'ready');
+    const o = await A1.outline('sp1', id);
+    assert.equal(o.rows[1].text, 'Привет');
+    assert.equal((await A1.outlineImage('sp1', id, 'pic1')).bytes.length, 100);
+    assert.equal(await P.outline('sp1', id), null);
+    await assert.rejects(P.outlineImage('sp1', id, 'pic1'), (e) => /permission-denied/.test(e.code));
+    await assert.rejects(A1.saveOutline('sp1', { ...o, title: 'Взлом' }, o.rev), (e) => /permission-denied/.test(e.code));
+    await assert.rejects(A1.setOutlineStatus('sp1', id, 'work'), (e) => /permission-denied/.test(e.code));
+    await assert.rejects(A1.trashOutline('sp1', id), (e) => /permission-denied/.test(e.code));
+  });
+  test('корзина: убрать, вернуть, удалить насовсем с картинками; пространство с конспектами не удалить', async () => {
+    const id = await S.createOutline('sp1', me('sem@x.pl'), draft({ title: 'В корзину', rows: [...rows, { id: 'r3', type: 'image', text: '', imageId: 'pic9' }] }));
+    await S.putOutlineImage('sp1', id, 'pic9', new Uint8Array(100).fill(7), 20, 10);
+    await assert.rejects(S.removeOutline('sp1', id), (e) => e.code === 'missing');   // насовсем — только из корзины
+    const was = await S.outline('sp1', id);
+    const t = await S.trashOutline('sp1', id);
+    assert.ok(t.deletedAt > 0);
+    await assert.rejects(S.saveOutline('sp1', { ...was, title: 'Нет' }, t.rev), (e) => e.code === 'trashed');
+    await assert.rejects(S.setOutlineStatus('sp1', id, 'ready'), (e) => e.code === 'trashed');
+    assert.ok((await once((f, e) => S.watchOutlines('sp1', 'sem@x.pl', f, e))).find((x) => x.id === id).deletedAt > 0);
+    const back = await S.restoreOutline('sp1', id);
+    assert.deepEqual([back.deletedAt, back.updatedAt], [0, was.updatedAt]);   // место в списке прежнее
+    assert.equal('deletedAt' in (await raw('spaces/sp1/outlineSums/' + id)), false);
+    await S.trashOutline('sp1', id);
+    await S.removeOutline('sp1', id);
+    for (const p of ['outlines/' + id, 'outlineSums/' + id, 'outlines/' + id + '/images/pic9']) assert.equal(await raw('spaces/sp1/' + p), null, p);
+
+    const sp = await A1.createSpace(me('admin@x.pl'), 'С конспектом');
+    await A1.addMember(sp.id, me('admin@x.pl'), { email: 'sem@x.pl', role: 'speaker' });
+    const id2 = await S.createOutline(sp.id, me('sem@x.pl'), draft());
+    assert.equal((await A1.spaceUsage(sp.id)).outlines, 1);
+    await assert.rejects(A1.deleteSpace(sp.id), (e) => e.code === 'not-empty' && e.outlines === 1);
+    await S.trashOutline(sp.id, id2); await S.removeOutline(sp.id, id2);
+    await A1.deleteSpace(sp.id);
+    assert.equal(await raw('spaces/' + sp.id), null);
   });
 });

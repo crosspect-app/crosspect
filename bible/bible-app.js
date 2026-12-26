@@ -6,7 +6,7 @@
    Боковые окна и страница стиха — bible-side.js, «Под рукой», плашка места и действия в шапках окон — bible-tray.js,
    удобства и хранение в аккаунте — bible-tools.js. Устройство — docs/arch/bible.md */
 const BV_FIREBASE = '13.1.0';   // та же версия SDK, что FIREBASE_VERSION в js/cloud.js (сверяет тест)
-const AUTH = { api:null, user:null, mode:'wait', error:'' };   // mode: wait | out | noaccess | error | in
+const AUTH = { api:null, user:null, mode:'wait', error:'', form:true, outlines:false };   // mode: wait | out | noaccess | error | in; form и outlines — какие ещё разделы открыты человеку (меню)
 const BV = { t:'', b:43, c:1, v:[], anchor:0, idx:null, chap:null, title:'', status:'', sheet:null, flow:false, menu:false, vpage:false, kpage:false,
   multi:false, anim:0, pop:null, list:{ at:0, open:0, nt:false, q:'', shown:false } };
 const app = document.getElementById('app');
@@ -39,10 +39,15 @@ async function onUser(u){
   render();
   if (AUTH.mode === 'in') openReader();
 }
-/* Пускают админа всей формы и участника хотя бы одного пространства в любой роли */
+/* Пускают админа всей формы и участника хотя бы одного пространства в любой роли. Заодно — какие разделы показать в меню (этап 11.2):
+   проповеднику (speaker) закрыты «Презентации», оператору — «Конспекты» */
 async function hasAccess(email){
+  AUTH.form = AUTH.outlines = true;
   if (AUTH.api.isAdmin && await AUTH.api.isAdmin(email)) return true;
-  return (await AUTH.api.spacesOf(email)).some(m => m.role !== 'claude');   // claude — старая служебная роль без входа
+  const roles = (await AUTH.api.spacesOf(email)).map(m => m.role).filter(r => r !== 'claude');   // claude — старая служебная роль без входа
+  AUTH.form = roles.some(r => r !== 'speaker');
+  AUTH.outlines = roles.some(r => r !== 'operator');
+  return roles.length > 0;
 }
 async function signIn(){ try { await AUTH.api.signIn(); } catch(e){ if (!/popup-closed|cancelled-popup/.test((e && e.code) || '')) toast('Не получилось войти. Попробуйте ещё раз.'); } }
 async function signOut(){ try { await AUTH.api.signOut(); } catch(e){} }
@@ -182,7 +187,7 @@ function topBar(){
   const prev = BV.idx && stepChapter(BV.idx, BV.b, BV.c, -1), next = BV.idx && stepChapter(BV.idx, BV.b, BV.c, 1);
   const me = AUTH.user || {}, letter = (me.name || me.email || '?').trim().charAt(0).toUpperCase();
   return h('header', { class:'bt' },
-    h('a', { class:'bt-logo', href:'../', title:'Crosspect: Библия и презентации', 'aria-label':'Crosspect: Библия и презентации' },   // на экран выбора (этап 20.7.3)
+    h('a', { class:'bt-logo', href:AUTH.form ? '../' : '../outlines/', 'aria-label':AUTH.form ? 'Crosspect: все разделы' : 'Конспекты' },   // на экран выбора (этап 20.7.3); проповеднику — в «Конспекты» (11.2)
       logoMark()),
     plaque(),
     h('div', { class:'bt-nav' },   // на телефоне; на компьютере место — в плашке над основным окном (bible-tray.js)
@@ -204,7 +209,8 @@ function userMenu(){
   return h('div', { class:'umenu-wrap', onclick:e => { if (e.target === e.currentTarget) close(); } },
     h('div', { class:'umenu', role:'menu' },
       h('div', { class:'umenu-mail', text:(AUTH.user || {}).email || '' }),
-      h('a', { class:'umenu-item', role:'menuitem', href:'../#list' }, 'Презентации'),
+      AUTH.outlines ? h('a', { class:'umenu-item', role:'menuitem', href:'../outlines/' }, 'Конспекты') : null,
+      AUTH.form ? h('a', { class:'umenu-item', role:'menuitem', href:'../#list' }, 'Презентации') : null,
       h('button', { type:'button', class:'umenu-item', role:'menuitem', onclick:() => openSheet('src') }, 'Источники'),
       h('button', { type:'button', class:'umenu-item', role:'menuitem', onclick:() => { BV.menu = false; signOut(); } }, 'Выйти')));
 }

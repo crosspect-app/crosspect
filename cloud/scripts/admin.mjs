@@ -3,7 +3,7 @@
 // репозитория (workflow «Пространства»), чтобы почты не попадали в публичные логи.
 //
 //   node scripts/admin.mjs create-space --name "Słowo Wiary Poznań" [--email редактор@почта] [--first Имя] [--last Фамилия] [--id свой-id]
-//   node scripts/admin.mjs set-member --space <id> --email a@b.c --role editor|preacher [--first Имя] [--last Фамилия]
+//   node scripts/admin.mjs set-member --space <id> --email a@b.c --role editor|preacher|speaker [--first Имя] [--last Фамилия]
 //   node scripts/admin.mjs remove-member --space <id> --email a@b.c
 //   node scripts/admin.mjs set-admin --email a@b.c        админ всей формы (этап 8): видит все пространства
 //   node scripts/admin.mjs remove-admin --email a@b.c
@@ -16,13 +16,14 @@
 //                                                         и снимком для оператора). Ночью — из crosspect-backup после копии.
 //                                                         Заодно (этап 10.9.1) стирает «сирот» — картинки слайдов, на которые
 //                                                         не ссылается ни конспект, ни его история, старше --orphan-hours (24),
-//                                                         и (этап 10.9.3) картинки фона заставки, на которые не ссылается ни одна серия
+//                                                         и (этап 10.9.3) картинки фона заставки, на которые не ссылается ни одна серия.
+//                                                         «Конспекты» (этап 11.2) — так же: корзина и картинки без строки
 //   node scripts/admin.mjs list
 import { FieldValue } from 'firebase-admin/firestore';
 import { connect, args, fail } from './lib.mjs';
 import { summaryOf } from '../../js/cloud-api.mjs';
 
-const ROLES = ['editor', 'preacher'];   // роль admin у участника пространства убрана на этапе 8
+const ROLES = ['editor', 'preacher', 'speaker'];   // роль admin у участника пространства убрана на этапе 8
 const SPACE_DEFAULTS = { lockMinutes: 10, preachersSeeAll: true };
 
 const a = args();
@@ -184,6 +185,36 @@ if (cmd === 'create-space') {
     }
   }
   console.log(dry ? `Картинок без слайда: ${orphans}` : `Картинок без слайда удалено: ${orphans}`);
+
+  // «Конспекты» (этап 11.2): корзина — со сводкой и картинками; потом картинки, на которые не ссылается ни одна строка
+  // (в том числе у стёртых конспектов)
+  let olGone = 0, olOrphans = 0;
+  for (const sp of await db.collection('spaces').listDocuments()) {
+    for (const d of (await sp.collection('outlines').where('deletedAt', '<', cutoff).get()).docs) {
+      console.log(`${sp.id}/${d.id} — конспект в корзине с ${d.get('deletedAt').toDate().toISOString().slice(0, 10)}` + (dry ? ' (только проверка, не удалён)' : ''));
+      if (dry) continue;
+      const batch = db.batch();
+      for (const r of await d.ref.collection('images').listDocuments()) batch.delete(r);
+      batch.delete(sp.collection('outlineSums').doc(d.id));
+      batch.delete(d.ref);
+      await batch.commit();
+      olGone++;
+    }
+    for (const or of await sp.collection('outlines').listDocuments()) {
+      const pics = await or.collection('images').select('updatedAt').get();
+      if (pics.empty) continue;
+      const used = new Set();
+      ((await or.get()).get('rows') || []).forEach((r) => { if (r && typeof r.imageId === 'string') used.add(r.imageId); });
+      for (const p of pics.docs) {
+        const at = p.get('updatedAt');
+        if (used.has(p.id) || (at && at.toMillis && at.toMillis() > fresh)) continue;
+        console.log(`${sp.id}/${or.id}: картинка ${p.id} — ни в одной строке конспекта` + (dry ? ' (только проверка, не удалена)' : ''));
+        if (!dry) await p.ref.delete();
+        olOrphans++;
+      }
+    }
+  }
+  console.log(dry ? `Картинок без строки: ${olOrphans}` : `Конспектов удалено насовсем: ${olGone}, картинок без строки: ${olOrphans}`);
 
   // Фон заставки серий (этап 10.9.3): spaces/{s}/seriesImages нужна, пока на неё ссылается серия (config/series, series[id].splash.imageId).
   // Форма стирает прежнюю картинку сама после «Сохранить»; здесь — то, что не стёрлось (обрыв связи, закрытая вкладка, удалённое пространство)

@@ -196,6 +196,35 @@ describe('корзина (этап 9.1)', () => {
   });
 });
 
+describe('«Конспекты» (этап 11.2)', () => {
+  test('purge-trash: корзина конспектов и картинки без строки; set-member знает роль speaker', async () => {
+    const ago = (d) => Timestamp.fromMillis(Date.now() - d * 86400000);
+    const pic = (hours) => ({ img: Buffer.alloc(100, 1), w: 10, h: 10, updatedAt: Timestamp.fromMillis(Date.now() - hours * 3600000) });
+    const ol = (extra) => ({ v: 1, title: 'К', date: '2026-12-27', firstName: '', lastName: '', status: 'work', owner: 'x@y.z', rev: 2,
+      rows: [{ id: 'a', type: 'splash' }, { id: 'b', type: 'image', imageId: 'used' }], createdAt: ago(60), updatedAt: ago(60), ...extra });
+    await db.doc('spaces/tk').set({ name: 'Конспекты', settings: {} });
+    for (const [id, extra] of [['old', { deletedAt: ago(31) }], ['fresh', { deletedAt: ago(29) }], ['live', {}]]) {
+      await db.doc('spaces/tk/outlines/' + id).set(ol(extra));
+      await db.doc('spaces/tk/outlineSums/' + id).set({ title: 'К' });
+      for (const p of ['used', 'orphan']) await db.doc(`spaces/tk/outlines/${id}/images/${p}`).set(pic(48));
+    }
+    await db.doc('spaces/tk/outlines/live/images/justnow').set(pic(1));
+    await db.doc('spaces/tk/outlines/gone/images/left').set(pic(48));   // конспекта уже нет, картинка осталась
+    const dry = run('admin.mjs', 'purge-trash', '--dry-run');
+    assert.match(dry, /tk\/old — конспект в корзине/);
+    assert.doesNotMatch(dry, /tk\/(fresh|live) — /);
+    assert.ok((await db.doc('spaces/tk/outlines/old').get()).exists);
+    const out = run('admin.mjs', 'purge-trash');
+    assert.match(out, /Конспектов удалено насовсем: 1, картинок без строки: 3/);
+    for (const p of ['outlines/old', 'outlineSums/old', 'outlines/old/images/used', 'outlines/old/images/orphan', 'outlines/live/images/orphan', 'outlines/gone/images/left'])
+      assert.equal((await db.doc('spaces/tk/' + p).get()).exists, false, p);
+    for (const p of ['outlines/fresh', 'outlineSums/fresh', 'outlines/fresh/images/used', 'outlines/live', 'outlineSums/live', 'outlines/live/images/used', 'outlines/live/images/justnow'])
+      assert.ok((await db.doc('spaces/tk/' + p).get()).exists, p);
+    run('admin.mjs', 'set-member', '--space', 'tk', '--email', 'sp@example.com', '--role', 'speaker');
+    assert.equal((await db.doc('spaces/tk/members/sp@example.com').get()).data().role, 'speaker');
+  });
+});
+
 describe('бэкап и восстановление', () => {
   test('копия → очистка → восстановление → та же копия', async () => {
     // данные с особыми типами и вложенностью

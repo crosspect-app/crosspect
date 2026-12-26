@@ -17,6 +17,10 @@
 // restore снимает пометку, remove стирает насовсем (правила пускают только из корзины). Через 30 дней корзину чистит
 // служебный скрипт (cloud/scripts/admin.mjs purge-trash, ночью из crosspect-backup).
 
+//
+// «Конспекты» (этап 11.2): spaces/{s}/outlines/{id} и сводка outlineSums/{id} — отдельно от презентаций. Замка нет: правит
+// только владелец, а два его устройства разводит номер версии rev (saveOutline — ошибка 'conflict').
+
 const MAX_LIST = 200;               // сколько проповедей показывать на главной
 const MAX_BYTES = 900 * 1024;       // документ в Firestore — до 1 МиБ; предупреждаем заранее
 const VERSIONS_KEEP = 10;           // история сохранений (этап 9.7): сколько копий держать
@@ -51,6 +55,11 @@ export function summaryOf(d){
       .reduce((n, b) => n + (b.type === 'scripture' && b.split && b.split.mode !== 'whole' && Array.isArray(b.split.starts) ? Math.max(1, b.split.starts.length) : 1), 0)),
     refs: refs.join(' · ').slice(0, 2000),
   };
+}
+/* Сводка конспекта (этап 11.2): те же поля, что проверяют правила (sumMatches). Нужна и служебным скриптам */
+export function outlineSum(d){
+  return { title: d.title, date: d.date, firstName: d.firstName, lastName: d.lastName, status: d.status, owner: d.owner,
+    rev: d.rev, updatedAt: d.updatedAt, ...(d.deletedAt ? { deletedAt: d.deletedAt } : {}) };
 }
 /* Документ после update: поля из upd поверх прежних, 'lock.beat' — внутрь замка */
 function afterUpdate(cur, upd){
@@ -127,6 +136,42 @@ export function createCloudAPI(fb){
     }));
   }
 
+  /* ----- «Конспекты» (этап 11.2) ----- */
+  const olDoc = (space, id) => F.doc(db, 'spaces', space, 'outlines', id);
+  const olSum = (space, id) => F.doc(db, 'spaces', space, 'outlineSums', id);
+  const olImg = (space, id, img) => F.doc(db, 'spaces', space, 'outlines', id, 'images', img);
+  /* Документ или сводка → конспект для страницы. У сводки строк нет (rows: null) */
+  function fromOutline(space, snap, opt){
+    const d = snap.data(opt);
+    return { id: snap.id, space, v: d.v || 1, title: d.title || '', date: d.date || '', firstName: d.firstName || '', lastName: d.lastName || '',
+      status: d.status === 'ready' ? 'ready' : 'work', rows: Array.isArray(d.rows) ? d.rows : null, owner: d.owner || '', rev: d.rev || 0,
+      createdAt: ms(d.createdAt), updatedAt: ms(d.updatedAt), deletedAt: d.deletedAt ? ms(d.deletedAt) || 1 : 0 };
+  }
+  /* Поля, которые правит человек: без undefined (Firestore его не принимает) */
+  const olFields = o => JSON.parse(JSON.stringify({ v: o.v || 1, title: String(o.title || '').slice(0, 300), date: o.date,
+    firstName: String(o.firstName || '').trim().slice(0, 100), lastName: String(o.lastName || '').trim().slice(0, 100), status: o.status || 'work', rows: o.rows || [] }));
+  /* Правка конспекта и его сводки одной транзакцией. change(d, snap) → поля для update или null (ничего не писать); номер версии растёт здесь.
+     Возвращает конспект после записи (время — по часам этого устройства, точное придёт слушателю) */
+  async function olWrite(space, id, change){
+    return F.runTransaction(db, async tx => {
+      let snap;
+      try { snap = await tx.get(olDoc(space, id)); }
+      catch (e) { if (denied(e)) throw err('missing', 'Конспекта нет или он чужой'); throw e; }   // правила не различают «нет» и «чужой»
+      if (!snap.exists()) throw err('missing', 'Конспекта нет');
+      const d = snap.data(), upd = change(d, snap);
+      if (!upd) return fromOutline(space, snap);
+      upd.rev = d.rev + 1;
+      const next = Object.assign({}, d, upd);
+      if (upd.deletedAt === null){ upd.deletedAt = F.deleteField(); delete next.deletedAt; }
+      tx.update(olDoc(space, id), upd);
+      tx.set(olSum(space, id), outlineSum(next));
+      const o = fromOutline(space, { id, data: () => next });
+      if (upd.updatedAt) o.updatedAt = Date.now();
+      if (next.deletedAt && !o.deletedAt) o.deletedAt = Date.now();
+      return o;
+    });
+  }
+
   /* История сохранений (этап 9.7): копии конспекта, новые сверху */
   /* Люди (этап 10.1.2): ключ без почты — p- и 12 латинских строчных букв и цифр (так его узнают правила) */
   const pKey = () => 'p-' + Array.from({ length: 12 }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)]).join('');
@@ -144,7 +189,8 @@ export function createCloudAPI(fb){
     const snap = await F.getDocs(F.collection(db, 'spaces', space, 'summaries'));
     const series = {};
     snap.docs.forEach(d => { const x = d.data().series; if (x) series[x] = (series[x] || 0) + 1; });
-    return { sermons: snap.size, series };
+    const ols = await F.getDocs(F.collection(db, 'spaces', space, 'outlineSums'));   // «Конспекты» (этап 11.2)
+    return { sermons: snap.size, series, outlines: ols.size };
   }
   async function listVersions(space, id){
     const snap = await F.getDocs(F.query(verCol(space, id), F.orderBy('savedAt', 'desc')));
@@ -266,13 +312,15 @@ export function createCloudAPI(fb){
       return n;
     },
     /* Сколько конспектов в пространстве (с корзиной) и сколько из них в каждой серии — по сводкам (этап 10.1.2).
-       Только админу и редактору: { sermons, series: { <id>: число } } */
+       Только админу и редактору: { sermons, series: { <id>: число }, outlines — сколько документов в «Конспектах» } */
     spaceUsage,
     /* Удалить пространство (этап 10.1.2) — только админу и только пустое: ни конспектов, ни корзины (иначе 'not-empty' с count).
        Вместе с ним — люди, настройки и сводки; сам документ пространства — последним */
     async deleteSpace(space){
       const left = await F.getDocs(F.query(col(space), F.limit(1)));
       if (!left.empty){ const u = await spaceUsage(space); throw err('not-empty', 'В пространстве есть презентации', { count: Math.max(1, u.sermons) }); }
+      const ols = await F.getDocs(F.collection(db, 'spaces', space, 'outlineSums'));   // «Конспекты» (этап 11.2): чужой конспект админ не сотрёт
+      if (!ols.empty) throw err('not-empty', 'В пространстве есть конспекты', { count: 0, outlines: ols.size });
       const refs = [];
       // картинки фона заставки серий (этап 10.9.3): списка у seriesImages нет — берём id из серий; «сирот» стирает ночная уборка
       const ser = await F.getDoc(F.doc(db, 'spaces', space, 'config', 'series'));
@@ -812,6 +860,80 @@ export function createCloudAPI(fb){
       b.delete(ref(space, id));
       await b.commit();
     },
+
+    /* ----- «Конспекты» (этап 11.2): страница outlines/ -----
+       Конспект: { id, space, v, title, date, firstName, lastName, status ('work' | 'ready'), rows, owner, rev, createdAt, updatedAt, deletedAt }.
+       Строки (rows) описаны в outlines/ol-model.js */
+    /* Живой список по сводкам (rows: null), вместе с корзиной. owner — почта: только свои; null — все (редактор и админ, этап 11.4) */
+    watchOutlines(space, owner, onList, onError){
+      const c = F.collection(db, 'spaces', space, 'outlineSums');
+      return F.onSnapshot(owner ? F.query(c, F.where('owner', '==', lower(owner))) : c, snap => {
+        onList(snap.docs.map(d => fromOutline(space, d, { serverTimestamps: 'estimate' })), { fromCache: snap.metadata.fromCache });
+      }, onError);
+    },
+    /* Один конспект: сразу и при каждом изменении; null — его нет. Чужой в работе и чужой в корзине — ошибка permission-denied */
+    watchOutline(space, id, onDoc, onError){
+      return F.onSnapshot(olDoc(space, id), snap => {
+        onDoc(snap.exists() ? fromOutline(space, snap, { serverTimestamps: 'estimate' }) : null, { fromCache: snap.metadata.fromCache, pending: snap.metadata.hasPendingWrites });
+      }, onError);
+    },
+    async outline(space, id){
+      try { const snap = await F.getDoc(olDoc(space, id)); return snap.exists() ? fromOutline(space, snap) : null; }
+      catch (e) { if (denied(e)) return null; throw e; }
+    },
+    /* Новый конспект; o: { title, date, firstName, lastName, rows }. Транзакция, а не пачка: без сети — сразу ошибка, а не тихая очередь */
+    async createOutline(space, me, o){
+      const r = F.doc(F.collection(db, 'spaces', space, 'outlines')), ts = F.serverTimestamp();
+      const d = Object.assign(olFields(o), { status: 'work', owner: lower(me.email), rev: 1, createdAt: ts, updatedAt: ts });
+      await F.runTransaction(db, async tx => { tx.set(r, d); tx.set(olSum(space, r.id), outlineSum(d)); });
+      return r.id;
+    },
+    /* Сохранить (для редактора, этап 11.3). o — конспект целиком; base — rev, с которого начата правка. В облаке уже другая версия —
+       ошибка 'conflict' ({ remote }), ничего не записано; force — записать поверх. То же содержимое (запись дошла, а ответ потерялся) — не конфликт.
+       Ещё ошибки: 'missing', 'trashed', 'too-big'. Возвращает конспект с новым rev: он — base следующей записи */
+    async saveOutline(space, o, base, opts){
+      const f = olFields(o);
+      if (new TextEncoder().encode(JSON.stringify(f)).length * 1.1 > MAX_BYTES) throw err('too-big', 'Конспект слишком большой');
+      return olWrite(space, o.id, (d, snap) => {
+        if (d.deletedAt) throw err('trashed', 'Конспект в корзине');
+        if (d.rev !== base && !(opts && opts.force)){
+          if (canonJSON(olFields(d)) === canonJSON(f)) return null;
+          throw err('conflict', 'Конспект изменён на другом устройстве', { remote: fromOutline(space, snap) });
+        }
+        return Object.assign({}, f, { updatedAt: F.serverTimestamp() });
+      });
+    },
+    /* Только статус: 'work' — «В работе», 'ready' — «Готово» */
+    async setOutlineStatus(space, id, status){
+      return olWrite(space, id, d => {
+        if (d.deletedAt) throw err('trashed', 'Конспект в корзине');
+        return d.status === status ? null : { status, updatedAt: F.serverTimestamp() };
+      });
+    },
+    async trashOutline(space, id){ return olWrite(space, id, d => d.deletedAt ? null : { deletedAt: F.serverTimestamp() }); },
+    async restoreOutline(space, id){ return olWrite(space, id, d => d.deletedAt ? { deletedAt: null } : null); },
+    /* Насовсем — только из корзины. Картинки — по одной и раньше конспекта: после него их уже не стереть (правила смотрят на владельца) */
+    async removeOutline(space, id){
+      const snap = await F.getDoc(olDoc(space, id));
+      if (!snap.exists() || !snap.data().deletedAt) throw err('missing', 'Конспекта нет в корзине');
+      const pics = [...new Set((snap.data().rows || []).map(r => r && r.imageId).filter(x => typeof x === 'string' && x))];
+      for (const img of pics) await F.deleteDoc(olImg(space, id, img));
+      const b = F.writeBatch(db);
+      b.delete(olSum(space, id)); b.delete(olDoc(space, id));
+      await b.commit();
+    },
+    /* Картинка строки: { bytes, w, h }; не меняется — замена кладёт новую с новым id (строчные латинские, цифры и «-») */
+    async putOutlineImage(space, id, img, bytes, w, h){
+      if (bytes.length > 921600) throw err('too-big', 'картинка больше 900 КБ');
+      await F.setDoc(olImg(space, id, img), { img: F.Bytes.fromUint8Array(bytes), w, h, updatedAt: F.serverTimestamp() });
+    },
+    async outlineImage(space, id, img){
+      const sn = await F.getDoc(olImg(space, id, img));
+      if (!sn.exists()) return null;
+      const x = sn.data();
+      return x.img && x.img.toUint8Array ? { bytes: x.img.toUint8Array(), w: x.w, h: x.h } : null;
+    },
+    async removeOutlineImage(space, id, img){ await F.deleteDoc(olImg(space, id, img)); },
   };
 }
 

@@ -1,0 +1,219 @@
+'use strict';
+
+/* ========= «Конспекты»: вход, адреса, шапка (этап 11.2) =========
+   Отдельная страница того же сайта, как bible/: вход Google общий, с базой говорит js/cloud-api.mjs (раздел «Конспекты»).
+   Адреса: пусто — список, #trash — корзина, #o=<id>&sp=<пространство> — конспект (лист рисует ol-editor.js).
+   Пускают админа всей формы и участников с ролью из OL_ROLES; оператора — нет. Проповеднику (speaker) открыты только
+   «Конспекты» и «Библия», поэтому «Презентаций» у него в меню нет. Что можно на самом деле, решает база (cloud/firestore.rules). */
+const OL_BUILD = (document.currentScript && /[?&]v=([^&]+)/.exec(document.currentScript.src || '') || [])[1] || 'dev';
+const OL_FIREBASE = '13.1.0';   // та же версия SDK, что FIREBASE_VERSION в js/cloud.js (сверяет тест)
+const OL_ROLES = ['admin', 'editor', 'preacher', 'speaker'];
+const AUTH = { api:null, explain:null, user:null, mode:'wait', error:'', form:false };   // mode: wait | out | noaccess | error | in; form — открыты ли «Презентации»
+const OL = { spaces:[], lists:new Map(), seen:new Set(), listError:'', unsubs:[], cur:null, menu:false };   // spaces: { id, name, role, firstName, lastName }; cur — открытый конспект { id, space, o, unsub, shell }
+const app = document.getElementById('app');
+const inAppBrowser = () => /Telegram|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent || '');
+const listReady = () => OL.spaces.every(s => OL.seen.has(s.id));
+
+/* ----- Вход ----- */
+async function loadAPI(){
+  if (window.CROSSPECT_FAKE_API) return window.CROSSPECT_FAKE_API;   // подмена — только в тестах
+  const G = 'https://www.gstatic.com/firebasejs/' + OL_FIREBASE + '/';
+  const [fa, A, F, mod] = await Promise.all([import(G + 'firebase-app.js'), import(G + 'firebase-auth.js'), import(G + 'firebase-firestore.js'),
+    import(new URL('../js/cloud-api.mjs?v=' + OL_BUILD, document.baseURI).href)]);
+  const fb = fa.initializeApp(FIREBASE_CONFIG);
+  let db;
+  try { db = F.initializeFirestore(fb, { localCache:F.persistentLocalCache({ tabManager:F.persistentMultipleTabManager() }) }); }   // тот же кеш, что у формы: список виден и без сети
+  catch(e){ db = F.getFirestore(fb); }
+  AUTH.explain = mod.explain;
+  return mod.createCloudAPI({ auth:A.getAuth(fb), db, A, F });
+}
+async function startAuth(){
+  try { AUTH.api = await loadAPI(); }
+  catch(e){ AUTH.mode = 'error'; AUTH.error = 'Не удалось подключиться. Проверьте интернет.'; render(); return; }
+  AUTH.api.onUser(u => onUser(u));
+}
+async function onUser(u){
+  stopAll();
+  Object.assign(AUTH, { user:u, error:'', mode:u ? 'wait' : 'out' });
+  render();
+  if (!u) return;
+  try {
+    const spaces = await loadSpaces(u.email);
+    if (AUTH.user !== u) return;   // пока ждали, вошли под другой почтой или вышли
+    OL.spaces = spaces;
+    AUTH.mode = spaces.length ? 'in' : 'noaccess';
+  } catch(e){ if (AUTH.user !== u) return; AUTH.mode = 'error'; AUTH.error = 'Не удалось проверить доступ. Проверьте интернет.'; }
+  if (AUTH.mode === 'in') listenLists();
+  route();
+}
+/* Пространства, где человеку открыты «Конспекты». Имя и фамилия — из его собственной записи в «Людях»: чужие записи проповеднику не видны */
+async function loadSpaces(email){
+  const admin = AUTH.api.isAdmin ? await AUTH.api.isAdmin(email) : false;
+  const all = (await AUTH.api.spacesOf(email)).filter(m => m.role !== 'claude'), mine = all.filter(m => OL_ROLES.includes(m.role));
+  AUTH.form = admin || all.some(m => m.role !== 'speaker');
+  if (AUTH.api.markSeen) mine.forEach(m => AUTH.api.markSeen(m.spaceId, email).catch(() => {}));   // «Последний вход» в «Людях»
+  const space = (id, sp, role, m) => ({ id, name:sp.name || '', role, firstName:(m && m.firstName) || '', lastName:(m && m.lastName) || '' });
+  const list = admin ? (await AUTH.api.allSpaces()).map(sp => space(sp.id, sp, 'admin', mine.find(m => m.spaceId === sp.id)))
+    : (await Promise.all(mine.map(async m => {
+      let sp = null;
+      try { sp = await AUTH.api.getSpace(m.spaceId); } catch(e){ if (!/permission-denied/.test((e && e.code) || '')) throw e; }
+      return sp ? space(m.spaceId, sp, m.role, m) : null;
+    }))).filter(Boolean);
+  return list.sort((a, b) => a.name.localeCompare(b.name, 'ru') || a.id.localeCompare(b.id));
+}
+async function signIn(){ try { await AUTH.api.signIn(); } catch(e){ const m = olExplain(e); if (m) toast(m); } }
+async function signOut(){ closeOutline(); try { await AUTH.api.signOut(); } catch(e){} }
+
+/* Свои списки: по слушателю на пространство */
+function listenLists(){
+  stopLists();
+  OL.unsubs = OL.spaces.map(s => AUTH.api.watchOutlines(s.id, AUTH.user.email, (list, meta) => {
+    if (meta && meta.fromCache && !list.length && navigator.onLine) return;   // пустая копия из браузера — ещё не ответ базы
+    OL.lists.set(s.id, list); OL.seen.add(s.id); listChanged();
+  }, e => { OL.seen.add(s.id); OL.listError = olExplain(e); listChanged(); }));
+  if (!OL.cur) render();
+}
+function stopLists(){
+  OL.unsubs.forEach(f => { try { f(); } catch(e){} });
+  OL.unsubs = []; OL.lists = new Map(); OL.seen = new Set(); OL.listError = '';
+}
+const listChanged = () => { if (AUTH.mode === 'in' && !OL.cur) render(); };
+function stopAll(){ closeOutline(); stopLists(); OL.spaces = []; OL.menu = false; document.querySelectorAll('dialog').forEach(d => d.close()); }
+
+/* Ошибки словами. Общие (связь, вход, лимит) — explain из cloud-api.mjs */
+function olExplain(e){
+  const c = (e && e.code) || '';
+  if (c === 'missing') return 'Этого конспекта уже нет.';
+  if (c === 'trashed') return 'Конспект в\u00a0корзине. Чтобы изменить его, восстановите его из\u00a0корзины.';
+  if (c === 'too-big') return 'Конспект слишком большой. Уберите лишний текст.';
+  if (c === 'conflict') return 'Конспект изменён на\u00a0другом устройстве.';
+  if (/permission-denied/.test(c)) return 'Нет прав на это действие. Обновите страницу и попробуйте ещё раз.';
+  return AUTH.explain ? AUTH.explain(e) : String((e && e.message) || e);
+}
+
+/* ----- Адреса ----- */
+function route(){
+  if (AUTH.mode !== 'in'){ render(); return; }
+  const p = new URLSearchParams(location.hash.slice(1)), id = p.get('o');
+  document.querySelectorAll('dialog').forEach(d => d.close());
+  OL.menu = false;
+  if (!id){ closeOutline(); render(); window.scrollTo(0, 0); return; }
+  const sp = p.get('sp') || (OL.spaces[0] || {}).id;
+  if (OL.cur && OL.cur.id === id && OL.cur.space === sp) return;
+  closeOutline();
+  if (!OL.spaces.some(s => s.id === sp)){ leave('Этот конспект\u00a0— из\u00a0пространства, куда у\u00a0вас нет доступа'); return; }
+  openOutline(sp, id);
+}
+window.addEventListener('hashchange', route);
+function leave(msg){ closeOutline(); history.replaceState(null, '', location.pathname + location.search); render(); toast(msg); }
+
+/* ----- Открытый конспект: слушатель и шапка — здесь, лист — OL_EDITOR ----- */
+function openOutline(space, id){
+  const cur = OL.cur = { id, space, o:null, unsub:null, shell:null };
+  const gone = 'Этот конспект не\u00a0открыть: его нет или он ещё в\u00a0работе';
+  render();
+  window.scrollTo(0, 0);
+  const off = AUTH.api.watchOutline(space, id, (doc, meta) => {
+    if (OL.cur !== cur) return;
+    if (!doc){ if (!(meta && meta.fromCache && navigator.onLine)) leave(gone); return; }
+    if (doc.deletedAt){ leave('Конспект «' + olTitle(doc) + '» в\u00a0корзине'); return; }
+    const first = !cur.o;
+    cur.o = normOutline(doc);
+    if (first){ render(); OL_EDITOR.open(cur.shell, cur.o, { api:AUTH.api, user:AUTH.user, mine:cur.o.owner === AUTH.user.email }); }
+    else { OL_EDITOR.update(cur.o); paintStatus(); setTitle(); }
+  }, e => { if (OL.cur === cur) leave(/permission-denied/.test((e && e.code) || '') ? gone : olExplain(e)); });
+  if (OL.cur === cur) cur.unsub = off; else off();
+}
+function closeOutline(){
+  const cur = OL.cur;
+  if (!cur) return;
+  if (cur.o) OL_EDITOR.close();
+  OL.cur = null;
+  if (cur.unsub) try { cur.unsub(); } catch(e){}
+}
+/* «В работе» / «Готово»: у своего — переключатель, у чужого — подпись */
+function statusSwitch(o){
+  if (o.owner !== AUTH.user.email) return olChip(o);
+  return h('div', { class:'st ' + o.status, role:'group', 'aria-label':'Статус' }, Object.keys(OL_STATUS).map(k =>
+    h('button', { type:'button', 'data-st':k, 'aria-pressed':String(o.status === k), onclick:() => setStatus(k) }, OL_STATUS[k])));
+}
+function paintStatus(){
+  const el = document.querySelector('.st'), cur = OL.cur;
+  if (!el || !cur || !cur.o) return;
+  el.className = 'st ' + cur.o.status;
+  el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.st === cur.o.status)));
+}
+async function setStatus(k){
+  const cur = OL.cur, was = cur && cur.o && cur.o.status;
+  if (!was || was === k) return;
+  cur.o.status = k; paintStatus();   // сразу, не дожидаясь базы; не вышло — вернётся
+  try { await AUTH.api.setOutlineStatus(cur.space, cur.id, k); }
+  catch(e){ if (OL.cur === cur){ cur.o.status = was; paintStatus(); } toast(olExplain(e)); }
+}
+
+/* ----- Экран ----- */
+function setTitle(){
+  const o = OL.cur && OL.cur.o;
+  document.title = (AUTH.mode !== 'in' ? 'Конспекты' : o ? olTitle(o) : location.hash === '#trash' ? 'Корзина' : 'Конспекты') + ' · Crosspect';
+}
+function render(){
+  setTitle();
+  if (AUTH.mode !== 'in'){ app.replaceChildren(gate()); return; }
+  const cur = OL.cur;
+  if (cur) cur.shell = h('div', { class:'sheet' }, cur.o ? null : h('p', { class:'msg', role:'status', text:'Загружаю…' }));
+  app.replaceChildren(topBar(cur), cur ? h('main', { class:'page' }, cur.shell) : location.hash === '#trash' ? trashScreen() : listScreen());
+  if (OL.menu) app.append(userMenu());
+}
+function topBar(cur){
+  const me = AUTH.user || {}, letter = (me.name || me.email || '?').trim().charAt(0).toUpperCase();
+  return h('header', { class:'hd' },
+    cur ? h('a', { class:'btn ghost back', href:'#', 'aria-label':'К списку конспектов' }, ic('back'), h('span', { text:'Конспекты' }))
+      : h('a', { class:'logo', href:AUTH.form ? '../' : '#', 'aria-label':AUTH.form ? 'Crosspect: все разделы' : 'Конспекты' }, logoMark(), h('span', { class:'logo-t', text:'Crosspect' })),
+    h('div', { class:'sp' }),
+    cur && cur.o ? statusSwitch(cur.o) : null,
+    h('button', { type:'button', class:'user', 'aria-label':'Меню', 'aria-haspopup':'menu', 'aria-expanded':String(OL.menu), onclick:() => { OL.menu ? closeMenu() : openMenu(); } }, letter));
+}
+function openMenu(){ OL.menu = true; app.append(userMenu()); document.querySelector('.user').setAttribute('aria-expanded', 'true'); const a = document.querySelector('.menu a'); if (a) a.focus({ preventScroll:true }); }
+function closeMenu(){ OL.menu = false; const m = document.querySelector('.menu-wrap'), u = document.querySelector('.user'); if (m) m.remove(); if (u) u.setAttribute('aria-expanded', 'false'); }
+function userMenu(){
+  return h('div', { class:'menu-wrap', onclick:e => { if (e.target === e.currentTarget) closeMenu(); } },
+    h('div', { class:'menu', role:'menu' },
+      h('div', { class:'menu-mail', text:(AUTH.user || {}).email || '' }),
+      h('a', { role:'menuitem', href:'../bible/' }, 'Библия'),
+      AUTH.form ? h('a', { role:'menuitem', href:'../#list' }, 'Презентации') : null,
+      h('button', { type:'button', role:'menuitem', onclick:() => { closeMenu(); signOut(); } }, 'Выйти')));
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && OL.menu){ closeMenu(); const u = document.querySelector('.user'); if (u) u.focus(); } });
+
+function gate(){
+  const other = () => h('button', { type:'button', class:'btn primary', onclick:() => signOut().then(signIn) }, 'Войти через другой аккаунт');
+  let body;
+  if (AUTH.mode === 'wait') body = [h('p', { class:'gate-text', role:'status', text:'Проверяю вход…' })];
+  else if (AUTH.mode === 'noaccess') body = [h('h1', { text:'Нет доступа' }),
+    h('p', { class:'gate-text' }, 'Аккаунт ' + (AUTH.user ? AUTH.user.email : '') + ' не\u00a0добавлен в\u00a0«Конспекты». Войдите через другой аккаунт Google или обратитесь к\u00a0администратору (',
+      h('a', { class:'gate-mail', href:'mailto:' + CONTACT_EMAIL, text:CONTACT_EMAIL }), ').'), other()];
+  else if (AUTH.mode === 'error') body = [h('h1', { text:'Нет связи' }), h('p', { class:'gate-text', text:AUTH.error }),
+    h('button', { type:'button', class:'btn primary', onclick:() => { AUTH.mode = 'wait'; render(); AUTH.api ? onUser(AUTH.user) : startAuth(); } }, 'Повторить')];
+  else body = [h('h1', { text:'Конспекты' }), h('button', { type:'button', class:'btn primary', onclick:signIn }, 'Войти через Google'),
+    inAppBrowser() ? h('p', { class:'gate-warn', text:'Похоже, страница открыта внутри Telegram или другого приложения. Google не даёт войти отсюда: откройте ссылку в Chrome или Safari.' }) : null];
+  return h('div', { class:'gate' }, h('div', { class:'gate-card' }, h('div', { class:'logo' }, logoMark(), h('span', { class:'logo-t', text:'Crosspect' })), body));
+}
+
+/* ----- Окно и сообщение ----- */
+function openDialog(title){
+  const d = h('dialog', { class:'dlg', 'aria-label':title, onclose:() => d.remove() },
+    h('div', { class:'dlg-in' }, h('h2', { text:title }), Array.prototype.slice.call(arguments, 1)));
+  document.body.append(d);
+  d.showModal();
+  return d;
+}
+function toast(msg, action, fn){
+  document.querySelectorAll('.toast').forEach(x => x.remove());
+  if (!msg) return;
+  const el = h('div', { class:'toast', role:'status' }, h('span', { text:msg }), action ? h('button', { type:'button', onclick:() => { el.remove(); fn(); } }, action) : null);
+  document.body.append(el);
+  setTimeout(() => el.remove(), action ? 7000 : 4000);
+}
+
+startAuth();
+render();
