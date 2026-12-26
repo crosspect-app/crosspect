@@ -17,7 +17,7 @@ def windows(pg):
 
 def test_two_windows_after_login_and_way_to_list_and_back(browser, base_url):
     ctx, pg = start(browser, base_url)
-    assert windows(pg) == ["Библия", "Конспекты"]
+    assert windows(pg) == ["Библия", "Презентации"]
     assert pg.title() == "Crosspect" and pg.locator(".home-top").count() == 0
     assert pg.locator(".pk-bible").get_attribute("href") == "bible/"
     assert pg.locator(".pk-scr").count() == 3   # текст, подстрочник, толкование
@@ -33,7 +33,7 @@ def test_two_windows_after_login_and_way_to_list_and_back(browser, base_url):
     pg.reload()   # обновление страницы в списке оставляет в списке
     pg.wait_for_selector(".home-top")
     pg.locator(".topbar a.logo").click()
-    assert windows(pg) == ["Библия", "Конспекты"]
+    assert windows(pg) == ["Библия", "Презентации"]
     pg.go_back()
     pg.wait_for_selector(".home-top")
     assert not pg.errors, pg.errors
@@ -54,15 +54,15 @@ def test_sermon_link_opens_at_once_and_leads_to_list(browser, base_url, sermon):
 
 def test_operator_sees_both_windows_and_gets_message_for_notes(browser, base_url):
     ctx, pg = start(browser, base_url, user=OP, members={"op@x.pl": {"role": "operator"}})
-    assert windows(pg) == ["Библия", "Конспекты"]
+    assert windows(pg) == ["Библия", "Презентации"]
     assert "оператор" in pg.locator(".topbar .who").inner_text()
     pg.locator(".pk-notes").click()
     pg.wait_for_selector(".pk-gate")
     text = pg.locator(".pk-gate").inner_text().replace(" ", " ")
-    assert "Нет доступа" in text and "Аккаунт op@x.pl не добавлен в «Конспекты»" in text and "swpoznan.media@gmail.com" in text
+    assert "Нет доступа" in text and "Аккаунт op@x.pl не добавлен в «Презентации»" in text and "swpoznan.media@gmail.com" in text
     assert pg.locator(".home-top").count() == 0
     pg.locator(".pk-gate button", has_text="Назад").click()
-    assert windows(pg) == ["Библия", "Конспекты"]
+    assert windows(pg) == ["Библия", "Презентации"]
     pg.evaluate("location.hash = '#s=s1&sp=sp1'")   # ссылка на конспект — то же сообщение
     pg.wait_for_selector(".pk-gate")
     assert not pg.errors, pg.errors
@@ -81,9 +81,9 @@ def test_bible_header_returns_to_windows(browser, base_url):
     windows(pg)
     pg.goto(base_url + "/bible/#t=ru&b=43&c=1")
     pg.wait_for_selector(".bt-logo")
-    assert pg.locator(".bt-logo").get_attribute("aria-label") == "Crosspect: Библия и конспекты"   # с 20.7.6 в шапке только знак
+    assert pg.locator(".bt-logo").get_attribute("aria-label") == "Crosspect: Библия и презентации"   # с 20.7.6 в шапке только знак
     pg.locator(".bt-user").click()
-    assert pg.locator(".umenu a", has_text="Конспекты").get_attribute("href") == "../#list"
+    assert pg.locator(".umenu a", has_text="Презентации").get_attribute("href") == "../#list"
     pg.keyboard.press("Escape")
     assert pg.locator(".bt-logo").get_attribute("href") == "../"
     ctx.close()

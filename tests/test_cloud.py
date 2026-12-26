@@ -124,7 +124,7 @@ def test_open_cloud_sermon_edit_and_unsaved_recovery(browser, base_url):
     page.wait_for_function("fakeCloud.db().sermons.s1.meta.title === 'Вера и дела'", timeout=10000)
     page.evaluate("state.meta.title = 'Вера и дела 2'; change(); saveNow()")
     page.wait_for_function("fakeCloud.db().sermons.s1.meta.title === 'Вера и дела 2'")
-    assert not page.locator(".sheet[aria-label='Конспект уже изменили']").count()   # свои записи до перезагрузки — не конфликт
+    assert not page.locator(".sheet[aria-label='Презентацию уже изменили']").count()   # свои записи до перезагрузки — не конфликт
     ctx.close()
 
 
@@ -135,7 +135,7 @@ def test_conflict_replace_and_copy(browser, base_url):
     # замок за это время пропал (истёк, его сняли), и «другой человек» сохранил свою версию
     page.evaluate(OTHER_EDIT)
     page.evaluate("state.meta.title = 'Моя версия'; change(); saveNow()")
-    page.wait_for_selector(".sheet[aria-label='Конспект уже изменили']")
+    page.wait_for_selector(".sheet[aria-label='Презентацию уже изменили']")
     assert page.evaluate("fakeCloud.db().sermons.s1.meta.title") == "Чужая версия"    # молча ничего не затёрто
     page.get_by_role("button", name="Сохранить копией").click()
     page.wait_for_function("Object.keys(fakeCloud.db().sermons).length === 2")
@@ -152,7 +152,7 @@ def test_conflict_force_replace(browser, base_url):
     open_edit(page, "s1")
     page.evaluate(OTHER_EDIT)
     page.evaluate("state.meta.title = 'Моя версия'; change(); saveNow()")
-    page.wait_for_selector(".sheet[aria-label='Конспект уже изменили']")
+    page.wait_for_selector(".sheet[aria-label='Презентацию уже изменили']")
     assert "другая версия" in page.inner_text("#hd-save")   # пока не выбрали, в облако ничего не уходит
     page.get_by_role("button", name="Заменить облачную").click()
     page.wait_for_function("fakeCloud.db().sermons.s1.meta.title === 'Моя версия'")

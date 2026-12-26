@@ -162,7 +162,7 @@ mark{background:var(--mark);color:inherit;border-radius:5px;padding:0 3px;-webki
 .seg button{flex:1;height:30px;border:0;background:transparent;padding:0 12px;border-radius:999px;font-size:13px;font-weight:500;color:var(--muted);transition:.15s}
 .seg button.on{background:var(--surface-3);color:var(--text)}
 .stchip{display:inline-flex;align-items:center;padding:6px 10px;border-radius:999px;font:600 12px/1 'Inter',sans-serif;white-space:nowrap}
-/* Переключатель статуса конспекта (editor.js, statusSwitch): три положения — «Черновик», «Готов к вёрстке», «У редактора».
+/* Переключатель статуса конспекта (editor.js, statusSwitch): три положения — «Черновик», «Готова к вёрстке», «У редактора».
    Цвета статусов одни и те же в шапке, на карточках и в таблице главной */
 .stswitch{position:relative;display:inline-flex;gap:2px;padding:3px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface)}
 .stswitch .sw-opt{position:relative;z-index:1;padding:5px 10px;border:0;border-radius:999px;background:transparent;font:600 12px/1 'Inter',sans-serif;white-space:nowrap;color:var(--faint);cursor:pointer}
@@ -172,7 +172,7 @@ mark{background:var(--mark);color:inherit;border-radius:5px;padding:0 3px;-webki
 .stswitch .sw-opt.on.st-draft,.stchip.st-draft,.stdrop.st-draft{background:#3a2c08;color:#ffde59}
 .stswitch .sw-opt.on.st-submitted,.stchip.st-submitted,.stdrop.st-submitted{background:#13301d;color:#5ad17a}
 .stswitch .sw-opt.on.st-work,.stchip.st-work,.stdrop.st-work{background:#13263d;color:#8cbcff}
-.stswitch .sw-opt.on.st-ready,.stchip.st-ready,.stdrop.st-ready{background:#2a1d42;color:#c6a6ff}   /* «Презентация готова» (этап 9.7) */
+.stswitch .sw-opt.on.st-ready,.stchip.st-ready,.stdrop.st-ready{background:#2a1d42;color:#c6a6ff}   /* «Готова» (этап 9.7) */
 body.light .stswitch .sw-opt.on.st-draft,body.light .stchip.st-draft,body.light .stdrop.st-draft{background:#fbeeb8;color:#6b4e00}
 body.light .stswitch .sw-opt.on.st-submitted,body.light .stchip.st-submitted,body.light .stdrop.st-submitted{background:#d9f0e0;color:#17693a}
 body.light .stswitch .sw-opt.on.st-work,body.light .stchip.st-work,body.light .stdrop.st-work{background:#dce9fb;color:#1d4f8f}
@@ -1878,7 +1878,7 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
   .topbar:not(.is-home) .hd-break{display:block;order:3;flex:0 0 100%;height:0}
   .topbar:not(.is-home) .seg{order:4;flex:none}
   .topbar:not(.is-home) .seg button{padding:0 9px}
-  .topbar:not(.is-home) .stdrop,.topbar:not(.is-home) .stswitch{order:5;flex:1 1 0;min-width:96px;max-width:max-content}   /* длинный статус («Презентация готова») ужимается с многоточием, а не переносит кнопку на третью строку */
+  .topbar:not(.is-home) .stdrop,.topbar:not(.is-home) .stswitch{order:5;flex:1 1 0;min-width:96px;max-width:max-content}   /* длинный статус («Готова») ужимается с многоточием, а не переносит кнопку на третью строку */
   .topbar:not(.is-home) .stdrop{padding:7px 8px 7px 10px}
   .topbar:not(.is-home) .stdrop .dtext{overflow:hidden;text-overflow:ellipsis}
   .topbar:not(.is-home) .hd-act{order:6;flex:none;margin-left:auto;padding-left:10px;padding-right:10px}

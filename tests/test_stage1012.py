@@ -143,7 +143,7 @@ def test_delete_series_only_when_unused(browser, base_url):
     page.locator(".space-tabs button", has_text="Серии проповедей").click()
     page.locator(".sp-edit").click()
     page.wait_for_selector(".sp-table.editing")
-    for sid, tip in (("a1", "Выбрана в конспектах: 1"), ("a2", "Выбрана в конспектах: 1")):   # корзина тоже считается
+    for sid, tip in (("a1", "Выбрана в презентациях: 1"), ("a2", "Выбрана в презентациях: 1")):   # корзина тоже считается
         cell = page.locator(f".sp-row[data-id='{sid}'] .sp-del-off")
         assert cell.get_attribute("title") == tip
         assert cell.locator("button").is_disabled()
@@ -166,7 +166,7 @@ def test_admin_deletes_empty_space_not_full(browser, base_url):
     page.locator(".space-tabs button", has_text="Общее").click()
     page.get_by_role("button", name="Удалить пространство").click()
     page.wait_for_selector(".sp-danger .sp-err:not(:empty)")
-    assert page.locator(".sp-danger .sp-err").inner_text() == "В пространстве есть конспекты (1). Удалите их и очистите корзину, потом удалите пространство."
+    assert page.locator(".sp-danger .sp-err").inner_text() == "В пространстве есть презентации (1). Удалите их и очистите корзину, потом удалите пространство."
     assert page.evaluate("fakeCloud.calls.delSpace || 0") == 0
     # пустое: с подтверждением; удалили не текущее — остаёмся в окне
     page.locator(".spw-item", has_text="Пустое").click()

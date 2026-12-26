@@ -9,8 +9,8 @@ MOVE = {"reduced_motion": "no-preference"}
 
 
 def test_names_list_without_sorting_and_note(page):
-    assert page.inner_text(".home-top h1") == "Конспекты"
-    assert page.get_by_role("button", name="Новый конспект").count() >= 1
+    assert page.inner_text(".home-top h1") == "Презентации"
+    assert page.get_by_role("button", name="Новая презентация").count() >= 1
     assert page.locator(".home-note").count() == 0
     assert page.evaluate("getComputedStyle(document.documentElement).overflowX") == "clip"   # въезд экрана не даёт прокрутки вбок
 
@@ -120,7 +120,7 @@ def test_calendar_marks_dates_with_outlines(browser, base_url):
     page.evaluate("state.meta.date = '2099-01-11'; openMeta()")
     page.locator(".date-other").click()
     assert page.locator(".cal .d.has").inner_text() == "4"
-    assert "уже есть конспект" in page.inner_text(".cal")
+    assert "уже есть презентация" in page.inner_text(".cal")
     ctx.close()
 
 
@@ -179,6 +179,6 @@ def test_status_locked_to_draft_while_empty(page):
     assert opts() == [False, True, True, True]
     assert page.locator(".stswitch .sw-opt.st-submitted").get_attribute("title") == "Сначала добавьте слайды"
     page.evaluate("addBlock('thesis', 0)")
-    assert opts()[1] is False   # слайд есть — «Готов к вёрстке» можно
+    assert opts()[1] is False   # слайд есть — «Готова к вёрстке» можно
     page.locator(".stswitch .sw-opt.st-submitted").click()
     assert page.evaluate("state.cloudStatus") == "submitted"

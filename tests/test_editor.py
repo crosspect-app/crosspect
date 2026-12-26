@@ -1,5 +1,6 @@
-"""Работа редактора (этапы 7, 7.2 и 7.3): статусы «Черновик / Готов к вёрстке / У редактора», «доработать» только у редактора
+"""Работа редактора (этапы 7, 7.2 и 7.3): статусы «Черновик / Готова к вёрстке / У редактора», «доработать» только у редактора
 (editor/state, вне замка), автосохранение, «автор», исчерпанный запас базы. Облако подменено: tests/fixtures/fake_cloud.js."""
+import re
 from conftest import cloud_page
 from test_cloud import ADMIN, IVAN, MEMBERS, rec
 from test_lock import open_sermon, start_edit, db_eval, status
@@ -23,7 +24,7 @@ def todo(page):
     return page.evaluate("state.blocks.map(b => b.todo)")
 
 
-# ---------- статус (этап 7.3: «Черновик» / «Готов к вёрстке» / «У редактора») ----------
+# ---------- статус (этап 7.3: «Черновик» / «Готова к вёрстке» / «У редактора») ----------
 
 def st_label(page):
     """Статус в шапке: включённое положение переключателя или метка"""
@@ -32,7 +33,7 @@ def st_label(page):
 
 
 def opt(page, label):
-    return page.locator(".topbar .stswitch .sw-opt", has_text=label)
+    return page.locator(".topbar .stswitch .sw-opt").filter(has_text=re.compile("^" + re.escape(label) + "$"))
 
 
 def test_author_switches_draft_and_ready_while_editing(browser, base_url):
@@ -45,17 +46,17 @@ def test_author_switches_draft_and_ready_while_editing(browser, base_url):
     assert st_label(page) == "Черновик"
     assert "null" not in page.inner_text(".topbar")
     assert opt(page, "У редактора").is_disabled()   # этот статус ставит редактор
-    assert opt(page, "Презентация готова").is_disabled()
+    assert opt(page, "Готова").is_disabled()
     # в просмотре статус не меняется: подсвечивается «Редактировать» (этап 9.8)
-    opt(page, "Готов к вёрстке").click()
+    opt(page, "Готова к вёрстке").click()
     assert page.locator(".topbar .hd-act.nudge", has_text="Редактировать").count() == 1
     assert st_label(page) == "Черновик" and page.evaluate("ed.mode") == "view"
     start_edit(page)
     page.evaluate("state.blocks[1].speech = 'дописал'; change()")
-    # «Готов к вёрстке» — обычная правка: правка не закрывается, статус уходит в облако вместе с текстом
+    # «Готова к вёрстке» — обычная правка: правка не закрывается, статус уходит в облако вместе с текстом
     saves = page.evaluate("fakeCloud.calls.save")
-    opt(page, "Готов к вёрстке").click()
-    assert st_label(page) == "Готов к вёрстке"
+    opt(page, "Готова к вёрстке").click()
+    assert st_label(page) == "Готова к вёрстке"
     assert page.evaluate("ed.mode") == "edit" and page.evaluate("fakeCloud.calls.save") == saves, "отдельной записи нет"
     page.wait_for_function("fakeCloud.db().sermons.s1.status === 'submitted'", timeout=10000)
     assert page.evaluate("fakeCloud.db().sermons.s1.blocks[1].speech") == "дописал"
@@ -64,7 +65,7 @@ def test_author_switches_draft_and_ready_while_editing(browser, base_url):
     page.evaluate("state.blocks[1].speech = 'другое'; change()")
     page.keyboard.press("Control+s")
     page.wait_for_function("fakeCloud.db().sermons.s1.blocks[1].speech === 'другое'")
-    assert page.evaluate("fakeCloud.db().sermons.s1.status") == "submitted" and st_label(page) == "Готов к вёрстке"
+    assert page.evaluate("fakeCloud.db().sermons.s1.status") == "submitted" and st_label(page) == "Готова к вёрстке"
     # и обратно в «Черновик» — тоже без ограничений
     opt(page, "Черновик").click()
     page.get_by_role("button", name="Готово").click()
@@ -95,7 +96,7 @@ def test_editor_takes_sermon_and_author_cannot_edit(browser, base_url):
     ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": full(st="submitted")})
     page.set_viewport_size({"width": 1920, "height": 900})   # здесь проверяется широкий переключатель статуса; на 1280 px он свёрнут в кнопку (этап 10.1)
     page.wait_for_selector(".scard")
-    assert "Готов к вёрстке" in page.inner_text(".scard")
+    assert "Готова к вёрстке" in page.inner_text(".scard")
     open_sermon(page, "s1")
     start_edit(page)
     assert opt(page, "У редактора").is_enabled()
@@ -113,7 +114,7 @@ def test_editor_takes_sermon_and_author_cannot_edit(browser, base_url):
     btn = page.locator("#app").get_by_role("button", name="Редактировать")
     assert btn.is_disabled()
     assert "у редактора" in btn.get_attribute("title").lower()
-    assert "Конспект у редактора: если нужны правки, напишите ему" in status(page)
+    assert "Презентация у редактора: если нужны правки, напишите ему" in status(page)
     page.locator(".side").click()
     assert page.locator("#hd-save.nudge").count() == 1 and page.locator(".toast").count() == 0   # подсвечивается строка «Конспект у редактора» (этап 9.8)
     assert page.evaluate("ed.mode") == "view" and page.evaluate("fakeCloud.calls.lock") == 0
@@ -163,7 +164,7 @@ def test_author_reopens_with_unsaved_draft_while_at_editor(browser, base_url):
     page.on("dialog", lambda d: d.accept())
     page.evaluate("navigate(sermonHash('s1'))")
     page.wait_for_selector(".sheet[aria-label='Правку забрали']")
-    assert "Конспект у редактора" in page.inner_text(".sheet[aria-label='Правку забрали']")
+    assert "Презентация у редактора" in page.inner_text(".sheet[aria-label='Правку забрали']")
     assert any(x["meta"]["title"] == "Несохранённое (копия)" for x in page.evaluate("Object.values(fakeCloud.db().sermons)"))
     ctx.close()
 
@@ -173,7 +174,7 @@ def test_other_authors_sermon_shows_status_only(browser, base_url):
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
     assert not page.locator(".topbar .stswitch").count()
-    assert page.locator(".topbar .stchip").inner_text() == "Готов к вёрстке"
+    assert page.locator(".topbar .stchip").inner_text() == "Готова к вёрстке"
     ctx.close()
 
 

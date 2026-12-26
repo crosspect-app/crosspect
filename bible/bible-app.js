@@ -182,7 +182,7 @@ function topBar(){
   const prev = BV.idx && stepChapter(BV.idx, BV.b, BV.c, -1), next = BV.idx && stepChapter(BV.idx, BV.b, BV.c, 1);
   const me = AUTH.user || {}, letter = (me.name || me.email || '?').trim().charAt(0).toUpperCase();
   return h('header', { class:'bt' },
-    h('a', { class:'bt-logo', href:'../', title:'Crosspect: Библия и конспекты', 'aria-label':'Crosspect: Библия и конспекты' },   // на экран выбора (этап 20.7.3)
+    h('a', { class:'bt-logo', href:'../', title:'Crosspect: Библия и презентации', 'aria-label':'Crosspect: Библия и презентации' },   // на экран выбора (этап 20.7.3)
       logoMark()),
     plaque(),
     h('div', { class:'bt-nav' },   // на телефоне; на компьютере место — в плашке над основным окном (bible-tray.js)
@@ -204,7 +204,7 @@ function userMenu(){
   return h('div', { class:'umenu-wrap', onclick:e => { if (e.target === e.currentTarget) close(); } },
     h('div', { class:'umenu', role:'menu' },
       h('div', { class:'umenu-mail', text:(AUTH.user || {}).email || '' }),
-      h('a', { class:'umenu-item', role:'menuitem', href:'../#list' }, 'Конспекты'),
+      h('a', { class:'umenu-item', role:'menuitem', href:'../#list' }, 'Презентации'),
       h('button', { type:'button', class:'umenu-item', role:'menuitem', onclick:() => openSheet('src') }, 'Источники'),
       h('button', { type:'button', class:'umenu-item', role:'menuitem', onclick:() => { BV.menu = false; signOut(); } }, 'Выйти')));
 }

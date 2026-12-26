@@ -24,7 +24,7 @@ def test_status_list_one_line_and_inside_window(page, sermon):
     if info is None:
         page.set_viewport_size({"width": 1100, "height": 700})
         info = status_list_ok(page)
-    assert info["n"] == 4 and "Презентация готова" in info["texts"]
+    assert info["n"] == 4 and "Готова" in info["texts"]
     assert info["oneLine"] and not info["hscroll"]
     assert info["left"] >= 0 and info["right"] <= info["iw"]
 

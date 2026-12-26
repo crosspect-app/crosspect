@@ -234,7 +234,7 @@ async function operatorPdfFile(onStep){
 /* «Экспорт → PDF»: собрать и скачать */
 async function exportPDF(){
   if (exporting) return;
-  if (!state.blocks.length){ toast('В конспекте пока нет слайдов'); return; }
+  if (!state.blocks.length){ toast('В презентации пока нет слайдов'); return; }
   if (!checkNames()) return;
   exporting = true; motionPause();
   const pr = exportProgress('Готовлю PDF');

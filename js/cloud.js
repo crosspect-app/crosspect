@@ -130,7 +130,7 @@ function startListen(){
     renderTrash();   // окно «Корзина» открыто — обновить (trash.js)
     renderSpaceSheet();   // окно «Пространства»: можно ли удалить серию (space.js)
   }, e => {
-    cloud.listError = cloudExplain(e) || 'Не удалось загрузить список конспектов.';
+    cloud.listError = cloudExplain(e) || 'Не удалось загрузить список презентаций.';
     if (screen === 'home' && cloudOn()) renderHomeList();
   });
   // настройки слайдов пространства (этап 7.1): приходят сразу и при каждом изменении, у всех участников
@@ -172,7 +172,7 @@ function renderGate(){
     h('div', { class:'chips' }, other())];
   else if (mode === 'nospaces') body = [
     h('h1', { text:'Пространств пока нет' }),
-    h('p', { class:'gate-text', text:'Вы админ, но в облаке ещё нет ни одного пространства. Заведите первое: у пространства свои конспекты, люди и настройки слайдов.' }),
+    h('p', { class:'gate-text', text:'Вы админ, но в облаке ещё нет ни одного пространства. Заведите первое: у пространства свои презентации, люди и настройки слайдов.' }),
     h('div', { class:'chips' },
       h('button', { type:'button', class:'btn primary', onclick:() => openNewSpace() }, 'Создать пространство'), other())];
   else if (mode === 'error') body = [
@@ -181,7 +181,7 @@ function renderGate(){
     h('div', { class:'chips' },
       h('button', { type:'button', class:'btn primary', onclick:() => { if (cloud.user) cloudUser(cloud.user); else { cloud.started = false; initCloud(); } } }, 'Повторить'))];
   else body = [
-    h('h1', { text:'Конспекты проповедей' }),
+    h('h1', { text:'Презентации' }),
     h('div', { class:'chips' }, h('button', { type:'button', class:'btn primary big', onclick:() => cloudSignIn() }, 'Войти через Google')),
     inAppBrowser() ? h('p', { class:'gate-warn', text:'Похоже, страница открыта внутри Telegram или другого приложения. Google не даёт войти отсюда: откройте ссылку в Chrome или Safari.' }) : null];
   // этап 7.6: логотип собирается (~900 мс, один раз при открытии экрана; перерисовка в первую секунду продолжает, а не начинает заново), на фоне живое зерно
@@ -203,8 +203,8 @@ function canEditCloud(d){
 }
 /* Свой конспект автора, который сейчас «У редактора»: смотреть можно, править — нет */
 const authorWaits = d => cloudOn() && cloud.role === 'preacher' && ownSermon(d) && atEditor(d || state);
-/* Почему автор не правит свой конспект: «У редактора» или «Презентация готова» (этап 9.7) */
-const atEditorMsg = d => statusKey((d || state || {}).cloudStatus) === 'ready' ? 'Презентация уже готова: если нужны правки, напишите редактору' : 'Конспект у редактора: если нужны правки, напишите ему';
+/* Почему автор не правит свой конспект: «У редактора» или «Готова» (этап 9.7) */
+const atEditorMsg = d => statusKey((d || state || {}).cloudStatus) === 'ready' ? 'Презентация уже готова: если нужны правки, напишите редактору' : 'Презентация у редактора: если нужны правки, напишите ему';
 const isUnsaved = d => d.updatedAt > (d.savedAt || 0) && (d.blocks.length > 0 || !!d.meta.title);
 
 /* ----- Сохранение ----- */
@@ -219,8 +219,8 @@ function saveSermon(){
 function conflictSheet(remote){
   const when = remote && remote.cloudAt ? fmtTime(remote.cloudAt) : '', by = remote && remote.cloudBy ? ' (' + remote.cloudBy + ')' : '';
   settingsOverlay.innerHTML = '';
-  settingsOverlay.append(h('div', { class:'sheet', role:'dialog', 'aria-label':'Конспект уже изменили' },
-    h('div', { class:'sheet-head' }, h('div', { class:'sheet-title', text:'Конспект уже изменили' }), iconBtn('close', 'Закрыть', closeSettings)),
+  settingsOverlay.append(h('div', { class:'sheet', role:'dialog', 'aria-label':'Презентацию уже изменили' },
+    h('div', { class:'sheet-head' }, h('div', { class:'sheet-title', text:'Презентацию уже изменили' }), iconBtn('close', 'Закрыть', closeSettings)),
     h('p', { class:'hint', style:'font-size:12px;margin-bottom:16px', text:'В облаке есть версия' + (when ? ' от ' + when : '') + by + ', которой нет у вас. Если заменить её вашей, те правки пропадут. Можно сохранить вашу версию отдельной копией или взять облачную, тогда пропадут ваши несохранённые правки. Пока вы не выберете, ваши правки в облако не уходят.' }),
     h('div', { class:'sheet-foot wrap' },
       h('button', { type:'button', class:'btn', onclick:() => { closeSettings(); takeRemote(remote); } }, 'Взять облачную'),
@@ -261,7 +261,6 @@ function saveAsCopy(o){
   history.replaceState(null, '', sermonHash(state.id) + (view === 'text' ? '&v=text' : ''));
   renderAll();
   if (cloudOn()) saveNow();
-  if (o.keep) toast('Это копия — ваш черновик. Оригинал не изменился');
 }
 
 /* «Копировать в пространство…» (этап 9.7): у кого больше одного пространства. Копия — черновик того, кто копирует,
@@ -272,7 +271,7 @@ function openCopyToSpace(){
   settingsOverlay.innerHTML = '';
   settingsOverlay.append(h('div', { class:'sheet copy-sheet', role:'dialog', 'aria-label':'Копировать в пространство' },
     h('div', { class:'sheet-head' }, h('div', { class:'sheet-title', text:'Копировать в пространство' }), iconBtn('close', 'Закрыть', closeSettings)),
-    h('p', { class:'hint', style:'font-size:12px;margin-bottom:14px', text:'Копия станет вашим черновиком в выбранном пространстве. Этот конспект останется как есть.' }),
+    h('p', { class:'hint', style:'font-size:12px;margin-bottom:14px', text:'Копия станет вашим черновиком в выбранном пространстве. Эта презентация останется как есть.' }),
     h('div', { class:'copy-list' }, others.map(sp => h('button', { type:'button', class:'btn wide', onclick:() => { closeSettings(); copyToSpace(sp.id); } }, ic('dup'), sp.name || sp.id)))));
   settingsOverlay.classList.add('open');
 }
@@ -303,7 +302,7 @@ async function openCloudSermon(id, local, seq){
     if (!local || !unsaved) pick = remote;
     else if (local.cloudAt === remote.cloudAt) pick = local;
     else if (remote.lock && remote.lock.email === myEmail() && remote.lock.at === recallAt(id) && remote.cloudBy === myEmail()) pick = local;   // облачная новее из-за нашей же записи (перезагрузили посреди правки)
-    else pick = confirm('В браузере остались несохранённые правки этого конспекта, а в облаке он уже новее. Оставить ваши правки? («Отмена» откроет облачную версию.)') ? local : remote;
+    else pick = confirm('В браузере остались несохранённые правки этой презентации, а в облаке она уже новее. Оставить ваши правки? («Отмена» откроет облачную версию.)') ? local : remote;
   } else if (local){ pick = local; if (failed) note = 'Нет связи с облаком: открыта копия из браузера'; }
   if (!pick) return { missing:true, failed };
   const s = applyFlags(normalize(pick));

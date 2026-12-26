@@ -43,8 +43,8 @@ function route(){
         if (!r || seq !== routeSeq) return;
         if (r.missing){
           screen = 'home'; renderAll(); navigate(LIST_HASH);
-          if (r.trashed) toast('Этот конспект в корзине', canTrash(cloud.list && cloud.list.get(id) || {}) ? 'Корзина' : null, () => openTrash());
-          else toast(r.failed ? 'Нет связи с облаком, конспект не открылся' : 'Этот конспект не найден');
+          if (r.trashed) toast('Эта презентация в корзине', canTrash(cloud.list && cloud.list.get(id) || {}) ? 'Корзина' : null, () => openTrash());
+          else toast(r.failed ? 'Нет связи с облаком, презентация не открылась' : 'Эта презентация не найдена');
           return;
         }
         state = r.state; selId = null;
@@ -117,7 +117,7 @@ function showSkeleton(){
   const was = mainEl.querySelector('.home');
   mainEl.innerHTML = '';
   svFor = null; filmEl = stageEl = sideEl = null;
-  mainEl.append(h('div', { class:'sv sk-sv', role:'status', 'aria-label':'Открываю конспект…', 'aria-busy':'true' },
+  mainEl.append(h('div', { class:'sv sk-sv', role:'status', 'aria-label':'Открываю презентацию…', 'aria-busy':'true' },
     h('div', { class:'film' }, [0, 1, 2, 3, 4].map(() => h('div', { class:'sk-thumb' }, h('div', { class:'sk-img' }), h('div', { class:'sk-line w1' })))),
     h('div', { class:'stage' }, h('div', { class:'sk-stage' }, h('div', { class:'sk-img' }))),
     h('div', { class:'side' }, h('div', { class:'sk-line w2' }), h('div', { class:'sk-line w3' }), h('div', { class:'sk-line w1' }))));
@@ -187,8 +187,8 @@ function renderMain(){
   mainEl.innerHTML = '';
   if (screen === 'home' && cloudGate()){ document.title = 'Вход · Crosspect'; renderGate(); }
   else if (screen === 'pick'){ document.title = 'Crosspect'; renderPick(); }
-  else if (screen === 'nonotes'){ document.title = 'Конспекты · Crosspect'; renderNoNotes(); }
-  else if (screen === 'home'){ document.title = 'Конспекты · ' + (cloud.spaceName || 'Crosspect'); renderHome(); }
+  else if (screen === 'nonotes'){ document.title = 'Презентации · Crosspect'; renderNoNotes(); }
+  else if (screen === 'home'){ document.title = 'Презентации · ' + (cloud.spaceName || 'Crosspect'); renderHome(); }
   else if (screen === 'help'){ document.title = 'Как пользоваться · Crosspect'; renderHelp(); }
   else if (screen === 'op') renderOperator();   // страница оператора: свой заголовок страницы
   else {
@@ -218,7 +218,7 @@ function renderTopbar(){
   }
   const who = () => cloud.user ? h('span', { class:'who hide-sm', title:cloud.user.email,
     text:(cloud.user.name || cloud.user.email) + ' · ' + (cloudOn() ? ROLE_NAMES[cloud.role] || '' : 'оператор') }) : null;
-  const home = { href:'#', title:'Crosspect: Библия и конспекты' };   // Crosspect в шапке — на экран выбора
+  const home = { href:'#', title:'Crosspect: Библия и презентации' };   // Crosspect в шапке — на экран выбора
   if (screen === 'pick' || screen === 'nonotes'){
     topbar.className = 'topbar is-home is-pick';
     logoReset();
@@ -253,8 +253,8 @@ function renderTopbar(){
   topbar.className = 'topbar';
   const m = state.meta, st = sermonStatus(state);
   topbar.append(
-    h('a', { class:'logo logo-only', href:LIST_HASH, title:'Crosspect: к списку конспектов', 'aria-label':'Crosspect: к списку конспектов' }, logoMark()),   // здесь знак мигает при сохранении (logo.js)
-    h('a', { class:'btn ghost hd-back', href:LIST_HASH, title:'К списку конспектов' }, ic('back'), 'Конспекты'),   // на телефоне скрыта: к списку ведёт знак
+    h('a', { class:'logo logo-only', href:LIST_HASH, title:'Crosspect: к списку презентаций', 'aria-label':'Crosspect: к списку презентаций' }, logoMark()),   // здесь знак мигает при сохранении (logo.js)
+    h('a', { class:'btn ghost hd-back', href:LIST_HASH, title:'К списку презентаций' }, ic('back'), 'Презентации'),   // на телефоне скрыта: к списку ведёт знак
     h('span', { class:'vsep' }),
     h('button', { type:'button', class:'hd-title', title:readOnly() ? 'О проповеди' : 'Изменить название, дату, автора', onclick:() => openMeta() },
       h('span', { class:'hd-name' + (m.title ? '' : ' empty'), text:m.title || 'Без названия' }),
@@ -262,7 +262,7 @@ function renderTopbar(){
     cloudSermon() ? statusSwitch() : h('span', { class:'stchip st-' + st.key, text:st.label }),   // переключатель статуса (editor.js)
     h('span', { class:'hd-break', 'aria-hidden':'true' }),   // только на телефоне: перенос на вторую строку шапки (css)
     h('div', { class:'grow' }),
-    h('div', { class:'seg', role:'group', 'aria-label':'Вид конспекта' },
+    h('div', { class:'seg', role:'group', 'aria-label':'Вид презентации' },
       h('button', { type:'button', class:view === 'slides' ? 'on' : '', onclick:() => setView('slides') }, 'Слайды'),
       h('button', { type:'button', class:view === 'text' ? 'on' : '', onclick:() => setView('text') }, 'Текст')),
     h('div', { class:'grow' }),
@@ -283,7 +283,7 @@ function renderTopbar(){
 function spacePicker(){
   if (!multiSpace() && !setupSpaces().length) return h('span', { class:'org', text:cloud.spaceName });
   const trig = h('button', { type:'button', class:'org-pick', 'aria-haspopup':'listbox', 'aria-label':'Пространство: ' + cloud.spaceName,
-    title:'Пространство: конспекты, люди и настройки слайдов у каждого свои', onclick:() => spaceMenu(trig) }, h('span', { class:'org-name', text:cloud.spaceName }));
+    title:'Пространство: презентации, люди и настройки слайдов у каждого свои', onclick:() => spaceMenu(trig) }, h('span', { class:'org-name', text:cloud.spaceName }));
   return h('span', { class:'org org-sel' }, trig, ic('down'));
 }
 function spaceMenu(anchor){
@@ -453,7 +453,7 @@ function calendarPop(anchor, value, pick){
       if (i >= 35 && d.getMonth() !== mo) break;
       const iso = isoOf(d), out = d.getMonth() !== mo, sun = d.getDay() === 0;
       days.push(h('button', { type:'button', class:'d' + (out ? ' out' : '') + (sun ? ' sun' : '') + (iso === today ? ' today' : '') + (iso === value ? ' sel' : '') + (taken.has(iso) ? ' has' : ''),
-        'aria-label':fmtDay(iso) + (taken.has(iso) ? ', уже есть конспект' : ''), 'aria-pressed':String(iso === value), onclick:() => done(iso) }, String(d.getDate())));
+        'aria-label':fmtDay(iso) + (taken.has(iso) ? ', уже есть презентация' : ''), 'aria-pressed':String(iso === value), onclick:() => done(iso) }, String(d.getDate())));
     }
     const shift = k => { mo += k; if (mo < 0){ mo = 11; y--; } if (mo > 11){ mo = 0; y++; } draw(); };
     calEl.append(
@@ -463,7 +463,7 @@ function calendarPop(anchor, value, pick){
       h('div', { class:'cal-f' },
         h('button', { type:'button', class:'chip', onclick:() => done(nextSunday()) }, 'Ближайшее воскресенье'),
         h('button', { type:'button', class:'chip', onclick:() => done(today) }, 'Сегодня')));
-    if (taken.size) calEl.append(h('div', { class:'cal-legend' }, h('i'), 'уже есть конспект'));
+    if (taken.size) calEl.append(h('div', { class:'cal-legend' }, h('i'), 'уже есть презентация'));
   };
   draw();
   document.body.append(calEl);
@@ -504,6 +504,6 @@ function renderHelp(){
     h('div', { class:'home-top' }, h('h1', { text:'Как пользоваться' })),
     h('div', { class:'empty' },
       h('div', { class:'empty-title', text:'Инструкция скоро появится' }),
-      h('p', { class:'hint', text:'Здесь будет короткий рассказ о том, как собрать конспект, добавить слайды и передать их на вёрстку.' }),
+      h('p', { class:'hint', text:'Здесь будет короткий рассказ о том, как собрать презентацию, добавить слайды и передать их на вёрстку.' }),
       h('div', { class:'chips' }, h('button', { type:'button', class:'btn primary', onclick:() => closeHelp() }, ic('back'), 'Вернуться')))));
 }

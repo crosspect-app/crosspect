@@ -272,7 +272,7 @@ export function createCloudAPI(fb){
        Вместе с ним — люди, настройки и сводки; сам документ пространства — последним */
     async deleteSpace(space){
       const left = await F.getDocs(F.query(col(space), F.limit(1)));
-      if (!left.empty){ const u = await spaceUsage(space); throw err('not-empty', 'В пространстве есть конспекты', { count: Math.max(1, u.sermons) }); }
+      if (!left.empty){ const u = await spaceUsage(space); throw err('not-empty', 'В пространстве есть презентации', { count: Math.max(1, u.sermons) }); }
       const refs = [];
       // картинки фона заставки серий (этап 10.9.3): списка у seriesImages нет — берём id из серий; «сирот» стирает ночная уборка
       const ser = await F.getDoc(F.doc(db, 'spaces', space, 'config', 'series'));
@@ -342,7 +342,7 @@ export function createCloudAPI(fb){
     async save(space, s, me, opts){
       opts = opts || {};
       const body = content(s);
-      if (new TextEncoder().encode(JSON.stringify(body)).length * 1.1 > MAX_BYTES) throw err('too-big', 'Проповедь слишком большая для облака');
+      if (new TextEncoder().encode(JSON.stringify(body)).length * 1.1 > MAX_BYTES) throw err('too-big', 'Презентация слишком большая для облака');
       const r = ref(space, s.id), my = lower(me.email), L = opts.lock || null, ts = F.serverTimestamp();
       const stamp = { updatedAt: ts, updatedBy: my };
       const newLock = () => ({ email: my, name: String(L.name || my).slice(0, 200), at: ts, beat: ts });
@@ -358,13 +358,13 @@ export function createCloudAPI(fb){
           if (!cur.exists()) { const f = fresh(); tx.set(r, f); tx.set(sumRef(space, s.id), summaryOf(f)); return; }
           const d = cur.data(), at = ms(d.updatedAt), l = lockOf(d.lock);
           before = at;
-          if (d.deletedAt) throw err('trashed', 'Конспект в корзине', { remote: fromDoc(space, cur) });   // правила такую запись всё равно не пустят
+          if (d.deletedAt) throw err('trashed', 'Презентация в корзине', { remote: fromDoc(space, cur) });   // правила такую запись всё равно не пустят
           const held = !!(L && L.at && l && l.email === my && l.at === L.at);   // замок взят этой вкладкой и всё ещё её
-          if (L && l && !held && live(l, L.minutes)) throw err('lost-lock', 'Проповедь сейчас правит другой', { lock: l, remote: fromDoc(space, cur) });
+          if (L && l && !held && live(l, L.minutes)) throw err('lost-lock', 'Презентацию сейчас правит другой', { lock: l, remote: fromDoc(space, cur) });
           const ownLater = held && at >= l.at && d.updatedBy === my;   // версия новее моей, но записана мной же под моим замком
-          if (!opts.force && at !== s.cloudAt && !ownLater) throw err('conflict', 'В облаке проповедь успели изменить', { remote: fromDoc(space, cur) });
+          if (!opts.force && at !== s.cloudAt && !ownLater) throw err('conflict', 'В облаке презентацию успели изменить', { remote: fromDoc(space, cur) });
           const upd = Object.assign({}, body, stamp);
-          if (opts.status) upd.status = opts.status;   // «Черновик» (draft) / «Готов к вёрстке» (submitted) / «У редактора» (work, только редактор): правила проверяют
+          if (opts.status) upd.status = opts.status;   // «Черновик» (draft) / «Готова к вёрстке» (submitted) / «У редактора» (work, только редактор): правила проверяют
           if (L){
             if (L.release) upd.lock = null;
             else if (held) upd['lock.beat'] = ts;
@@ -379,7 +379,7 @@ export function createCloudAPI(fb){
         let cur = null;
         try { cur = await F.getDocFromServer(r); }
         catch (e) { if (!denied(e)) throw e; }
-        if (cur && cur.exists()) throw err(cur.data().deletedAt ? 'trashed' : 'conflict', 'В облаке уже есть такая проповедь', { remote: fromDoc(space, cur) });
+        if (cur && cur.exists()) throw err(cur.data().deletedAt ? 'trashed' : 'conflict', 'В облаке уже есть такая презентация', { remote: fromDoc(space, cur) });
         const f = fresh(), b = F.writeBatch(db);
         b.set(r, f);
         b.set(sumRef(space, s.id), summaryOf(f));
@@ -399,17 +399,17 @@ export function createCloudAPI(fb){
       try {
         await F.runTransaction(db, async tx => {
           const cur = await tx.get(r);
-          if (!cur.exists()) throw err('missing', 'Этой проповеди уже нет в облаке');
-          if (cur.data().deletedAt) throw err('trashed', 'Конспект в корзине');
+          if (!cur.exists()) throw err('missing', 'Этой презентации уже нет в облаке');
+          if (cur.data().deletedAt) throw err('trashed', 'Презентация в корзине');
           const raw = cur.data().lock || null, l = seen = lockOf(raw);
           const same = !!(l && l.email === my && opts.at && l.at === opts.at);
-          if (l && !same && live(l, opts.minutes) && !opts.force) throw err('locked', 'Проповедь сейчас правят', { lock: l });
+          if (l && !same && live(l, opts.minutes) && !opts.force) throw err('locked', 'Презентацию сейчас правят', { lock: l });
           const upd = { lock: { email: my, name: String(name || my).slice(0, 200), at: same ? raw.at : ts, beat: ts } };
           tx.update(r, upd);
           tx.set(sumRef(space, id), summaryOf(afterUpdate(cur.data(), upd)));
         });
       } catch (e) {
-        if (denied(e) && seen && seen.email !== my) throw err('locked', 'Проповедь сейчас правят', { lock: seen });
+        if (denied(e) && seen && seen.email !== my) throw err('locked', 'Презентацию сейчас правят', { lock: seen });
         throw e;
       }
       const was = seen && seen.email === my ? seen.beat : 0;   // сигнал моего замка ставится заново: ждём версию с ним
@@ -421,7 +421,7 @@ export function createCloudAPI(fb){
       const r = ref(space, id);
       await F.runTransaction(db, async tx => {
         const cur = await tx.get(r);
-        if (!cur.exists()) throw err('missing', 'Этой проповеди уже нет в облаке');
+        if (!cur.exists()) throw err('missing', 'Этой презентации уже нет в облаке');
         const upd = { 'lock.beat': F.serverTimestamp() };
         tx.update(r, upd);
         if (cur.data().lock) tx.set(sumRef(space, id), summaryOf(afterUpdate(cur.data(), upd)));   // замка нет — база всё равно откажет
@@ -442,7 +442,7 @@ export function createCloudAPI(fb){
       });
     },
 
-    /* Статус конспекта отдельно от содержимого (этап 7.2): 'draft' — «Черновик», 'submitted' — «Готов к вёрстке», 'work' — «У редактора».
+    /* Статус конспекта отдельно от содержимого (этап 7.2): 'draft' — «Черновик», 'submitted' — «Готова к вёрстке», 'work' — «У редактора».
        С этапа 7.3 форма меняет статус обычной правкой (save с opts.status) и эту функцию не вызывает; оставлена для служебных случаев.
        Можно, когда замок свободен (нет или истёк) или мой; под чужим живым замком — ошибка 'locked' ({ lock }).
        Истёкший чужой замок при этом снимается (так требуют правила). Возвращает новую облачную версию */
@@ -452,10 +452,10 @@ export function createCloudAPI(fb){
       let before = -1;
       await F.runTransaction(db, async tx => {
         const cur = await tx.get(r);
-        if (!cur.exists()) throw err('missing', 'Этой проповеди уже нет в облаке');
+        if (!cur.exists()) throw err('missing', 'Этой презентации уже нет в облаке');
         const d = cur.data(), l = lockOf(d.lock);
         before = ms(d.updatedAt);
-        if (l && l.email !== my && live(l, opts.minutes)) throw err('locked', 'Проповедь сейчас правят', { lock: l });
+        if (l && l.email !== my && live(l, opts.minutes)) throw err('locked', 'Презентацию сейчас правят', { lock: l });
         const upd = { status, updatedAt: ts, updatedBy: my };
         if (l && l.email !== my) upd.lock = null;   // чужой истёкший замок
         tx.update(r, upd);
@@ -665,16 +665,16 @@ export function createCloudAPI(fb){
        обновляется. snapshot — то, что видит оператор (форма собирает его в js/operator.js). Возвращает { key, remote }. */
     async shareOn(space, id, me, key, snapshot, opts){
       opts = opts || {};
-      if (new TextEncoder().encode(JSON.stringify(snapshot)).length * 1.1 > MAX_BYTES) throw err('too-big', 'Конспект слишком большой для ссылки');
+      if (new TextEncoder().encode(JSON.stringify(snapshot)).length * 1.1 > MAX_BYTES) throw err('too-big', 'Презентация слишком большая для ссылки');
       const r = ref(space, id), my = lower(me.email), ts = F.serverTimestamp();
       let before = -1, wrote = false, used = key;
       await F.runTransaction(db, async tx => {
         wrote = false; used = key;
         const cur = await tx.get(r);
-        if (!cur.exists()) throw err('missing', 'Этого конспекта уже нет в облаке');
+        if (!cur.exists()) throw err('missing', 'Этой презентации уже нет в облаке');
         const d = cur.data(), l = lockOf(d.lock);
         before = ms(d.updatedAt);
-        if (l && l.email !== my && live(l, opts.minutes)) throw err('locked', 'Конспект сейчас правят', { lock: l });
+        if (l && l.email !== my && live(l, opts.minutes)) throw err('locked', 'Презентацию сейчас правят', { lock: l });
         const had = typeof d.shareKey === 'string' && d.shareKey ? d.shareKey : '';
         used = had || key;
         if (had) return;
@@ -697,20 +697,20 @@ export function createCloudAPI(fb){
       opts = opts || {};
       const r = ref(space, id), my = lower(me.email), ts = F.serverTimestamp();
       const pre = await F.getDocFromServer(r);
-      if (!pre.exists()) throw err('missing', 'Этого конспекта уже нет в облаке');
+      if (!pre.exists()) throw err('missing', 'Этой презентации уже нет в облаке');
       const had = typeof pre.data().shareKey === 'string' && pre.data().shareKey ? pre.data().shareKey : '';
       if (!had) return fromDoc(space, pre);
       const l0 = lockOf(pre.data().lock);
-      if (l0 && l0.email !== my && live(l0, opts.minutes)) throw err('locked', 'Конспект сейчас правят', { lock: l0 });   // до того, как снимок тронут
+      if (l0 && l0.email !== my && live(l0, opts.minutes)) throw err('locked', 'Презентацию сейчас правят', { lock: l0 });   // до того, как снимок тронут
       const sh = F.doc(db, 'shares', had);
       if ((await F.getDoc(sh)).exists()) await F.deleteDoc(sh);   // удалять то, чего нет, правила не дают
       let before = -1;
       await F.runTransaction(db, async tx => {
         const cur = await tx.get(r);
-        if (!cur.exists()) throw err('missing', 'Этого конспекта уже нет в облаке');
+        if (!cur.exists()) throw err('missing', 'Этой презентации уже нет в облаке');
         const d = cur.data(), l = lockOf(d.lock);
         before = ms(d.updatedAt);
-        if (l && l.email !== my && live(l, opts.minutes)) throw err('locked', 'Конспект сейчас правят', { lock: l });
+        if (l && l.email !== my && live(l, opts.minutes)) throw err('locked', 'Презентацию сейчас правят', { lock: l });
         const upd = { shareKey: F.deleteField(), updatedAt: ts, updatedBy: my };
         if (l && l.email !== my) upd.lock = null;
         tx.update(r, upd);
@@ -743,11 +743,11 @@ export function createCloudAPI(fb){
       opts = opts || {};
       const r = ref(space, id), my = lower(me.email), ts = F.serverTimestamp();
       const pre = await F.getDocFromServer(r);
-      if (!pre.exists()) throw err('missing', 'Этого конспекта уже нет в облаке');
+      if (!pre.exists()) throw err('missing', 'Этой презентации уже нет в облаке');
       const pd = pre.data();
       if (pd.deletedAt) return { shareKey: typeof pd.shareKey === 'string' ? pd.shareKey : '' };   // уже в корзине
       const l0 = lockOf(pd.lock);
-      if (l0 && l0.email !== my && live(l0, opts.minutes)) throw err('locked', 'Конспект сейчас правят', { lock: l0 });   // до того, как снимок тронут
+      if (l0 && l0.email !== my && live(l0, opts.minutes)) throw err('locked', 'Презентацию сейчас правят', { lock: l0 });   // до того, как снимок тронут
       const key = typeof pd.shareKey === 'string' ? pd.shareKey : '';
       if (key){
         const sh = F.doc(db, 'shares', key);
@@ -757,10 +757,10 @@ export function createCloudAPI(fb){
       }
       await F.runTransaction(db, async tx => {
         const cur = await tx.get(r);
-        if (!cur.exists()) throw err('missing', 'Этого конспекта уже нет в облаке');
+        if (!cur.exists()) throw err('missing', 'Этой презентации уже нет в облаке');
         const d = cur.data(), l = lockOf(d.lock);
         if (d.deletedAt) return;
-        if (l && l.email !== my && live(l, opts.minutes)) throw err('locked', 'Конспект сейчас правят', { lock: l });
+        if (l && l.email !== my && live(l, opts.minutes)) throw err('locked', 'Презентацию сейчас правят', { lock: l });
         const upd = { deletedAt: ts, deletedBy: my };
         if (d.lock) upd.lock = null;
         tx.update(r, upd);
@@ -776,7 +776,7 @@ export function createCloudAPI(fb){
       const r = ref(space, id);
       await F.runTransaction(db, async tx => {
         const cur = await tx.get(r);
-        if (!cur.exists()) throw err('missing', 'Этого конспекта уже нет в облаке');
+        if (!cur.exists()) throw err('missing', 'Этой презентации уже нет в облаке');
         const d = cur.data();
         if (!d.deletedAt) return;
         tx.update(r, { deletedAt: F.deleteField(), deletedBy: F.deleteField() });
@@ -820,10 +820,10 @@ export function explain(e){
   const c = (e && e.code) || '';
   if (c === 'conflict') return 'conflict';
   if (/resource-exhausted/.test(c)) return 'База на сегодня исчерпала бесплатный лимит, заработает около 9:00. Изменения сохранены в этом браузере.';
-  if (c === 'lost-lock' || c === 'locked') return 'Проповедь сейчас правит другой человек.';
-  if (c === 'missing') return 'Этой проповеди уже нет в облаке.';
-  if (c === 'trashed') return 'Этот конспект в корзине. Верните его из корзины, чтобы править.';
-  if (c === 'too-big') return 'Проповедь слишком большая для облака (больше 900 КБ). Уберите лишнее или скачайте файл: «⋯ → Скачать файл».';
+  if (c === 'lost-lock' || c === 'locked') return 'Презентацию сейчас правит другой человек.';
+  if (c === 'missing') return 'Этой презентации уже нет в облаке.';
+  if (c === 'trashed') return 'Эта презентация в корзине. Верните её из корзины, чтобы править.';
+  if (c === 'too-big') return 'Презентация слишком большая для облака (больше 900 КБ). Уберите лишнее или скачайте файл: «⋯ → Скачать файл».';
   if (/permission-denied/.test(c)) return 'Нет прав на это действие. Проверьте, что вы вошли под своей почтой.';
   if (/unavailable|network|deadline|failed-precondition/.test(c) || /offline|network/i.test(String(e && e.message))) return 'Нет связи с облаком. Проверьте интернет и попробуйте ещё раз.';
   if (/popup-closed-by-user|cancelled-popup-request/.test(c)) return '';

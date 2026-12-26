@@ -28,20 +28,20 @@ function trashList(){
 async function trashCloudSermon(d){
   const r = cloud.list && cloud.list.get(d.id), l = r && r.lock;
   if (l && lockLive(l) && !(ed.id === d.id && lockHere(l))){
-    toast(l.email === myEmail() ? 'Вы правите его в другой вкладке или на другом устройстве. Закройте правку там и удалите ещё раз' : 'Сейчас его правит ' + lockWho(l) + '. Удалить можно, когда правка закончится');
+    toast(l.email === myEmail() ? 'Вы правите её в другой вкладке или на другом устройстве. Закройте правку там и удалите ещё раз' : 'Сейчас её правит ' + lockWho(l) + '. Удалить можно, когда правка закончится');
     return;
   }
   if (cloud.role === 'preacher' && r && statusKey(r.cloudStatus) !== 'draft'){   // автор удаляет только свой черновик (так решает и база)
-    toast(atEditor(r) ? atEditorMsg(r) : 'Удалить можно только черновик. Откройте конспект, нажмите «Редактировать» и переключите статус на «Черновик»');
+    toast(atEditor(r) ? atEditorMsg(r) : 'Удалить можно только черновик. Откройте презентацию, нажмите «Редактировать» и переключите статус на «Черновик»');
     return;
   }
   try {
     await cloud.api.trash(cloud.space, d.id, cloud.user, { minutes:lockMins() });
     if (ed.id === d.id) resetCloud();
     if (state && state.id === d.id && screen !== 'sermon') state = blank();
-    toast((d.meta.title ? '«' + d.meta.title + '»' : 'Конспект') + ' в корзине', 'Вернуть', () => restoreSermon(d.id));
+    toast((d.meta.title ? '«' + d.meta.title + '»' : 'Презентация') + ' в корзине', 'Вернуть', () => restoreSermon(d.id));
   } catch(e){
-    if (e && e.code === 'locked') toast('Сейчас его правит ' + lockWho(e.lock) + '. Удалить можно, когда правка закончится');
+    if (e && e.code === 'locked') toast('Сейчас её правит ' + lockWho(e.lock) + '. Удалить можно, когда правка закончится');
     else toast(cloudExplain(e) || 'Не получилось удалить');
   }
   renderHomeList();
@@ -53,7 +53,7 @@ async function restoreSermon(id){
     const r = await cloud.api.restore(cloud.space, id, cloud.user);
     if (r && r.cloudShare) trashShareBack(r);   // ссылка для оператора снова работает (тем же адресом)
     const t = r && r.meta && r.meta.title;
-    toast((t ? '«' + t + '»' : 'Конспект') + ' снова в списке', 'Открыть', () => { closeSettings(); navigate(sermonHash(id)); });
+    toast((t ? '«' + t + '»' : 'Презентация') + ' снова в списке', 'Открыть', () => { closeSettings(); navigate(sermonHash(id)); });
   } catch(e){ toast(cloudExplain(e) || 'Не получилось восстановить'); }
   renderTrash(); renderHomeList();
 }
@@ -69,13 +69,13 @@ async function trashShareBack(r){
 
 /* ----- Стереть насовсем ----- */
 async function purgeSermon(r){
-  const t = r.meta.title ? '«' + r.meta.title + '»' : 'этот конспект';
-  if (!confirm('Удалить ' + t + ' навсегда? Вернуть его уже не получится.')) return;
+  const t = r.meta.title ? '«' + r.meta.title + '»' : 'эту презентацию';
+  if (!confirm('Удалить ' + t + ' навсегда? Вернуть её уже не получится.')) return;
   try {
     await cloud.api.remove(cloud.space, r.id);
     try { localStorage.removeItem('swp-sermon:' + r.id); if (LS.get('swp-sermon:last') === r.id) localStorage.removeItem('swp-sermon:last'); } catch(e){}
     if (state && state.id === r.id) state = blank();
-    toast('Конспект удалён насовсем');
+    toast('Презентация удалена насовсем');
   } catch(e){ toast(cloudExplain(e) || 'Не получилось удалить'); }
   renderTrash(); renderHomeList();
 }
@@ -85,13 +85,13 @@ async function purgeSermon(r){
 function trashButton(){
   const n = trashList().length;
   if (!n) return null;
-  return h('button', { type:'button', class:'btn ghost home-trash', title:'Удалённые конспекты: можно вернуть или удалить навсегда', onclick:() => openTrash() },
+  return h('button', { type:'button', class:'btn ghost home-trash', title:'Удалённые презентации: можно вернуть или удалить навсегда', onclick:() => openTrash() },
     ic('trash'), 'Корзина · ' + n);
 }
 /* «Удалён сегодня», «Удалён вчера», «Удалён 5 ноября» */
 function trashWhen(ms){
   const a = fmtAgo(ms);
-  return 'Удалён ' + (a === 'только что' ? 'только что' : a);
+  return 'Удалена ' + (a === 'только что' ? 'только что' : a);
 }
 /* Через сколько дней сотрётся сам */
 function trashLeft(ms){

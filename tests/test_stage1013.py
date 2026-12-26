@@ -400,7 +400,7 @@ def test_share_window_link_and_system_share_pdf(browser, base_url, sermon):
     page.evaluate("openShare()")
     sheet = page.locator(".sheet.share")
     sheet.wait_for()
-    assert [t.strip() for t in sheet.locator(".share-sec > .lbl").all_text_contents()] == ["Ссылка на конспект", "PDF-файл"]
+    assert [t.strip() for t in sheet.locator(".share-sec > .lbl").all_text_contents()] == ["Ссылка на презентацию", "PDF-файл"]
     page.wait_for_selector(".share .oplink-url")
     assert "#op=" in page.locator(".share .oplink-url").input_value()
     btn = sheet.get_by_role("button", name="Отправить PDF…")

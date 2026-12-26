@@ -35,7 +35,7 @@ async function snapVersion(s){
 /* ----- Окно «История» ----- */
 const historyOpen = () => settingsOverlay.classList.contains('open') && !!settingsOverlay.querySelector('.ver-sheet');
 async function openHistory(){
-  if (!canHistory()){ toast('Историю видят те, кто может править конспект'); return; }
+  if (!canHistory()){ toast('Историю видят те, кто может править презентацию'); return; }
   const id = state.id;
   Object.assign(ver, { id, list:null, pick:0, loading:true, error:'' });
   drawHistory();
@@ -75,13 +75,13 @@ function drawHistory(){
   const v = !ver.loading && !ver.error && list.length ? list[Math.min(ver.pick, list.length - 1)] : null;
   const same = v && verSame(v), live = editing();
   const back = v && h('button', { type:'button', class:'btn primary', disabled:!live || same,
-    title:same ? 'Сейчас конспект точно такой же' : live ? 'Конспект станет таким, как в этой копии. Передумаете — ↶ или Ctrl+Z' : 'Сначала нажмите «Редактировать»',
+    title:same ? 'Сейчас презентация точно такая же' : live ? 'Презентация станет такой, как в этой копии. Передумаете — ↶ или Ctrl+Z' : 'Сначала нажмите «Редактировать»',
     onclick:() => restoreVersion(v) }, ic('undo'), 'Вернуть эту версию');
   settingsOverlay.append(h('div', { class:'sheet ver-sheet', role:'dialog', 'aria-label':'История' },
     h('div', { class:'sheet-head' }, h('div', { class:'sheet-title', text:'История' }), iconBtn('close', 'Закрыть', closeSettings)),
     body,
     v && h('div', { class:'sheet-foot' },
-      h('span', { class:'hint ver-note', text:same ? 'Сейчас конспект точно такой же' : live ? 'Передумаете — ↶ или Ctrl+Z' : 'Вернуть версию можно в правке: сначала нажмите «Редактировать»' }),
+      h('span', { class:'hint ver-note', text:same ? 'Сейчас презентация точно такая же' : live ? 'Передумаете — ↶ или Ctrl+Z' : 'Вернуть версию можно в правке: сначала нажмите «Редактировать»' }),
       back)));
 }
 
@@ -119,5 +119,5 @@ function restoreVersion(v){
   change();
   closeSettings();
   renderAll();
-  toast('Конспект как в версии «' + verWhen(v.savedAt) + '»', 'Отменить', () => undo());
+  toast('Презентация как в версии «' + verWhen(v.savedAt) + '»', 'Отменить', () => undo());
 }

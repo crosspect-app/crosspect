@@ -156,7 +156,7 @@ function findReplaceAll(){
 /* ----- Строка поиска ----- */
 const findAvail = () => screen === 'sermon' && view === 'slides' && !!state && state.blocks.length > 0;
 function findBuild(){
-  const q = h('input', { class:'input fb-q', type:'search', placeholder:'Найти в конспекте', 'aria-label':'Найти', autocomplete:'off', spellcheck:'false', value:FIND.q });
+  const q = h('input', { class:'input fb-q', type:'search', placeholder:'Найти в презентации', 'aria-label':'Найти', autocomplete:'off', spellcheck:'false', value:FIND.q });
   const rep = h('input', { class:'input fb-r', placeholder:'Заменить на', 'aria-label':'Заменить на', autocomplete:'off', spellcheck:'false', value:FIND.rep });
   const cs = h('button', { type:'button', class:'btn ghost small fb-cs' + (FIND.cs ? ' on' : ''), title:'Учитывать регистр', 'aria-pressed':String(FIND.cs), text:'Aa',
     onclick:() => { FIND.cs = !FIND.cs; cs.classList.toggle('on', FIND.cs); cs.setAttribute('aria-pressed', String(FIND.cs)); findRefresh(false); if (FIND.hits.length) findGo(0); } });

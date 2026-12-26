@@ -31,13 +31,13 @@ function pickWindow(key, href, title, art){
 function renderPick(){
   mainEl.append(h('nav', { class:'pick', 'aria-label':'Разделы Crosspect' }, h('div', { class:'pk-wins' },
     pickWindow('bible', 'bible/', 'Библия', pickScreens()),
-    pickWindow('notes', LIST_HASH, 'Конспекты', null))));   // картинка — стена слайдов (css)
+    pickWindow('notes', LIST_HASH, 'Презентации', null))));   // картинка — стена слайдов (css)
 }
 /* Конспекты тому, кого в них не добавили, но кто пользуется Библией */
 function renderNoNotes(){
   mainEl.append(h('div', { class:'pk-gate' }, h('div', { class:'gate-card' },
     h('h1', { text:'Нет доступа' }),
-    h('p', { class:'gate-text' }, 'Аккаунт ' + (cloud.user ? cloud.user.email : '') + ' не\u00a0добавлен в\u00a0«Конспекты». Чтобы получить доступ, обратитесь к\u00a0администратору (',
+    h('p', { class:'gate-text' }, 'Аккаунт ' + (cloud.user ? cloud.user.email : '') + ' не\u00a0добавлен в\u00a0«Презентации». Чтобы получить доступ, обратитесь к\u00a0администратору (',
       h('a', { class:'gate-mail', href:'mailto:' + CONTACT_EMAIL, text:CONTACT_EMAIL }), ').'),
     h('div', { class:'chips' }, h('button', { type:'button', class:'btn primary', onclick:() => navigate('') }, 'Назад')))));
 }

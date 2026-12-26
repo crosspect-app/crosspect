@@ -92,7 +92,7 @@ function shareFrame(pdf){
   const sec = (title, box) => h('section', { class:'share-sec' }, h('div', { class:'lbl', text:title }), box);
   w.sheet = h('div', { class:'sheet oplink share', role:'dialog', 'aria-label':'Поделиться' },
     h('div', { class:'sheet-head' }, h('div', { class:'sheet-title', text:'Поделиться' }), iconBtn('close', 'Закрыть', () => closeSettings())),
-    canEditCloud() ? sec('Ссылка на конспект', w.link) : null,
+    canEditCloud() ? sec('Ссылка на презентацию', w.link) : null,
     sec('PDF-файл', w.pdf));
   settingsOverlay.innerHTML = '';
   settingsOverlay.append(w.sheet);
@@ -106,9 +106,9 @@ const shareLive = w => shareWin === w && w.sheet.isConnected && settingsOverlay.
 async function openOpLink(){
   if (opBusy || !cloudOn() || screen !== 'sermon' || !state) return;
   const w = shareFrame(false);
-  if (!canEditCloud()){ shareMsg(w.link, authorWaits() ? atEditorMsg() : 'Ссылку делает тот, кто может править этот конспект.'); return; }
+  if (!canEditCloud()){ shareMsg(w.link, authorWaits() ? atEditorMsg() : 'Ссылку делает тот, кто может править эту презентацию.'); return; }
   const id = state.id, had = shareKeyNow();
-  if (!had && !state.blocks.length){ shareMsg(w.link, 'В конспекте пока нет слайдов.'); return; }
+  if (!had && !state.blocks.length){ shareMsg(w.link, 'В презентации пока нет слайдов.'); return; }
   opBusy = true;
   shareMsg(w.link, 'Делаю ссылку…');
   try {
@@ -122,8 +122,8 @@ async function openOpLink(){
     if (state && state.id === id){ state.cloudShare = r.key; if (ed.id === id) ed.remote = r.remote; }
     if (shareLive(w)) opLinkSheet(r.key);   // этап 9.3: сама ссылка не копируется, человек выбирает кнопку
   } catch(e){
-    const msg = e.code === 'locked' ? 'Сейчас конспект правит ' + lockWho(e.lock) + '. Ссылку можно сделать, когда он закончит.'
-      : e.code === 'unsaved' ? 'Конспект ещё не сохранился в облаке. Попробуйте ещё раз через минуту.'
+    const msg = e.code === 'locked' ? 'Сейчас презентацию правит ' + lockWho(e.lock) + '. Ссылку можно сделать, когда он закончит.'
+      : e.code === 'unsaved' ? 'Презентация ещё не сохранилась в облаке. Попробуйте ещё раз через минуту.'
       : e.code === 'closed' ? '' : (cloudExplain(e) || 'Не получилось сделать ссылку.');
     if (msg && shareLive(w)) shareMsg(w.link, msg, 'Повторить', () => openOpLink());
   } finally { opBusy = false; }
@@ -145,7 +145,7 @@ function opLinkSheet(key){
 /* PDF-файл: собрать сразу, потом «Отправить PDF…» (системное окно) или «В Telegram» (скачать и открыть чат) */
 const canShareFile = f => !!(navigator.share && navigator.canShare && (() => { try { return navigator.canShare({ files:[f] }); } catch(e){ return false; } })());
 async function sharePdf(w){
-  if (!state.blocks.some(b => TYPES[b.type].slide)){ shareMsg(w.pdf, 'В конспекте пока нет слайдов.'); return; }
+  if (!state.blocks.some(b => TYPES[b.type].slide)){ shareMsg(w.pdf, 'В презентации пока нет слайдов.'); return; }
   const miss = missingNames();
   if (miss.length){
     const nums = slideNums();
@@ -230,7 +230,7 @@ const OP_LINE = '─'.repeat(20);
 function opShareLines(url){
   const m = (state && state.meta) || {}, author = preacherName(m), date = fmtDate(m.date);
   const title = String(m.title || '').trim() || 'Без названия';
-  const lines = [url, OP_LINE, 'Конспект для оператора слайдов', author ? title + ' | ' + author : title];
+  const lines = [url, OP_LINE, 'Презентация для оператора слайдов', author ? title + ' | ' + author : title];
   if (date) lines.push(date);
   return lines;
 }
@@ -322,7 +322,7 @@ function opUpdated(ts){
 function renderOperator(){
   if (screen !== 'op') return;
   const ws = window.scrollY, d = opState.data;
-  document.title = (d && d.sermon.title ? d.sermon.title : 'Конспект') + ' · для оператора';
+  document.title = (d && d.sermon.title ? d.sermon.title : 'Презентация') + ' · для оператора';
   mainEl.innerHTML = '';
   if (opState.status === 'ok' && d){
     const sm = d.sermon, blocks = Array.isArray(sm.blocks) ? sm.blocks : [];
@@ -338,7 +338,7 @@ function renderOperator(){
         h('div', { class:'size' }, h('button', { type:'button', title:'Мельче', 'aria-label':'Мельче', onclick:() => setSize(-0.1) }, 'A−'), h('button', { type:'button', title:'Крупнее', 'aria-label':'Крупнее', onclick:() => setSize(0.1) }, 'A+'))));
     const list = h('div', { class:'opv-list' });
     blocks.forEach(b => { const el = opBlock(b); if (el) list.append(el); });
-    if (!blocks.length) list.append(h('p', { class:'opv-empty', text:'В конспекте пока нет слайдов.' }));
+    if (!blocks.length) list.append(h('p', { class:'opv-empty', text:'В презентации пока нет слайдов.' }));
     root.append(list);
     wrapScripts(root);
     mainEl.append(root);
@@ -347,7 +347,7 @@ function renderOperator(){
   } else if (opState.status === 'error'){
     mainEl.append(opMessage('Не получилось подключиться', 'Проверьте интернет и откройте ссылку ещё раз.', h('button', { type:'button', class:'btn primary', onclick:() => location.reload() }, 'Повторить')));
   } else {
-    mainEl.append(opMessage('Открываю конспект…', ''));
+    mainEl.append(opMessage('Открываю презентацию…', ''));
   }
   window.scrollTo(0, ws);
 }

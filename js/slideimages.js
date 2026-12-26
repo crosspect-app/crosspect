@@ -473,7 +473,7 @@ async function picStore(file, sermon, space, onStage, series){
   photoIdb.put(PIC_KEY(imageId), enc.blob);
   return { imageId, imgW:enc.w, imgH:enc.h };
 }
-const picNotSaved = () => { if (editing()) saveNow(); toast('Конспект ещё не сохранился в облаке. Подождите пару секунд и попробуйте снова.'); };
+const picNotSaved = () => { if (editing()) saveNow(); toast('Презентация ещё не сохранилась в облаке. Подождите пару секунд и попробуйте снова.'); };
 const picNewId = b => { const ids = new Set(picLayers(b).map(l => l.id)); let id; do id = 'l' + uid().replace(/[^a-z0-9]/g, '').slice(-10); while (ids.has(id)); return id; };
 /* Где встанет новая картинка: первая — целиком в полях (как в 10.9.1), следующие — вдвое меньше и чуть ниже правее предыдущей */
 function picNewPlace(b, l){
@@ -740,7 +740,7 @@ let splashMakeMode = 'normal';   // какой фон был в «Создать
 function splashSeriesNote(){
   const e = splashEff();
   if (e.from !== 'series') return null;
-  const t = (e.mode === 'full' ? 'Заставка — картинка серии «' : 'Заставка — на фоне серии «') + e.series.seriesName + '». Своя картинка конспекта заменит его.';
+  const t = (e.mode === 'full' ? 'Заставка — картинка серии «' : 'Заставка — на фоне серии «') + e.series.seriesName + '». Своя картинка презентации заменит его.';
   return h('p', { class:'hint spic-series', text:t });
 }
 function splashPanelFill(el){

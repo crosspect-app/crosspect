@@ -47,14 +47,14 @@ async function pbSave(a){
 async function pbRemovePerson(p){
   const n = p.photos.length;
   if (!confirm('Удалить из фотобанка «' + bankName(p) + '»' + (n ? ' и ' + (n === 1 ? 'его фото' : 'все его фото (' + n + ')') : '') + '?'
-    + (n ? ' В конспектах, где стоят эти фото, их больше не будет видно; имя и подпись там останутся.' : ''))) return;
+    + (n ? ' В презентациях, где стоят эти фото, их больше не будет видно; имя и подпись там останутся.' : ''))) return;
   PBW.saving.add(p.id); drawPhotoBank();
   try { await cloud.api.removeBank(cloud.user, p.photos.map(x => x.id), p.id); if (PBW){ delete PBW.drafts[p.id]; if (PBW.add && PBW.add.person === p.id) PBW.add = null; } }
   catch(e){ if (PBW) PBW.err[p.id] = cloudExplain(e) || 'Не удалось удалить.'; }
   if (PBW){ PBW.saving.delete(p.id); drawPhotoBank(); }
 }
 async function pbRemovePhoto(p, ph){
-  if (!confirm('Удалить это фото «' + bankName(p) + '»? В конспектах, где оно стоит, его больше не будет видно; имя и подпись там останутся.')) return;
+  if (!confirm('Удалить это фото «' + bankName(p) + '»? В презентациях, где оно стоит, его больше не будет видно; имя и подпись там останутся.')) return;
   PBW.saving.add(ph.id); drawPhotoBank();
   try { await cloud.api.removeBank(cloud.user, [ph.id], null); }
   catch(e){ if (PBW) PBW.err[p.id] = cloudExplain(e) || 'Не удалось удалить фото.'; }

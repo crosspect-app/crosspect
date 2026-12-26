@@ -87,7 +87,7 @@
       opts = opts || {};
       const db = load(), x = S(db, space), cur = x.sermons[s.id], L = opts.lock || null, my = who.email;
       if (authorBlocked(x, my, cur && (s.cloudAt || opts.force) ? cur : null, opts.status)) throw denied();
-      if (cur && cur.deletedAt) throw fail('trashed', 'Конспект в корзине', { remote:view(x, cur) });
+      if (cur && cur.deletedAt) throw fail('trashed', 'Презентация в корзине', { remote:view(x, cur) });
       const body = JSON.parse(JSON.stringify({ v:s.v, meta:s.meta, settings:s.settings, blocks:(s.blocks || []).map(b => { const c = Object.assign({}, b); delete c.todo; delete c.done; return c; }) }));   // как content() в cloud-api.mjs
       if (cur && (s.cloudAt || opts.force)){
         const l = cur.lock || null, held = !!(L && L.at && l && l.email === my && l.at === L.at);
@@ -112,7 +112,7 @@
       opts = opts || {};
       const db = load(), x = S(db, space), cur = x.sermons[id], my = who.email;
       if (!cur) throw fail('missing', 'Этой проповеди уже нет в облаке');
-      if (cur.deletedAt) throw fail('trashed', 'Конспект в корзине');
+      if (cur.deletedAt) throw fail('trashed', 'Презентация в корзине');
       if (authorBlocked(x, my, cur)) throw denied();
       const l = cur.lock || null, same = !!(l && l.email === my && opts.at && l.at === opts.at);
       if (l && !same && live(x, l)){
@@ -251,7 +251,7 @@
       const db = load(), x = S(db, space), u = me();
       if (!u || !isAdmin(u.email)) throw denied();
       const n = Object.keys(x.sermons).length;
-      if (n) throw fail('not-empty', 'В пространстве есть конспекты', { count:n });
+      if (n) throw fail('not-empty', 'В пространстве есть презентации', { count:n });
       if (x === db){ db.space = null; db.members = {}; db.series = {}; delete db.slides; delete db.seriesImages; }   // первое пространство лежит в корне
       else delete db.spaces[space];
       store(db); notify();
@@ -406,9 +406,9 @@
     async shareOn(space, id, who, key, snapshot){
       calls.shareOn = (calls.shareOn || 0) + 1; offline();
       const db = load(), x = S(db, space), cur = x.sermons[id], my = who.email;
-      if (!cur) throw fail('missing', 'Этого конспекта уже нет в облаке');
+      if (!cur) throw fail('missing', 'Этой презентации уже нет в облаке');
       const l = cur.lock || null;
-      if (l && l.email !== my && live(x, l)) throw fail('locked', 'Конспект сейчас правят', { lock:l });
+      if (l && l.email !== my && live(x, l)) throw fail('locked', 'Презентацию сейчас правят', { lock:l });
       if (!isEditor(x, my) && (cur.owner !== my || atEditor(cur))) throw denied();
       db.shares = db.shares || {};
       const at = tick(db), used = cur.shareKey || key;
@@ -420,10 +420,10 @@
     async shareOff(space, id, who){
       calls.shareOff = (calls.shareOff || 0) + 1; offline();
       const db = load(), x = S(db, space), cur = x.sermons[id], my = who.email;
-      if (!cur) throw fail('missing', 'Этого конспекта уже нет в облаке');
+      if (!cur) throw fail('missing', 'Этой презентации уже нет в облаке');
       if (!cur.shareKey) return view(x, cur);
       const l = cur.lock || null;
-      if (l && l.email !== my && live(x, l)) throw fail('locked', 'Конспект сейчас правят', { lock:l });
+      if (l && l.email !== my && live(x, l)) throw fail('locked', 'Презентацию сейчас правят', { lock:l });
       if (!isEditor(x, my) && (cur.owner !== my || atEditor(cur))) throw denied();
       if (db.shares) delete db.shares[cur.shareKey];
       delete cur.shareKey; Object.assign(cur, { updatedAt:tick(db), updatedBy:my });
@@ -441,11 +441,11 @@
     async trash(space, id, who){
       calls.trash = (calls.trash || 0) + 1; offline();
       const db = load(), x = S(db, space), cur = x.sermons[id], my = who.email;
-      if (!cur) throw fail('missing', 'Этого конспекта уже нет в облаке');
+      if (!cur) throw fail('missing', 'Этой презентации уже нет в облаке');
       if (cur.deletedAt) return { shareKey:cur.shareKey || '' };
       if (!isEditor(x, my) && (cur.owner !== my || cur.status !== 'draft')) throw denied();
       const l = cur.lock || null;
-      if (l && l.email !== my && live(x, l)) throw fail('locked', 'Конспект сейчас правят', { lock:l });
+      if (l && l.email !== my && live(x, l)) throw fail('locked', 'Презентацию сейчас правят', { lock:l });
       if (cur.shareKey && db.shares) delete db.shares[cur.shareKey];   // снимок уходит, ключ остаётся
       Object.assign(cur, { deletedAt:Date.now(), deletedBy:my, lock:null });
       store(db); notify(); return { shareKey:cur.shareKey || '' };
@@ -453,7 +453,7 @@
     async restore(space, id){
       calls.restore = (calls.restore || 0) + 1; offline();
       const db = load(), x = S(db, space), cur = x.sermons[id], u = me();
-      if (!cur) throw fail('missing', 'Этого конспекта уже нет в облаке');
+      if (!cur) throw fail('missing', 'Этой презентации уже нет в облаке');
       if (!cur.deletedAt) return view(x, cur);
       if (!u || (!isEditor(x, u.email) && (cur.owner !== u.email || cur.status !== 'draft'))) throw denied();
       delete cur.deletedAt; delete cur.deletedBy;

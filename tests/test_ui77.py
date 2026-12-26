@@ -265,7 +265,7 @@ def test_open_sermon_slides_in_and_back_slides_out(browser, base_url):
     page.wait_for_function("window.__anims.some(a => a[0] === 'main')")
     assert any("translateX(56px)" in k for _, k in page.evaluate("window.__anims"))
     page.evaluate("window.__anims = []")
-    page.locator("a.btn.ghost", has_text="Конспекты").click()
+    page.locator("a.btn.ghost", has_text="Презентации").click()
     page.wait_for_selector(".home-top")
     anims = page.evaluate("window.__anims")
     assert any(c == "leave-ghost" and "translateX(56px)" in k for c, k in anims)   # прежний экран уезжает поверх списка
@@ -369,7 +369,7 @@ def test_home_filters_with_search_and_reset(browser, base_url):
     sel("Автор", "Сидоров Пётр")
     assert home_rows(page) == ["Прошлая"]
     sel("Автор", "")
-    page.locator(".hf-chip", has_text="Готов к вёрстке").click()
+    page.locator(".hf-chip", has_text="Готова к вёрстке").click()
     assert home_rows(page) == ["Скоро", "Давняя"]
     page.locator(".hf-chip", has_text="Черновик").click()   # несколько статусов
     assert home_rows(page) == ["Без даты", "Скоро", "Прошлая", "Давняя"]

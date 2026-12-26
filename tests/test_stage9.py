@@ -42,7 +42,7 @@ def to_text_view(page, id="r1"):
 
 
 def press_link(page):
-    """Этап 10.1.3: «Ссылка для оператора» стала разделом «Ссылка на конспект» в окне «Поделиться»"""
+    """Этап 10.1.3: «Ссылка для оператора» стала разделом «Ссылка на презентацию» в окне «Поделиться»"""
     page.locator(".tv-side button:has-text('Поделиться')").click()
     page.wait_for_selector(".oplink-url")
     return page.locator(".oplink-url").input_value()
@@ -216,7 +216,7 @@ def test_create_link_in_edit_mode_flushes_changes_and_editing_goes_on(browser, b
     # правка продолжается: свою же запись ключа форма конфликтом не считает, и снимок идёт за сохранением
     page.evaluate("state.meta.title = 'Правка после ссылки'; change(); saveNow();")
     page.wait_for_function("!isDirty()")
-    assert page.evaluate("ed.conflict") is None and not page.locator(".sheet[aria-label='Конспект уже изменили']").count()
+    assert page.evaluate("ed.conflict") is None and not page.locator(".sheet[aria-label='Презентацию уже изменили']").count()
     page.wait_for_function("k => (fakeCloud.db().shares[k].sermon.title === 'Правка после ссылки')", arg=key)
     assert db(page)["sermons"]["r1"]["shareKey"] == key
     ctx.close()
@@ -229,7 +229,7 @@ def test_link_window_has_three_buttons_and_no_disable(browser, base_url):
     page.wait_for_function("state && state.id === 'r1' && ed.id === 'r1' && !ed.busy")
     to_text_view(page)
     url = press_link(page)
-    sheet = page.locator(".oplink .share-sec:first-of-type")   # раздел «Ссылка на конспект» окна «Поделиться»
+    sheet = page.locator(".oplink .share-sec:first-of-type")   # раздел «Ссылка на презентацию» окна «Поделиться»
     assert [b.strip() for b in sheet.locator("button").all_inner_texts() if b.strip()] == ["Скопировать", "Скопировать с форматом", "В Telegram"]
     assert sheet.locator(".hint").count() == 0 and "Откройте её на телефоне" not in sheet.inner_text()
     assert sheet.locator(".btn.danger").count() == 0 and "Отключить" not in sheet.inner_text()
@@ -281,7 +281,7 @@ def test_button_visibility_by_role(browser, base_url):
         assert "Поделиться" in menu and page.locator(".tv-side button:has-text('Поделиться')").count() == 1   # этап 10.1.3: «Поделиться» видят все
         page.locator(".tv-side button:has-text('Поделиться')").click()
         page.wait_for_selector(".sheet.share")
-        has = page.locator(".share .share-sec > .lbl", has_text="Ссылка на конспект").count() == 1
+        has = page.locator(".share .share-sec > .lbl", has_text="Ссылка на презентацию").count() == 1
         page.evaluate("closeSettings()")
         return has, has
 
@@ -304,7 +304,7 @@ def test_busy_by_someone_else_gives_message_and_no_link(browser, base_url):
     page.wait_for_function("state && state.id === 'r1' && ed.id === 'r1' && !ed.busy")
     to_text_view(page)
     page.locator(".tv-side button:has-text('Поделиться')").click()
-    page.wait_for_selector(".oplink .share-sec:first-of-type .hint:has-text('Сейчас конспект правит Ред Акторов')")   # этап 10.1.3: сообщение — в разделе ссылки, PDF остаётся
+    page.wait_for_selector(".oplink .share-sec:first-of-type .hint:has-text('Сейчас презентацию правит Ред Акторов')")   # этап 10.1.3: сообщение — в разделе ссылки, PDF остаётся
     assert db(page).get("shares", {}) == {}
     ctx.close()
 
@@ -321,7 +321,7 @@ def test_share_text_is_same_for_copy_and_telegram(browser, base_url):
     url = press_link(page)
     date = page.evaluate("fmtDate('2026-11-15')")
     assert date == "15 ноября 2026 г."
-    body = ["Конспект для оператора слайдов", "Вера и дела | Иван Петров", date]
+    body = ["Презентация для оператора слайдов", "Вера и дела | Иван Петров", date]
     # кнопки: у «Скопировать» и «В Telegram» есть значки
     assert page.locator(".oplink .share-sec:first-of-type .btn", has_text="Скопировать").locator(".ic").count() == 2 and page.locator(".oplink .share-sec:first-of-type .btn.primary .ic").count() == 1
     # «Скопировать»: ссылка, линия, название, автор, дата — простой текст
@@ -348,7 +348,7 @@ def test_share_text_without_author_and_date(browser, base_url):
     page.evaluate("id => navigate(sermonHash(id))", "r1")
     page.wait_for_function("state && state.id === 'r1' && ed.id === 'r1' && !ed.busy")
     lines = lambda: page.evaluate("opShareLines('U')")
-    head = ["U", LINE, "Конспект для оператора слайдов"]
+    head = ["U", LINE, "Презентация для оператора слайдов"]
     assert lines() == head + ["Вера и дела | Иван Петров", "15 ноября 2026 г."]
     page.evaluate("state.meta.firstName = ''; state.meta.lastName = ''")
     assert lines() == head + ["Вера и дела", "15 ноября 2026 г."]

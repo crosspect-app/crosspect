@@ -10,10 +10,10 @@ SERMONS = {"s1": rec("s1", "Вера", owner="ivan@x.pl")}
 def test_menu_has_no_new_outline_and_no_download_file(browser, base_url):
     ctx, page = cloud_page(browser, base_url, user=ED, members=MEMBERS_ED, sermons=SERMONS)
     page.wait_for_selector(".scard")
-    assert "Новый конспект" not in menu_items(page) and "Скачать файл" not in menu_items(page)   # на списке
+    assert "Новая презентация" not in menu_items(page) and "Скачать файл" not in menu_items(page)   # на списке
     open_sermon(page, "s1")
     items = menu_items(page)
-    assert "Новый конспект" not in items and "Скачать файл" not in items
+    assert "Новая презентация" not in items and "Скачать файл" not in items
     assert page.evaluate("typeof saveFile") == "function"   # сама функция осталась
     ctx.close()
 

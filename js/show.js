@@ -49,7 +49,7 @@ async function showScreens(){
 async function showOpen(fromSelected, how){
   if (showOn() || SHOW.opening || screen !== 'sermon' || !state) return;
   const list = showSlides();
-  if (!list.length){ toast('В конспекте нет слайдов для показа'); return; }
+  if (!list.length){ toast('В презентации нет слайдов для показа'); return; }
   let pop = null;
   if (how === 'win'){   // окно — сразу, пока действует нажатие
     pop = window.open('', 'crosspect-show', 'popup,width=960,height=540');

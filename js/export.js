@@ -137,7 +137,7 @@ async function exportMany(){
   // в архив идёт одна заставка — первая (у всех заставок один номер в Holyrics, этап 9.6); своя заставка входит только с картинкой (этап 10.9.1.1)
   const first = state.blocks.find(b => b.type === 'splash');
   const list = units().filter(b => slideDrawn(b) && (b.type !== 'splash' || (b === first && (!isCustomSplash(b) || picOn(b)))));   // части отрывка — отдельные JPEG (этап 10.4), загруженные картинки (10.9.1); своя заставка — только с картинкой (10.9.1.1)
-  if (!list.length){ toast('В конспекте нет слайдов для архива: видео, свободные слайды, незагруженная заставка и картинки, которые не загружены в форму, в него не входят'); return; }
+  if (!list.length){ toast('В презентации нет слайдов для архива: видео, свободные слайды, незагруженная заставка и картинки, которые не загружены в форму, в него не входят'); return; }
   if (!checkNames()) return;
   if (list.length === 1){ exportOne(list[0]); return; }
   exporting = true; motionPause();

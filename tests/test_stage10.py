@@ -221,7 +221,7 @@ def test_background_order_and_own_format(browser, base_url):
     assert page.evaluate(fid, {"series": "a1", "format": "system"}) == "system"
     assert page.evaluate(fid, {"series": "a1", "format": "gone"}) == "f2"     # формата уже нет — по серии
     # поле в «О проповеди» (админ видит всегда): действующий фон и откуда он
-    page.get_by_role("button", name="Новый конспект").first.click()
+    page.get_by_role("button", name="Новая презентация").first.click()
     page.wait_for_selector(".meta-sheet")
     f = page.locator(".meta-sheet [aria-label='Формат фона']")
     assert f.inner_text().strip() == "Синий (по умолчанию)"

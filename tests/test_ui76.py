@@ -181,11 +181,11 @@ def test_status_pill_moves_and_wedge_flashes(browser, base_url):
     open_sermon(page, "s1")
     assert not anim_on(page, ".topbar .lg-c")   # при открытии клин не вспыхивает
     start_edit(page)
-    opt(page, "Готов к вёрстке").click()
+    opt(page, "Готова к вёрстке").click()
     page.wait_for_selector(".stswitch .sw-pill")   # подложка переезжает на новое место
     assert anim_on(page, ".topbar .lg-c")   # клин вспыхивает
     page.wait_for_function("!document.querySelector('.stswitch .sw-pill') && !document.querySelector('.pill-wait')", timeout=3000)
-    assert page.locator(".stswitch .sw-opt.on").inner_text() == "Готов к вёрстке"
+    assert page.locator(".stswitch .sw-opt.on").inner_text() == "Готова к вёрстке"
     # обратно на «Черновик»: подложка переезжает, клин не вспыхивает
     page.wait_for_function("!document.querySelector('.topbar .lg-c').getAnimations().length")
     opt(page, "Черновик").click()
@@ -354,7 +354,7 @@ def test_home_skeleton_then_cards_reveal(browser, base_url):
     assert page.evaluate("document.getAnimations().some(a => a.animationName === 'sk-shine')")   # серые заготовки мерцают
     assert page.evaluate("getComputedStyle(document.querySelector('.sk-card'), '::after').animationDuration") == "1.2s"
     page.evaluate("cloud.list = new Map(); renderHomeList()")   # проповедей нет — обычный пустой экран
-    assert page.locator(".sk-card").count() == 0 and "Пока нет ни одного конспекта" in page.inner_text("#home-list")
+    assert page.locator(".sk-card").count() == 0 and "Пока нет ни одной презентации" in page.inner_text("#home-list")
     assert page.evaluate("document.querySelector('#home-list').classList.contains('reveal')")   # заготовки сменились проявлением
     assert not page.errors, page.errors
     ctx.close()

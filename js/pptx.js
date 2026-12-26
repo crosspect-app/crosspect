@@ -166,7 +166,7 @@ function pptxNotes(b, n, black){
 async function exportPPTX(){
   if (exporting) return;
   const list = units().filter(b => TYPES[b.type].slide);   // части отрывка — отдельные слайды (этап 10.4)
-  if (!list.length){ toast('В конспекте пока нет слайдов'); return; }
+  if (!list.length){ toast('В презентации пока нет слайдов'); return; }
   if (!checkNames()) return;   // этап 9.6: названия нужны для файлов Holyrics — как для JPEG и PDF
   exporting = true; motionPause();
   const pr = exportProgress('Собираю PowerPoint', list.length);
@@ -193,7 +193,7 @@ async function exportPPTX(){
 
 /* «⋯ → Экспорт» (этап 10.1.3; было «Скачать слайды» и «PDF для оператора»): JPEG в архиве, PowerPoint или PDF для оператора */
 function openExport(){
-  if (!state || !state.blocks.some(b => TYPES[b.type].slide)){ toast('В конспекте пока нет слайдов'); return; }
+  if (!state || !state.blocks.some(b => TYPES[b.type].slide)){ toast('В презентации пока нет слайдов'); return; }
   const opt = (icon, title, text, fn) => h('button', { type:'button', class:'btn dl-opt', onclick:() => { closeSettings(); fn(); } },
     h('span', { class:'dl-opt-title' }, ic(icon), title), h('span', { class:'dl-opt-text', text }));
   settingsOverlay.innerHTML = '';

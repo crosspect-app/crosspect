@@ -47,8 +47,8 @@ def test_editor_sets_ready_and_author_is_locked_out(browser, base_url):
     wait_home(page)
     open_sermon(page, "s1")
     start_edit(page)
-    assert page.locator(".topbar .stswitch .sw-opt").all_inner_texts() == ["Черновик", "Готов к вёрстке", "У редактора", "Презентация готова"]
-    opt(page, "Презентация готова").click()
+    assert page.locator(".topbar .stswitch .sw-opt").all_inner_texts() == ["Черновик", "Готова к вёрстке", "У редактора", "Готова"]
+    opt(page, "Готова").click()
     page.locator("#app").get_by_role("button", name="Готово").click()
     page.wait_for_function("fakeCloud.db().sermons.s1.status === 'ready' && ed.mode === 'view'")
     ctx.close()
@@ -56,7 +56,7 @@ def test_editor_sets_ready_and_author_is_locked_out(browser, base_url):
     wait_home(page)
     open_sermon(page, "s1")
     assert page.locator(".topbar .hd-edit").is_disabled()
-    assert opt(page, "Презентация готова").is_disabled() and opt(page, "Черновик").count()
+    assert opt(page, "Готова").is_disabled() and opt(page, "Черновик").count()
     assert "Презентация уже готова" in page.locator(".topbar .hd-edit").get_attribute("title")
     assert not page.errors, page.errors
     ctx.close()
@@ -67,8 +67,8 @@ def test_ready_in_list_card_filter_and_trash(browser, base_url):
     ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons=sermons)
     wait_home(page)
     chips = page.locator(".home-filters .hf-chip")
-    assert chips.all_inner_texts() == ["Черновик", "Готов к вёрстке", "У редактора", "Презентация готова"]
-    assert page.locator(".srow.st-ready .stchip.st-ready").inner_text() == "Презентация готова"
+    assert chips.all_inner_texts() == ["Черновик", "Готова к вёрстке", "У редактора", "Готова"]
+    assert page.locator(".srow.st-ready .stchip.st-ready").inner_text() == "Готова"
     page.locator(".home-filters .hf-chip.st-ready").click()
     page.locator(".home-filters .hf-chip.st-work").click()   # несколько статусов сразу
     page.wait_for_function("document.querySelectorAll('.scard').length === 2")
@@ -79,7 +79,7 @@ def test_ready_in_list_card_filter_and_trash(browser, base_url):
     page.evaluate("""() => { const db = fakeCloud.db(); db.sermons.a.deletedAt = Date.now(); db.sermons.a.deletedBy = 'admin@x.pl'; fakeCloud.put(db); }""")
     page.wait_for_selector(".home-trash")
     page.locator(".home-trash").click()
-    assert page.locator(".trash-row .stchip.st-ready").inner_text() == "Презентация готова"
+    assert page.locator(".trash-row .stchip.st-ready").inner_text() == "Готова"
     assert not page.errors, page.errors
     ctx.close()
 

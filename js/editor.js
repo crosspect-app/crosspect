@@ -1,14 +1,14 @@
 'use strict';
 
 /* ========= Работа редактора (этапы 7, 7.2, 7.3 и 9.7) =========
-   1. Статус конспекта (этап 7.3) — «Черновик» (в облаке `draft`), «Готов к вёрстке» (`submitted`), «У редактора» (`work`),
-      с этапа 9.7 ещё «Презентация готова» (`ready`).
+   1. Статус конспекта (этап 7.3) — «Черновик» (в облаке `draft`), «Готова к вёрстке» (`submitted`), «У редактора» (`work`),
+      с этапа 9.7 ещё «Готова» (`ready`).
       Переключатель — один, на экране проповеди (statusSwitch); в списке проповедей статус только виден.
       Статус меняется только в режиме правки, как обычная правка: уходит в облако вместе с содержимым (автосохранение или
       Ctrl+S), правку не закрывает и в отмену не входит. В просмотре щелчок по переключателю подсвечивает «Редактировать» (этап 9.8).
-      «Черновик» ↔ «Готов к вёрстке» — в любую сторону, без ограничений. «У редактора» и «Презентация готова» ставит и снимает
+      «Черновик» ↔ «Готова к вёрстке» — в любую сторону, без ограничений. «У редактора» и «Готова» ставит и снимает
       только редактор или админ; пока стоит любой из них, автор (роль preacher) конспект не правит (canEditCloud в cloud.js,
-      правило в cloud/firestore.rules). «Презентация готова» больше ни на что не влияет.
+      правило в cloud/firestore.rules). «Готова» больше ни на что не влияет.
    2. Отметка «доработать»: ставят и снимают только редактор и админ, в любой момент (замок не нужен); с этапа 9.7 её видит
       и автор (флажок в ленте, счётчик, метка в «Тексте»), но кнопки у него нет. Лежит не в проповеди, а в документе
       `editor/state` (пишут только редактор и админ): { flags: { <id слайда>: { t: 1 | 0 } } }, t — отметка стоит.
@@ -28,30 +28,24 @@ function setSermonStatus(key){
   state.updatedAt = Math.max(Date.now(), state.updatedAt + 1);   // как change(), но без истории отмены: статус в неё не входит
   persistDraft();
   onEdit();
-  MOTION.ui.flare = key === 'submitted';   // «Готов к вёрстке»: клин знака один раз вспыхивает — только когда человек сам переключил (7.6)
+  MOTION.ui.flare = key === 'submitted';   // «Готова к вёрстке»: клин знака один раз вспыхивает — только когда человек сам переключил (7.6)
   renderTopbar();
-  if (typeof inSlides === 'function' && inSlides() && filmEl) syncFilm();   // этап 9.6: значки проблем на миниатюрах видны со статуса «Готов к вёрстке»
+  if (typeof inSlides === 'function' && inSlides() && filmEl) syncFilm();   // этап 9.6: значки проблем на миниатюрах видны со статуса «Готова к вёрстке»
 }
-const STATUS_TIPS = {
-  draft:'Конспект ещё пишется',
-  submitted:'Конспект закончен: редактор увидит, что пора делать слайды',
-  work:'Конспект взял редактор. Пока стоит этот статус, автор конспект не правит',
-  ready:'Слайды сделаны. Пока стоит этот статус, автор конспект не правит',
-  workAuthor:'Этот статус ставит и снимает редактор'
-};
+const STATUS_TIPS = { workAuthor:'Этот статус ставит и снимает редактор' };   // подсказка только там, где без неё не понять, почему положение недоступно
 /* Переключатель статуса в шапке проповеди: четыре положения. Чужой конспект автору — просто метка */
 function statusSwitch(){
   const cur = statusKey(state.cloudStatus);
   if (cloud.role === 'preacher' && !canEditCloud() && !atEditor(state)) return h('span', { class:'stchip st-' + cur, text:STATUS_LABELS[cur] });
   const live = editing();
-  const full = h('div', { class:'stswitch st-' + cur + (live ? '' : ' view'), role:'radiogroup', 'aria-label':'Статус конспекта' },
+  const full = h('div', { class:'stswitch st-' + cur + (live ? '' : ' view'), role:'radiogroup', 'aria-label':'Статус презентации' },
     STATUS_KEYS.map(k => {
       const o = statusOpt(k, cur);
       return h('button', { type:'button', role:'radio', class:'sw-opt st-' + k + (k === cur ? ' on' : ''), 'aria-checked':String(k === cur),
         disabled:!o.can, title:o.tip, onclick:() => setSermonStatus(k) }, STATUS_LABELS[k]);
     }));
   // Этап 10.1: когда в шапке мало места (css: до 1400 px), вместо четырёх положений — одна кнопка «Черновик ▾» со списком тех же статусов
-  const drop = h('button', { type:'button', class:'stdrop st-' + cur + (live ? '' : ' view'), 'aria-haspopup':'listbox', 'aria-label':'Статус конспекта: ' + STATUS_LABELS[cur], title:STATUS_TIPS[cur],
+  const drop = h('button', { type:'button', class:'stdrop st-' + cur + (live ? '' : ' view'), 'aria-haspopup':'listbox', 'aria-label':'Статус презентации: ' + STATUS_LABELS[cur],
     onclick:() => dropdown(drop, STATUS_KEYS.map(k => { const o = statusOpt(k, statusKey(state.cloudStatus)); return { label:STATUS_LABELS[k], on:k === statusKey(state.cloudStatus), off:!o.can, tip:o.tip, pick:() => setSermonStatus(k) }; }), { fit:true }) },
     h('span', { class:'dtext', text:STATUS_LABELS[cur] }), ic('down'));
   return h('span', { class:'stwrap' }, full, drop);
@@ -62,13 +56,13 @@ const noSlides = () => !state.blocks.some(b => TYPES[b.type] && TYPES[b.type].sl
 function statusOpt(k, cur){
   if (!canPickStatus(k)) return { can:false, tip:STATUS_TIPS.workAuthor };
   if (k !== cur && k !== 'draft' && noSlides()) return { can:false, tip:'Сначала добавьте слайды' };
-  return { can:true, tip:STATUS_TIPS[k] };
+  return { can:true, tip:null };
 }
 /* Слайды добавили или удалили все: доступность положений переключателя — без перерисовки шапки (зовёт updateStatus) */
 function syncStatusSwitch(){
   const sw = document.querySelector('.topbar .stswitch'); if (!sw || !state) return;
   const cur = statusKey(state.cloudStatus);
-  sw.querySelectorAll('.sw-opt').forEach(b => { const k = STATUS_KEYS.find(x => b.classList.contains('st-' + x)), o = statusOpt(k, cur); b.disabled = !o.can; b.title = o.tip; });
+  sw.querySelectorAll('.sw-opt').forEach(b => { const k = STATUS_KEYS.find(x => b.classList.contains('st-' + x)), o = statusOpt(k, cur); b.disabled = !o.can; b.title = o.tip || ''; });
 }
 
 /* ----- Доработать ----- */
