@@ -21,7 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { engine: firefox, shard: 1, of: 1, files: tests/test_zzdbg.py }
+          - { engine: firefox, shard: 1, of: 1, files: tests/test_zzdbg.py tests/test_stage113.py tests/test_stage116.py tests/test_stage118b.py }
     env:
       CROSSPECT_BROWSER: ${{ matrix.engine }}
       CROSSPECT_SHARD: ''

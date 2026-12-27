@@ -59,7 +59,7 @@
 /* Подпись «Оператору» — из CSS: в текст, копирование и выделение не попадает */
 :where(.cols) .ntag{display:flex;align-items:center;gap:7px;font-size:12px;line-height:16px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;user-select:none;-webkit-user-select:none}
 :where(.cols) .ntag svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}:where(.cols) .ntag::after{content:attr(data-l)}
-:where(.cols) :is(.th,.im,.vi,.fr) .row{gap:9px}:where(.cols) .tic{flex:none;width:21px;height:21px;margin-top:calc(var(--pd) + var(--l)/2 - 11px);fill:none;stroke:var(--tic);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+:where(.cols) :is(.th,.im,.vi,.fr) .row{gap:9px}:where(.cols) .tic{flex:none;pointer-events:none;user-select:none;-webkit-user-select:none;width:21px;height:21px;margin-top:calc(var(--pd) + var(--l)/2 - 11px);fill:none;stroke:var(--tic);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 /* Писание в покое — нейтральное, границ слайдов не видно; жёлтое и с делением — под мышью или с курсором в нём, пока лист правят (.hot).
    Высота от этого не меняется */
 :where(.cols) .sc .box{background:var(--sc);transition:background-color .15s}:where(.cols) .sc.sel .box{background:var(--sc-on)}:where(.cols) .sc :is(.rm,.v i:first-child),:where(.cols) .sc .mini{color:var(--sc-m)}:where(.cols) .sc .mini{background:var(--sc-b)}
