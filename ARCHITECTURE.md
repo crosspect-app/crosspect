@@ -35,9 +35,9 @@ state = { app:'swp-sermon', v:2, id, createdAt, updatedAt, savedAt,
 ```
 Блоки — слайды по порядку и заметки оператору между ними. Общее: `id, type, collapsed`. У слайдов (`TYPES[type].slide`) ещё `todo` («доработать») и `speech` — «Текст к слайду», HTML (`sanitize`). Поля `done` («готово») больше нет: `normalize` его убирает. По типам:
 - `splash`: только общие поля; название, имя и дата берутся из `meta`
-- `scripture`: (вид стихов — общий, в настройках слайдов) `items:[ {kind:'scripture', lang, book, chapter, sel, verses:[{num,text,orig}], ref, translation} | {kind:'scripture', manual:true, mBook, mChapter, mVerses, translation, verses:[{num,text}]} | {kind:'text', html, align, caps} | {kind:'line'} ]`; `split` — отрывок (`js/passage.js`)
-- `thesis`: `name, nameAuto, valign, parts:[ {kind:'text', html, align, scale, caps, frame} | {kind:'line'} ]`; `text` — склейка частей (для названия и старых версий)
-- `quote`: `text, first, last, caption, scale, caps, half, halfW, frame, photo` (10.5: имя и фамилия вместо `author`, `quoteAuthor(b)`; `photo` (id из `bankPhotos`; 10.5.3: `crop`, `rot`, `outline`, `round`) — `js/photos.js`; `half`: `full` / `left` / `right`, `data-half` на `.sl-box` и `.sl-author`)
+- `scripture`: (вид стихов — общий, в настройках слайдов) `items:[ {kind:'scripture', lang, book, chapter, sel, verses:[{num,text,orig}], ref, translation} | {kind:'scripture', manual:true, mBook, mChapter, mVerses, translation, verses:[{num,text}]} | {kind:'text', html, align, scale} | {kind:'line'} ]`; `split` — отрывок (`js/passage.js`)
+- `thesis`: `name, nameAuto, valign, parts:[ {kind:'text', html, align, scale, frame} | {kind:'line'} ]`; `text` — склейка частей (для названия и старых версий)
+- `quote`: `text, first, last, caption, scale, half, halfW, frame, photo` (10.5: имя и фамилия вместо `author`, `quoteAuthor(b)`; `photo` (id из `bankPhotos`; 10.5.3: `crop`, `rot`, `outline`, `round`) — `js/photos.js`; `half`: `full` / `left` / `right`, `data-half` на `.sl-box` и `.sl-author`)
 - `image`: `name, mode('ask'|'upload'), desc, layers` (слои 10.9.2 — `normPicLayers`, `js/slideimages.js`); `video`: `name, mode('link'|'send'), url, from, to, desc`; `free`: `name, desc`
 - `note`: `text` (не слайд: без номера, `done`, `todo`, `speech`)
 
