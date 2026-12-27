@@ -263,6 +263,8 @@ def test_mouse_selects_through_rows(browser, base_url):
     pg.mouse.move(a["x"] + 2, a["y"] + 18)
     pg.mouse.down()
     pg.mouse.move(b["x"] + 40, b["y"] + 18, steps=8)
+    pg.wait_for_timeout(100)
+    pg.mouse.move(b["x"] + 42, b["y"] + 18, steps=2)   # рука не останавливается мгновенно: Firefox слитые движения берёт по первому
     pg.mouse.up()
     s = pg.evaluate("getSelection().toString()")
     assert "Первая" in s and "Тезис" in s
