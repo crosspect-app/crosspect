@@ -42,3 +42,18 @@ def test_function_names_are_unique():
                 dup.append((name, seen[name], f.name))
             seen[name] = f.name
     assert not dup, dup
+
+
+def test_cloud_api_has_everything_the_form_calls():
+    """Подмена облака в тестах может уметь больше настоящего: каждая функция, которую зовёт форма, должна быть в cloud-api.mjs (этап 11.8)."""
+    api = (ROOT / "js" / "cloud-api.mjs").read_text("utf-8")
+    body = api[api.index("export function createCloudAPI"):]
+    have = set(re.findall(r"^    (?:async )?(\w+)\(", body, re.M)) | set(re.findall(r"^    (\w+)(?:,|:)", body, re.M))
+    calls = set()
+    for f in (ROOT / "js").glob("*.js"):
+        src = re.sub(r"/\*.*?\*/|//[^\n]*", "", f.read_text("utf-8"), flags=re.S)
+        calls |= set(re.findall(r"cloud\.api\.(\w+)\(", src))
+        if "const api = cloud.api" in src:
+            calls |= set(re.findall(r"(?<![\w.])api\.(\w+)\(", src))
+    missing = calls - have - {"explain"}
+    assert "myOutlines" in calls and not missing, missing

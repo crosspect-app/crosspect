@@ -76,7 +76,7 @@ const OL_PANELS = (() => {
     if (first) near(mine, mine.querySelector('.on'));
   }
   const slideName = r => {
-    const name = OL_KINDS[r.type] || 'Строка', s = String(r.text || '').slice(0, 300).replace(/\s+/g, ' ').trim();
+    const name = OL_KINDS[r.type] || 'Строка', s = String((r.type === 'thesis' && r.verses ? (r.verses.find(v => v.text.trim()) || {}).text : r.text) || '').slice(0, 300).replace(/\s+/g, ' ').trim();
     if (r.nm) return r.nm;   // имя даёт форма: часть отрывка, слайд из нескольких частей
     if (r.type === 'splash') return name;
     if (r.type === 'scripture') return olRef(r) || name;

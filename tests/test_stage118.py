@@ -520,7 +520,7 @@ def test_no_old_word_anywhere():
     for f in [ROOT / "index.html", ROOT / "outlines" / "index.html", *(ROOT / "js").iterdir(), *(ROOT / "css").iterdir(), *(ROOT / "bible").iterdir()]:
         if f.is_file() and f.suffix in (".js", ".mjs", ".css", ".html") and f.name != "moveoutlines.js":
             bad += [f"{f.name}:{i}" for i, l in enumerate(f.read_text("utf-8").splitlines(), 1) if re.search("презентац", l, re.I)]
-    code = re.sub(r"/\*.*?\*/|//.*", "", (ROOT / "js" / "moveoutlines.js").read_text("utf-8"), flags=re.S)
+    code = re.sub(r"/\*.*?\*/|//[^\n]*", "", (ROOT / "js" / "moveoutlines.js").read_text("utf-8"), flags=re.S)
     assert not bad and not re.search("презентац|Готово»", code, re.I), bad
 
 

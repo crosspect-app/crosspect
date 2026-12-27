@@ -35,7 +35,11 @@ function txScr(b){
   const it = b && b.type === 'scripture' && Array.isArray(b.items) && b.items.length === 1 ? b.items[0] : null;
   return it && it.kind === 'scripture' && !it.manual && OL_TR[it.lang] ? it : null;
 }
-const txThesis = b => { const a = (b.parts || []).filter(p => p.kind === 'text'); return a.length === 1 ? a[0] : null; };
+const txThesis = b => { const a = b.parts || []; return a.length === 1 && a[0].kind === 'text' ? a[0] : null; };
+/* Поля слайда из нескольких частей подряд: части тезиса, «Текст» и стихи Писания. o[k] — где лежит HTML; tx — текст, а не стих */
+const txFields = b => b.type === 'thesis' ? b.parts.filter(p => p.kind === 'text').map(o => ({ o, k:'html', tx:1 }))
+  : b.items.flatMap(it => it.kind === 'text' ? [{ o:it, k:'html', tx:1 }] : it.kind === 'scripture' ? txVerses({ items:[it] }).map((o, i, a) => ({ o, k:'text', i, a })) : []);
+const txField = f => f.tx ? Object.assign({ tx:1 }, richParse(f.o.html)) : txVerse(f.o, f.i, f.a);
 /* Стих на листе: { num, text, m }; mg — в этом переводе он объединён с соседним. Правится прямо там (этап 11.7) */
 const txVerse = (v, i, a) => { const x = Object.assign({ num:String(v.num || '') }, richParse(v.text)); if (v.orig === '' && a.some(z => z.orig)) x.mg = 1; return x; };
 const txItems = b => b.items.filter(it => it.kind === 'scripture'), txVerses = b => txItems(b).flatMap(it => (it.verses || []).filter(v => v.num || plain(v.text).trim()));   // стихи слайда подряд
@@ -46,12 +50,12 @@ function txReset(b){ txItems(b).forEach(it => { if (it.manual) return; it.verses
 /* Название, которое задали руками: не совпадает с тем, что складывается из описания само */
 const txAuto = t => autoName(textToHTML(t));
 const txOwnName = b => { const n = cleanName(b.name); return n && n !== txAuto(b.desc) && n !== TYPES[b.type].label ? n : ''; };
-/* Слайд Писания, который целиком текстом не выразить. На месте стиха n — \u0001n\u0001: стихи правят и здесь, остальное — в «Слайдах» */
+/* Слайд Писания, который целиком текстом не выразить. На месте поля n (стих, «Текст») — \u0001n\u0001: их правят и здесь, места и линии — в «Слайдах» */
 function txScrView(b){
   let n = 0;
   return b.items.map(it => {
     if (it.kind === 'line') return '<hr>';
-    if (it.kind === 'text') return plain(it.html).trim() ? '<p class="tx">' + sanitize(it.html) + '</p>' : '';
+    if (it.kind === 'text') return '\u0001' + n++ + '\u0001';
     const ref = (it.ref || refString(it) || '').trim(), tr = (it.translation || '').trim();
     return '<p class="rf">' + esc([ref || 'Место не указано', tr].filter(Boolean).join(' · ')) + '</p>' + (it.verses || []).filter(v => v.num || plain(v.text).trim()).map(() => '\u0001' + n++ + '\u0001').join('');
   }).join('');
@@ -63,7 +67,7 @@ function txRow(b, u){
     case 'note': return Object.assign(r, { text:S(b.text) });
     case 'scripture': {
       const it = txScr(b);
-      if (!it) return Object.assign(r, { cx:txScrView(b), nm:b.items.filter(x => x.kind === 'scripture').map(x => (x.ref || refString(x) || '').trim()).filter(Boolean).join(' · ') || OL_KINDS.scripture, verses:txVerses(b).map(txVerse) });
+      if (!it) return Object.assign(r, { cx:txScrView(b), nm:b.items.filter(x => x.kind === 'scripture').map(x => (x.ref || refString(x) || '').trim()).filter(Boolean).join(' · ') || OL_KINDS.scripture, verses:txFields(b).map(txField) });
       const has = it.verses.some(v => v.orig || plain(v.text).trim());
       Object.assign(r, { lang:it.lang, book:it.book, chapter:it.chapter, sel:it.sel.slice(), verses:has ? it.verses.map(txVerse) : [] });
       if (u._part){ const st = partStarts(b), k = u._part.k; Object.assign(r, { of:b.id, k, vs:[st[k], k + 1 < st.length ? st[k + 1] : it.verses.length], nm:olRef(Object.assign({}, r, { sel:u.items[0].sel })) }); }
@@ -72,8 +76,8 @@ function txRow(b, u){
     case 'thesis': {
       const p = txThesis(b);
       if (p) return Object.assign(r, richParse(p.html));
-      const one = plain(b.text).replace(/\s+/g, ' ').trim();
-      return Object.assign(r, { cx:(b.parts || []).map(q => q.kind === 'line' ? '<hr>' : plain(q.html).trim() ? '<p class="tx">' + sanitize(q.html) + '</p>' : '').join(''), lb:OL_KINDS.thesis, nm:one || OL_KINDS.thesis });
+      let n = 0;
+      return Object.assign(r, { cx:b.parts.map((q, k) => q.kind === 'line' ? '\u0002' + k + '\u0002' : '\u0001' + n++ + '\u0001').join(''), verses:txFields(b).map(txField) });
     }
     case 'quote': return extra([b.caption]) && Object.assign(r, richParse(b.text), { first:S(b.first), last:S(b.last) });
     case 'image': {
@@ -92,7 +96,7 @@ const TX_ROWS = { rows:[], fresh:new Set() };   // rows — строки, кот
 /* Место, которое ещё не выбрали: на листе — полоса, в документе — пустая строка */
 const txPending = r => r.type === 'scripture' && !r.book && r.cx === undefined && (TX_ROWS.fresh.has(r.id) || !blockById(r.id));
 const txIsText = r => r.type === 'text' || txPending(r);
-const txKey = r => { const x = Object.assign({}, r); delete x.was; if (x.text !== undefined) Object.assign(x, txTail(x)); if (r.type === 'image' && r.named) x.text = cleanName(x.text); return canon(x); };
+const txKey = r => { const x = Object.assign({}, r); delete x.was; if (x.text !== undefined) Object.assign(x, txTail(x)); if (x.cx !== undefined && x.verses) x.verses = x.verses.map(v => v.tx ? Object.assign({}, v, txTail(v)) : v); if (r.type === 'image' && r.named) x.text = cleanName(x.text); return canon(x); };
 /* old — строки, что на листе: у тех же абзацев остаются те же id (и курсор), а пустые строки, которых в документе нет, — на месте */
 function txDerive(old){
   old = old || [];
@@ -203,7 +207,13 @@ function txNew(r){
 function txWrite(b, r, out){
   const set = (o, k, v) => { if (o[k] !== v){ o[k] = v; out.dirty = true; } };
   const verses = list => { if (r.verses.length === list.length) list.forEach((v, i) => { if (!txEq(richParse(v.text), r.verses[i])) set(v, 'text', txHTML(r.verses[i])); }); };   // стихов нет — текст ещё в пути
-  if (r.cx !== undefined){ if (r.type === 'scripture') verses(txVerses(b)); return; }
+  if (r.cx !== undefined){
+    if (!r.verses) return;
+    const a = txFields(b); let hit = false; if (a.length !== r.verses.length) return;
+    a.forEach((f, i) => { if (!txEq(richParse(f.o[f.k]), r.verses[i])){ set(f.o, f.k, txHTML(r.verses[i])); hit = true; } });
+    if (hit && b.type === 'thesis'){ syncThesisText(b); syncAutoName(b); }
+    return;
+  }
   const named = (was, now) => { if (!cleanName(b.name) || b.name === txAuto(was)) set(b, 'name', txAuto(now)); };   // название шло за описанием — идёт и дальше
   switch (r.type){
     case 'thesis': { const p = txThesis(b), h = txHTML(r); if (p && h !== txHTML(richParse(p.html))){ p.html = h; syncThesisText(b); syncAutoName(b); out.dirty = true; } return; }
@@ -281,4 +291,35 @@ function txCut(b, i, on){
     const at = state.blocks[j].at, p = at && srcId(at.s) === b.id ? +String(at.s).split(PART_SEP)[1] || 0 : -1; if (p < k) continue;
     state.blocks[j].at = on ? { s:partId(b, p + 1), n:at.n } : { s:partId(b, p - 1), n:p === k ? at.n + above : at.n };
   }
+}
+
+/* ----- Линия в тезисе (просьба Виталия, 27 декабря) -----
+   Часть i делится на куски a: первый — в ней самой, остальные — новые части с её размером, выравниванием и регистром, между ними линии.
+   Возвращает место курсора: кусок k, буква off. Пустой первый кусок части не заводит: линия встаёт перед ней */
+function txLine(b, i, a, k, off){
+  const p = b.parts.filter(x => x.kind === 'text')[i]; if (!p) return null;
+  const skip = !a[0].text.trim() && a.length > 1, out = []; let used = false, foc = null;
+  a.forEach((x, j) => {
+    if (j) out.push({ kind:'line' });
+    if (!j && skip) return;
+    if (j < a.length - 1 && !x.text.trim() && j) return;   // две линии подряд: между ними пусто
+    const q = used ? Object.assign(newThesisPart(), JSON.parse(JSON.stringify(p))) : p; used = true;
+    q.html = txHTML(x); out.push(q); if (j === k || (!foc && j > k)) foc = q;
+  });
+  b.parts.splice(b.parts.indexOf(p), 1, ...out);
+  syncThesisText(b); syncAutoName(b);
+  return { part:b.parts.filter(x => x.kind === 'text').indexOf(foc || p), off };
+}
+/* Убрать линию k. Соседние тексты — один, с переносом строки между ними; вид — от первого. Линия с краю — убирается только она */
+function txUnline(b, k){
+  const l = b.parts[k], p = b.parts[k - 1], n = b.parts[k + 1]; if (!l || l.kind !== 'line') return null;
+  const T = b.parts.filter(x => x.kind === 'text'), at = x => T.indexOf(x);
+  if (p && n && p.kind === 'text' && n.kind === 'text'){
+    const x = txTail(richParse(p.html)), y = richParse(n.html), both = x.text.trim() && y.text.trim();
+    p.html = txHTML(both ? richGlue(x, { text:'\n' }, y) : x.text.trim() ? x : y);
+    b.parts.splice(k, 2); syncThesisText(b); syncAutoName(b);
+    return { part:at(p), off:both ? x.text.length + 1 : x.text.trim() ? x.text.length : 0 };
+  }
+  b.parts.splice(k, 1); syncThesisText(b); syncAutoName(b);
+  return n && n.kind === 'text' ? { part:at(n), off:0 } : p && p.kind === 'text' ? { part:at(p), off:'end' } : { part:0, off:0 };
 }

@@ -96,6 +96,7 @@ const TX_CTX = {
   step:key => histStep(key, txCarOf(OL_EDITOR.car(), OL_EDITOR.doc().rows)), undo:() => undo(), redo:() => redo(),
   keep:id => !!blockById(id) && !TX_ROWS.fresh.has(id),
   pack:txPack, unpack:txUnpack,
+  line:(r, i, a, k, off) => txParts(r, b => txLine(b, i, a, k, off)), unline:(r, k) => txParts(r, b => txUnline(b, k)),
   cut:(r, i, on) => txScrEdit(r, b => txCut(b, i, on)), reset:r => txScrEdit(r, txReset), fixed:r => txFixed(blockById(srcId(r.id))),
   plain:r => { const b = blockById(r.id); return !b ? '' : b.type === 'scripture' ? slideText(b) : plain(b.text); },
   async file(id, f){
@@ -112,6 +113,13 @@ const TX_CTX = {
     fill:() => { state.blocks.forEach(b => { const it = txScr(b); if (it && it.sel.length && !it.verses.some(v => plain(v.text).trim())) syncVerses(it); }); passageTidyAll(); histQuiet(); if (editing() || !cloudSermon()) change(); txSync(); }
   }
 };
+/* Линия в тезисе: части блока меняются, курсор — в ту же часть. Один шаг отмены */
+function txParts(r, f){
+  const b = blockById(r.id); if (!b || b.type !== 'thesis' || readOnly()) return;
+  histStep('', txCarOf(OL_EDITOR.car(), OL_EDITOR.doc().rows));
+  const at = f(b); if (!at){ hist.step = undefined; return; }
+  change(); TX.car = Object.assign({ u:b.id, k:-1, off:at.off }, txThesis(b) ? {} : { y:at.part }); txSync();
+}
 /* Деление и «Сбросить правки»: правка блока, а не строк */
 function txScrEdit(r, f){
   const b = blockById(srcId(r.id)); if (!b) return;

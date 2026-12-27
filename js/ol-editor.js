@@ -11,6 +11,7 @@
      onChange(o)                   может вернуть строки, если документ сам что-то достроил; onCur(id) — курсор перешёл в строку
      step(ключ), undo(), redo()    история — общая с формой: step зовётся до правки, ключ одинаковый — тот же шаг
      cut(строка, i, on), reset(строка), fixed(строка)   Писание: деление перед стихом i (по порядку), «Сбросить правки», есть ли правки (этап 11.7); plain(строка) — текст острова
+     line(строка, часть, куски, k, off), unline(строка, k)   линия в тезисе: разделить часть, убрать линию и соединить соседние
      bible { load, fill, lastTr, setTr }, keep(id), file(id, файл), pack / unpack, who(), wide()
    У строк оттуда бывают: cx — готовый HTML, строку целиком показать текстом нельзя (остров); of, k, vs — часть отрывка; extra — мелкие подписи.
    Стих там — отдельное поле внутри острова (.y, data-y — номер по порядку): номера и соседние стихи правка задеть не может.
@@ -56,9 +57,9 @@ const OL_EDITOR = (() => {
   /* Стих, в котором курсор: { f — поле, id — строка, i — номер по порядку } */
   const yAt = n => { const f = n && n.nodeType === 1 && n.closest('.y[data-y]'); return f && R && R.contains(f) ? { f, id:f.closest('.ln').dataset.id, i:+f.dataset.y } : null; };
   const yEl = (id, i) => { const n = el(id); return n && n.querySelector('.y[data-y="' + i + '"]'); };
-  const kin = id => { const g = grpOf(row(id)); return rows().filter(r => r.type === 'scripture' && grpOf(r) === g); };   // все части отрывка: стихи у них общие
+  const kin = id => { const g = grpOf(row(id)); return rows().filter(r => r.verses && grpOf(r) === g); };   // все части отрывка: стихи у них общие
   function setY(id, i, x){
-    const all = kin(id), vs = all[0].verses.slice(); vs[i] = Object.assign({}, vs[i], x.text.trim() ? x : { text:'', m:'' });
+    const all = kin(id), vs = all[0].verses.slice(); vs[i] = Object.assign({}, vs[i], vs[i].tx || x.text.trim() ? x : { text:'', m:'' });
     setRows(rows().map(r => all.includes(r) ? Object.assign({}, r, { verses:vs }) : r)); all.forEach(r => sync(r.id));
   }
   const paintFix = (r, n) => { const b = !r.k && (n || el(r.id)).querySelector('.rs'); if (b) b.hidden = !ctx.fixed(r); };
@@ -82,17 +83,51 @@ const OL_EDITOR = (() => {
     const v = row(y.id).verses[y.i], q = selY(y); if (!q || !s) return;
     putY(y, glue(part(v, 0, q[0]), { text:s }, part(v, q[1])), q[0] + s.length);
   }
+  /* Вставка: стих — одной строкой; часть тезиса — строками, «---» отдельной строкой — линия */
+  function pasteY(y, s){
+    const r = row(y.id), v = r.verses[y.i], p = clean(s), q = selY(y); if (!v.tx){ insertY(y, p.join(' ')); return; }
+    if (!q || !p.length) return;
+    const t = p.join('\n'), x = glue(part(v, 0, q[0]), { text:t }, part(v, q[1]));
+    if (!(r.type === 'thesis' && lines(r, y.i, x, p, q[0] + t.length))) putY(y, x, q[0] + t.length);
+  }
+  /* Enter в части тезиса — новая строка, пункт списка продолжается; второй Enter подряд в конце — к следующей части или из тезиса */
+  function enterP(y){
+    const v = row(y.id).verses[y.i], q = selY(y); if (!q) return;
+    const [a, b] = q, s = a ? v.text.lastIndexOf('\n', a - 1) + 1 : 0, m = LIST.exec(v.text.slice(s, a));
+    if (m && m[0].length === a - s && a === b){ putY(y, glue(part(v, 0, s), part(v, a)), s); return; }
+    if (a === b && a && a === v.text.length && v.text[a - 1] === '\n'){ putY(y, part(v, 0, a - 1), a - 1); if (olHasVerse(row(y.id), y.i + 1)) goY(y, 1); else after(y.id); return; }
+    const t = '\n' + (m ? m[1] === '•' ? '• ' : parseInt(m[1], 10) + 1 + '. ' : '');
+    putY(y, glue(part(v, 0, a), { text:t }, part(v, b)), a + t.length);
+  }
+  /* ----- Линия в тезисе: три дефиса отдельной строкой (и во что их превращает автозамена) ----- */
+  const DASH = /^(?:-{3}|[—–]-|[—–]{3})$/;
+  /* x — текст части i вместе с дефисами. only — вставленные строки: линией становятся только они. Куски между линиями и место курсора — форме */
+  function lines(r, i, x, only, off){
+    const cut = [], n = x.text.length;
+    for (let s = 0; s <= n;){ const e = x.text.indexOf('\n', s) < 0 ? n : x.text.indexOf('\n', s), t = x.text.slice(s, e).trim(); if (DASH.test(t) && (only ? only.includes(t) : off >= s && off <= e)) cut.push([s, e]); s = e + 1; }
+    if (!cut.length) return false;
+    const out = []; let p = 0, k = 0, at = 0;
+    cut.forEach(([s, e]) => { out.push(part(x, p, Math.max(p, s - 1))); p = Math.min(n, e + 1); if (off >= s){ k = out.length; at = Math.max(0, off - p); } });
+    out.push(part(x, p));
+    ctx.line(r, i, out, k, at);
+    return true;
+  }
+  function dashes(){
+    const y = yAt(document.activeElement), r = row(y ? y.id : cur); if (!r || r.type !== 'thesis') return;
+    if (y){ const p = selY(y); if (p && p[0] === p[1]) lines(r, y.i, r.verses[y.i], null, p[0]); return; }
+    const q = r.cx === undefined && sel(); if (q && q.col && rows()[q.a.i] === r) lines(r, 0, part(r, 0), null, q.a.off);
+  }
   /* Из стиха — в соседний, а с края — в соседнюю строку листа. x — где стоял курсор по горизонтали */
   function goY(y, d, x){
     const j = y.i + d, r = row(y.id);
-    if (!olHasVerse(r, j)){ if (d < 0 && !r.k) focus(y.id, 0); else step(y.id, d); }
+    if (!olHasVerse(r, j)){ if (d < 0 && !r.k && r.type === 'scripture') focus(y.id, 0); else step(y.id, d); }
     else focus(y.id, { y:j, off:d < 0 ? 'end' : 0 });
     const n = x !== undefined && yAt(document.activeElement); if (!n) return;
     const g = n.f.getBoundingClientRect(), cy = d < 0 ? g.bottom - 12 : g.top + 12, p = document.caretPositionFromPoint ? document.caretPositionFromPoint(x, cy) : document.caretRangeFromPoint ? document.caretRangeFromPoint(x, cy) : null, m = p && (p.offsetNode || p.startContainer);
     if (m && n.f.contains(m)) focus(n.id, { y:n.i, off:offIn(n.f, m, p.offset === undefined ? p.startOffset : p.offset) });
   }
   /* Курсор { id, y, g, off }: после деления тот же стих бывает уже в другой строке */
-  const live = c => { if (!c || c.id === 't') return c; const r = c.y !== undefined && rows().find(r => r.type === 'scripture' && grpOf(r) === c.g && olHasVerse(r, c.y)); return r ? Object.assign({}, c, { id:r.id }) : row(c.id) ? c : null; };
+  const live = c => { if (!c || c.id === 't') return c; const r = c.y !== undefined && rows().find(r => r.verses && grpOf(r) === c.g && olHasVerse(r, c.y)); return r ? Object.assign({}, c, { id:r.id }) : row(c.id) ? c : null; };
   const posOf = c => c.f || c.y !== undefined ? c : c.off;
   function changed(){ const n = ctx && ctx.onChange(o); if (n && n !== o.rows){ setRows(n); draw(); } }
   /* Куски текста с оформлением: у «Конспектов» оформления нет, и поля m у строк не появляется */
@@ -138,15 +173,21 @@ const OL_EDITOR = (() => {
     for (let i = a; i < b; i++) s += Y(r, i, mine && i + 1 < b);
     return s;
   }
+  /* Слайд из нескольких частей (cx): \u0001n\u0001 — поле n (стих или текст), \u0002k\u0002 — линия, k — её место среди частей тезиса */
+  const P = (r, i) => { const v = r.verses[i];
+    return '<div class="pt"><span class="y' + (v.text ? '' : ' e') + '" data-ph="Текст"' + (mine ? ' contenteditable="true" role="textbox" aria-multiline="true" data-y="' + i + '" aria-label="Часть ' + (i + 1) + '"' : '') + '>' + rtxt(v) + '</span></div>'; };
+  const L = k => '<div class="hl"><i></i>' + (mine ? '<button type="button" class="lx" data-line="' + k + '" tabindex="-1" aria-label="Убрать линию"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>' : '') + '</div>';
+  const CX = r => r.cx.replace(/\u0001(\d+)\u0001/g, (m, i) => r.verses[i].tx ? P(r, +i) : Y(r, +i)).replace(/\u0002(\d+)\u0002/g, (m, k) => L(+k));
   function inner(r){
     if (r.type === 'text') return X(r);
     const name = OL_KINDS[r.type] || 'Строка', first = r.type === 'splash' && rows()[0] === r;
     let a, b = '';
     if (r.type === 'splash') a = mine ? '<button type="button" class="fix">Заставка</button>' : '<span class="fix">Заставка</span>';
+    else if (r.cx !== undefined && r.type === 'thesis') a = '<div class="pts"' + N + '>' + CX(r) + '</div>';
     else if (r.cx !== undefined){
-      a = (mine ? '<button type="button" class="fix">' : '<span class="fix">') + esc(r.lb || r.nm || name) + (mine ? '</button>' : '</span>');
+      a = (mine ? '<button type="button" class="fix">' : '<span class="fix">') + esc(r.nm || name) + (mine ? '</button>' : '</span>');
       if (mine && r.type === 'scripture') a += RS;
-      b = '<div class="v cx"' + N + '>' + (r.verses ? r.cx.replace(/\u0001(\d+)\u0001/g, (m, i) => Y(r, +i)) : r.cx) + '</div>';
+      b = '<div class="v cx"' + N + '>' + CX(r) + '</div>';
     }
     else if (r.type === 'scripture' && r.k) return '<div class="box"><div class="cut">' + (mine ? '<button type="button" data-cut aria-label="Убрать деление">×</button>' : '') + '</div><div class="v">' + VY(r) + '</div></div>';
     else if (r.type === 'scripture'){
@@ -308,7 +349,7 @@ const OL_EDITOR = (() => {
     if (id === 't'){ setCur(null); T.focus({ preventScroll:true }); setCaret(T, pos === 'end' ? o.title.length : pos || 0); car = { id:'t', off:pos === 'end' ? o.title.length : pos || 0 }; place(); return; }
     const r = row(id), n = el(id); if (!r || !n) return;
     setCur(id);
-    const ys = mine && r.verses && pos !== null && typeof pos === 'object' && pos.y !== undefined ? [yEl(id, pos.y)] : r.verses && (pos === 'end' || r.k) ? [...n.querySelectorAll('.y[data-y]')] : [], yf = ys[pos === 'end' ? ys.length - 1 : 0];
+    const ys = mine && r.verses && pos !== null && typeof pos === 'object' && pos.y !== undefined ? [yEl(id, pos.y)] : r.verses && (pos === 'end' || r.k || r.type === 'thesis') ? [...n.querySelectorAll('.y[data-y]')] : [], yf = ys[pos === 'end' ? ys.length - 1 : 0];
     if (yf){
       const k = pos === 'end' || (pos && pos.off === 'end') ? readX(yf).length : (pos && pos.off) || 0;
       yf.focus({ preventScroll:true }); setCaret(yf, k); car = { id, g:grpOf(r), y:+yf.dataset.y, off:k };
@@ -558,6 +599,7 @@ const OL_EDITOR = (() => {
     const p = clean(s); if (!p.length) return;
     const q = whole(); if (!q) return;
     const at0 = q.col ? q.a : cut(q), r = rows()[at0.i];
+    if (r.type === 'thesis' && isTxt(r)){ const t = p.join('\n'); if (lines(r, 0, glue(part(r, 0, at0.off), { text:t }, part(r, at0.off)), p, at0.off + t.length)) return; }
     if (!isTxt(r) || (r.type !== 'text' && p.length > 1) || p.length === 1){ insert(at0, p.join(r.type === 'thesis' || !isTxt(r) ? '\n' : ' ')); const n = row(cur); if (n && n.type === 'video') link(n.id); return; }
     const o2 = p.slice(1).map(t => olRow('text', { text:t })), l = o2[o2.length - 1], n = l.text.length;
     Object.assign(l, glue(l, part(r, at0.off)));
@@ -695,15 +737,21 @@ const OL_EDITOR = (() => {
     if (t === 'historyUndo'){ no(); undo(); return; }
     if (t === 'historyRedo'){ no(); redo(); return; }
     if (/^format/.test(t) || t === 'insertFromDrop' || t === 'deleteByDrag'){ no(); return; }
-    if (/^insertFrom(Paste|Yank)/.test(t)){ no(); insertY(y, clean(data).join(' ')); return; }
+    if (/^insertFrom(Paste|Yank)/.test(t)){ no(); pasteY(y, data); return; }
     if (!e.cancelable) return;
-    if (t === 'insertParagraph' || t === 'insertLineBreak' || (t === 'insertText' && /^\r?\n$/.test(data))){ no(); if (olHasVerse(row(y.id), y.i + 1)) goY(y, 1); else after(y.id); return; }   // Enter — к следующему стиху
+    if (t === 'insertParagraph' || t === 'insertLineBreak' || (t === 'insertText' && /^\r?\n$/.test(data))){ no(); if (row(y.id).verses[y.i].tx) enterP(y); else if (olHasVerse(row(y.id), y.i + 1)) goY(y, 1); else after(y.id); return; }   // Enter — к следующему стиху
     const q = selY(y); if (!q){ no(); return; }
-    if (/^delete/.test(t)){ if (q[0] === q[1] && (/Forward/.test(t) ? q[0] >= row(y.id).verses[y.i].text.length : !q[0])) no(); return; }   // край стиха: соседний не трогаем
-    if (/\n/.test(data)){ no(); insertY(y, clean(data).join(' ')); }
+    if (/^delete/.test(t)){   // край стиха или части: соседнюю не трогаем; перед частью тезиса линия — убирается она
+      if (q[0] === q[1] && (/Forward/.test(t) ? q[0] >= row(y.id).verses[y.i].text.length : !q[0])){ no(); const r = row(y.id), k = !/Forward/.test(t) && r.type === 'thesis' && new RegExp('\u0002(\\d+)\u0002\u0001' + y.i + '\u0001').exec(r.cx); if (k) ctx.unline(r, +k[1]); }
+      return;
+    }
+    if (/\n/.test(data)){ no(); pasteY(y, data); return; }
+    const v = row(y.id).verses[y.i], s = q[0] ? v.text.lastIndexOf('\n', q[0] - 1) + 1 : 0;
+    if (v.tx && data === ' ' && q[0] === q[1] && /^[-*]$/.test(v.text.slice(s, q[0]))){ no(); putY(y, glue(part(v, 0, s), { text:'• ' }, part(v, q[0])), s + 2); }   // «- » в начале строки — пункт списка
   }
   function onInput(e){
-    const y = yAt(e.target); if (y){ readY(y); caretSync(); if (cur) see(cur); return; }
+    const typed = /^insert/.test(e.inputType || '') && !comp && !e.isComposing;
+    const y = yAt(e.target); if (y){ readY(y); caretSync(); if (cur) see(cur); if (typed) dashes(); return; }
     if (e.target === T){
       const t = readX(T).replace(/\s*\n\s*/g, ' ').slice(0, 300);
       if (t !== o.title){ group('title', 't'); o = Object.assign({}, o, { title:t }); changed(); }
@@ -715,6 +763,7 @@ const OL_EDITOR = (() => {
     if (e.target !== R) return;
     reconcile(); caretSync();
     if (cur) see(cur);
+    if (typed) dashes();
   }
   /* Где курсор сейчас: текущая строка, выделение, ряд вариантов */
   function caretSync(){
@@ -823,6 +872,7 @@ const OL_EDITOR = (() => {
         const r = rows().find(r => r.type === 'scripture' && grpOf(r) === g && olHasVerse(r, i)), n = r && el(r.id).querySelector(d.gap !== undefined ? '[data-cut]' : '[data-gap="' + i + '"]'); if (n) n.focus({ preventScroll:true });
       }
     }
+    else if (d.line !== undefined) ctx.unline(row(id), +d.line);
     else if (d.reset !== undefined) ctx.reset(row(id));
     else if (d.tr !== undefined) bar.open(id, true);
     else if (d.ed !== undefined) bar.open(id);
@@ -858,7 +908,7 @@ const OL_EDITOR = (() => {
     if (e.target.closest('input')) return;
     e.preventDefault();
     if (document.activeElement === T){ const p = clean(cd.getData('text/plain')).join(' '); if (p) typeTitle(p); return; }
-    const y = yAt(document.activeElement); if (y){ insertY(y, clean(cd.getData('text/plain') || html(cd.getData('text/html'))).join(' ')); return; }
+    const y = yAt(document.activeElement); if (y){ pasteY(y, cd.getData('text/plain') || html(cd.getData('text/html'))); return; }
     if (document.activeElement !== R) return;
     const plainText = cd.getData('text/plain'), own = cd.getData('application/x-crosspect-rows'), r = row(cur);
     if (own && pasteRows(own)) return;
@@ -901,7 +951,7 @@ const OL_EDITOR = (() => {
     if (!mine) return;
     D.addEventListener('beforeinput', onBefore); D.addEventListener('input', onInput); D.addEventListener('keydown', onKey); D.addEventListener('keyup', e => { shift = e.shiftKey; });
     D.addEventListener('compositionstart', e => { comp = true; O.hidden = true; if (e.target === R){ const q = whole(); if (q && !q.col && q.a.i !== q.b.i) cut(q); } });
-    D.addEventListener('compositionend', () => { comp = false; setTimeout(() => { if (!R || comp) return; const y = yAt(document.activeElement); if (y) readY(y); else reconcile(); caretSync(); if (later){ const x = later; later = null; update(x); } }); });
+    D.addEventListener('compositionend', () => { comp = false; setTimeout(() => { if (!R || comp) return; const y = yAt(document.activeElement); if (y) readY(y); else reconcile(); caretSync(); if (!later) dashes(); if (later){ const x = later; later = null; update(x); } }); });
     D.addEventListener('paste', onPaste);
     D.addEventListener('copy', e => { if (document.activeElement === R){ const q = whole(); if (q && !q.col) copyOut(e, q); } });
     D.addEventListener('cut', e => { if (document.activeElement === R){ const q = whole(); if (q && !q.col && copyOut(e, q)) cut(q); } });

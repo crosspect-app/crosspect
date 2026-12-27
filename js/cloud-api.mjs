@@ -840,6 +840,49 @@ export function createCloudAPI(fb){
       b.delete(ref(space, id));
       await b.commit();
     },
+
+    /* ----- Перенос прежних «Конспектов» (этап 11.8, js/moveoutlines.js) -----
+       Конспект: { id, space, v, title, date, firstName, lastName, status ('work' | 'ready'), rows, owner, rev, createdAt, updatedAt, deletedAt, movedTo }.
+       Строки (rows) описаны в js/ol-model.js */
+    /* Свои — по сводкам (rows: null), вместе с корзиной и перенесёнными. Только ответ сервера: копия браузера может быть старой */
+    async myOutlines(space, me){
+      const snap = await F.getDocsFromServer(F.query(F.collection(db, 'spaces', space, 'outlineSums'), F.where('owner', '==', lower(me.email))));
+      return snap.docs.map(d => fromOutline(space, d));
+    },
+    /* Свои проповеди пространства — строки списка, вместе с корзиной */
+    async mySermons(space, me){
+      const snap = await F.getDocsFromServer(F.query(F.collection(db, 'spaces', space, 'summaries'), F.where('owner', '==', lower(me.email))));
+      return snap.docs.map(d => fromSummary(space, d));
+    },
+    /* Проповедь с сервера; null — её нет или она чужая */
+    async getFresh(space, id){
+      try { const snap = await F.getDocFromServer(ref(space, id)); return snap.exists() ? fromDoc(space, snap) : null; }
+      catch (e) { if (denied(e)) return null; throw e; }
+    },
+    async outline(space, id){
+      try { const snap = await F.getDocFromServer(olDoc(space, id)); return snap.exists() ? fromOutline(space, snap) : null; }
+      catch (e) { if (denied(e)) return null; throw e; }
+    },
+    /* { bytes: Uint8Array, w, h } или null, если записи нет */
+    async outlineImage(space, id, img){
+      const sn = await F.getDocFromServer(F.doc(db, 'spaces', space, 'outlines', id, 'images', img));
+      if (!sn.exists()) return null;
+      const x = sn.data();
+      return x.img && x.img.toUint8Array ? { bytes: x.img.toUint8Array(), w: x.w, h: x.h } : null;
+    },
+    /* Пометка о переносе — единственная запись в прежний конспект. Уже стоит — ничего не пишет. Возвращает, что в пометке */
+    async markOutline(space, id, to){
+      return F.runTransaction(db, async tx => {
+        const cur = await tx.get(olDoc(space, id));
+        if (!cur.exists()) return '';
+        const d = cur.data();
+        if (d.movedTo) return d.movedTo;
+        const upd = { movedTo: to, rev: d.rev + 1 };
+        tx.update(olDoc(space, id), upd);
+        tx.set(olSum(space, id), outlineSum(Object.assign({}, d, upd)));
+        return to;
+      });
+    },
   };
 }
 
