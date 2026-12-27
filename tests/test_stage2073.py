@@ -17,7 +17,7 @@ def windows(pg):
 
 def test_windows_after_login_and_way_to_list_and_back(browser, base_url):
     ctx, pg = start(browser, base_url)
-    assert windows(pg) == ["Библия", "Конспекты", "Конспекты"]
+    assert windows(pg) == ["Библия", "Конспекты"]
     assert pg.title() == "Crosspect" and pg.locator(".home-top").count() == 0
     assert pg.locator(".pk-bible").get_attribute("href") == "bible/"
     assert pg.locator(".pk-scr").count() == 3   # текст, подстрочник, толкование
@@ -33,7 +33,7 @@ def test_windows_after_login_and_way_to_list_and_back(browser, base_url):
     pg.reload()   # обновление страницы в списке оставляет в списке
     pg.wait_for_selector(".home-top")
     pg.locator(".topbar a.logo").click()
-    assert windows(pg) == ["Библия", "Конспекты", "Конспекты"]
+    assert windows(pg) == ["Библия", "Конспекты"]
     pg.go_back()
     pg.wait_for_selector(".home-top")
     assert not pg.errors, pg.errors

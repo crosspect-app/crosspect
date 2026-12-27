@@ -338,7 +338,7 @@ def test_delete_blocked_while_someone_edits(browser, base_url):
     wait_home(page)
     page.wait_for_selector(".scard")
     page.locator(".card-del").first.click(force=True)
-    assert "Сейчас её правит Иван" in page.inner_text(".toast")
+    assert "Сейчас его правит Иван" in page.inner_text(".toast")
     assert "s1" in page.evaluate("fakeCloud.db().sermons")
     ctx.close()
 
