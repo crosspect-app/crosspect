@@ -1788,7 +1788,7 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
   .topbar.is-doc .z{display:contents}
   .topbar.is-doc .hd-back{order:0;margin-left:-6px}
   .topbar.is-doc :is(.hd-back,.hd-more){width:40px;height:38px}
-  .topbar.is-doc .hd-title{min-height:36px}
+  .topbar.is-doc .hd-title{display:flex;align-items:center;min-height:36px}
   .topbar:not(.is-home) .hd-title{order:1;flex:1 1 0;min-width:0;max-width:none}
   .topbar:not(.is-home) .hd-name{max-width:100%;font-size:16px}
   .topbar:not(.is-home) .actions{order:2;margin-left:0}

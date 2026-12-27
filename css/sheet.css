@@ -214,7 +214,7 @@ html:not([data-cols="0"]) :where(.cols) #opts:not(.pick){max-width:calc(100% - 2
   :where(.cols) #opts button{flex:none;height:36px;padding:0 9px}:where(.cols) #opts.pick{left:-8px;right:auto;flex-wrap:wrap}
   :where(.cols) .mini{height:36px;margin-top:0;border:solid transparent;border-width:4px 0;border-radius:10px;background-clip:padding-box}
   :where(.cols) .clip{width:36px;border-width:4px;background-color:transparent}
-  :where(.cols) .nm{--h:36px}:where(.cols) button.by{min-height:36px}
+  :where(.cols) .nm{--h:36px}:where(.cols) .by{display:inline-block;min-height:36px;line-height:36px}
   :where(.cols) .pic{display:none}
   /* Картинка: описание — ровная колонка, справа скрепка и значок слайда по первой строке; ширина колонки не зависит от того, есть ли файл */
   :where(.cols) .tr .l{display:none}:where(.cols) .tr .s{display:inline}:where(.cols) .tr{padding:0 9px}
