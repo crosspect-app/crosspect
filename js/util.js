@@ -104,23 +104,21 @@ function sanitize(html){
   t.innerHTML = String(html);
   return finalize(cleanHTML(t.content));
 }
-/* Теги не переходят через перенос строки: слайд режет текст по <br> (preview.js, paraHTML), и «АА» с маркером на второй строке терялись бы.
-   up — ещё и весь текст заглавными («АА»); прежние куски «АА» — соседними, без вложенных. Повтор ничего не меняет. html — после sanitize */
-const UP_TAG = '<span class="up">';
-function lineTags(html, up){
-  const open = up ? [UP_TAG] : []; let out = '', on = 0;   // on — сколько тегов из open уже выведено: пустых тегов не остаётся
+/* Теги не переходят через перенос строки: слайд режет текст по <br> (preview.js, paraHTML), и «АА» с маркером на второй строке терялись бы. html — после sanitize */
+function lineTags(html){
+  const open = []; let out = '', on = 0;   // on — сколько тегов из open уже выведено: пустых тегов не остаётся
   const shut = () => { while (on) out += '</' + /\w+/.exec(open[--on])[0] + '>'; };
   (String(html || '').match(/<[^>]*>|[^<]+/g) || []).forEach(t => {
     if (t[0] !== '<'){ while (on < open.length) out += open[on++]; out += t; }
     else if (t === '<br>'){ shut(); out += t; }
-    else if (up && /^<\/?span/.test(t)) shut();
     else if (t[1] !== '/') open.push(t);
     else { if (on === open.length){ out += t; on--; } open.pop(); }
   });
   shut();
   return out;
 }
-const upAll = html => lineTags(html, true);
+/* Весь текст заглавными («АА»): отметка у каждого куска букв, остальные теги — как были, поэтому слайд не меняется. Повтор ничего не меняет. html — после sanitize */
+const upAll = html => html.replace(/<\/?span[^>]*>/g, '').replace(/<[^>]*>|[^<]+/g, t => t[0] === '<' ? t : '<span class="up">' + t + '</span>');
 /* Для оператора (PDF и страница по ссылке) текст, который заглавный целиком, — как набран; отдельные заглавные слова остаются */
 function opText(html){
   const x = richParse(html = sanitize(html)); if (!x.m) return html;
