@@ -38,10 +38,11 @@
 :where(.cols) .doc{position:relative;max-width:720px;margin:0 auto}
 :where(.cols) .rows{outline:0;min-height:36px}
 :where(.cols) .ln{margin:0 0 12px}
+:where(.cols) .ln.t+.ln.t{margin-top:calc(var(--l)/2 - 12px - 2*var(--pd))}   /* между абзацами — полстроки; высота строки та же, поля под палец не меньше */
 :where(.cols) .lip{height:0;overflow:hidden}
 /* Размер текста листа — меню «⋯», --k на html (SIZE в ol-theme.js). Плашки остаются 36 px, пока строка помещается. С пальца поле мельче 16 px iPhone увеличивает сам — ниже не опускаемся */
-:where(.cols){--f:calc(18px*var(--k,1));--fv:calc(17px*var(--k,1));--l:calc(30px*var(--k,1));--lv:calc(26.35px*var(--k,1));--pd:max(3px,calc((36px - var(--l))/2))}
-@media (pointer:coarse){:where(.cols){--f:max(16px,calc(18px*var(--k,1)));--fv:max(16px,calc(17px*var(--k,1)));--l:max(27px,calc(30px*var(--k,1)));--lv:max(25px,calc(26.35px*var(--k,1)))}}
+:where(.cols){--f:calc(14.4px*var(--k,1));--fn:calc(12.8px*var(--k,1));--fv:calc(13.6px*var(--k,1));--l:calc(24px*var(--k,1));--lv:calc(21px*var(--k,1));--pd:max(3px,calc((36px - var(--l))/2))}
+@media (pointer:coarse){:where(.cols){--f:calc(16px*max(1,var(--k,1)));--fn:var(--f);--fv:calc(16px*max(1,var(--k,1)));--l:calc(27px*max(1,var(--k,1)));--lv:calc(25px*max(1,var(--k,1)))}}
 :where(.cols) .x{flex:1;min-height:36px;padding:var(--pd) 0;outline:0;font-size:var(--f);line-height:var(--l);white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
 :where(.cols) .x.e::before{content:attr(data-ph);float:left;max-width:100%;height:var(--l);margin-bottom:calc(-1*var(--l));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--bmut);pointer-events:none}   /* места не занимает: курсор — в начале строки */
 :where(.cols) .ti .x{padding:3px 0;font-size:clamp(26px,6vw,38px);line-height:1.2;font-weight:700;letter-spacing:-.02em}
@@ -53,7 +54,7 @@
 :where(.cols) .cur .box{box-shadow:inset 0 0 0 1.5px var(--ring)}
 :where(.cols) .row{display:flex;align-items:flex-start;gap:10px}
 /* Цвет заметки — переменная --op (палитра выше) */
-:where(.cols) .nt .box{padding-top:10px;padding-bottom:6px;background:var(--op);color:#fff}:where(.cols) .nt .x{min-height:32px;padding:3px 0;font-weight:800;font-size:calc(var(--f)*.89);line-height:calc(var(--l)*.87);text-transform:uppercase}
+:where(.cols) .nt .box{padding-top:10px;padding-bottom:6px;background:var(--op);color:#fff}:where(.cols) .nt .x{min-height:32px;padding:3px 0;font-weight:800;font-size:var(--fn);line-height:calc(var(--l)*.87);text-transform:uppercase}
 :where(.cols) .nt .x.e::before{color:#fff;opacity:.85;height:calc(var(--l)*.87);margin-bottom:calc(var(--l)*-.87)}:where(.cols) .nt .rm{color:#fff}:where(.cols) .nt.cur .box{box-shadow:inset 0 0 0 2px rgba(0,0,0,.35)}
 /* Подпись «Оператору» — из CSS: в текст, копирование и выделение не попадает */
 :where(.cols) .ntag{display:flex;align-items:center;gap:7px;font-size:12px;line-height:16px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;user-select:none;-webkit-user-select:none}
@@ -101,7 +102,7 @@
 :where(.cols) .auth{display:flex;margin:0 0 6px 6px}
 :where(.cols) .au{display:inline-flex;flex-wrap:wrap;max-width:100%;border-radius:8px;transition:background-color .2s}
 :where(.cols) .cur .au,:where(.cols) .au:focus-within{background:var(--mini)}
-:where(.cols) .nm{position:relative;display:inline-grid;max-width:100%;overflow:hidden;--h:32px;font-size:16px;line-height:var(--h)}
+:where(.cols) .nm{position:relative;display:inline-grid;max-width:100%;overflow:hidden;--h:32px;font-size:var(--fn);line-height:var(--h)}
 :where(.cols) .nm::after{content:attr(data-v);grid-area:1/1;height:var(--h);visibility:hidden;white-space:pre}
 :where(.cols) .nm.f::after{padding:0 3px 0 10px}:where(.cols) .nm.l::after{padding:0 10px 0 2px}
 :where(.cols) .nm.l{font-weight:700;text-transform:uppercase}:where(.cols) .nm.l.e::after,:where(.cols) .nm.l input::placeholder{font-weight:400;text-transform:none}   /* вид самого поля от первой буквы не меняется: Safari при этом терял место курсора */
@@ -110,7 +111,7 @@
 :where(.cols) .nm input::placeholder{color:transparent;opacity:1;transition:color .2s}:where(.cols) .cur .nm input::placeholder,:where(.cols) .nm input:focus::placeholder{color:var(--bmut)}
 :where(.cols) .nm::before{content:"";position:absolute;bottom:3px;height:2px;border-radius:2px;transition:background-color .15s}:where(.cols) .nm.f::before{left:10px;right:3px}:where(.cols) .nm.l::before{left:2px;right:10px}
 :where(.cols) .nm:focus-within::before{background:var(--ring)}
-:where(.cols) .sig{padding:4px 10px;font-size:calc(var(--f)*.89);line-height:calc(var(--l)*.8);overflow-wrap:anywhere}:where(.cols) .sig .up{text-transform:uppercase}
+:where(.cols) .sig{padding:4px 10px;font-size:var(--fn);line-height:24px;overflow-wrap:anywhere}:where(.cols) .sig .up{text-transform:uppercase}
 :where(.cols) .rt{flex:1;height:36px;border:0;background:none;padding:0;text-align:left;font-size:var(--f);font-weight:600;line-height:30px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 :where(.cols) .fnm{margin:0;padding:0 0 9px;font-size:15px;color:var(--bmut);overflow-wrap:anywhere}
 :where(.cols) .pic{display:block;margin:0 0 12px;border-radius:6px}
@@ -123,7 +124,6 @@
 :where(.cols) #opts{position:absolute;z-index:4;left:10px;height:36px;display:flex;align-items:center;gap:0;font-size:15px;white-space:nowrap}
 :where(.cols) #opts button{height:32px;border:0;border-radius:8px;background:none;padding:0 9px;color:var(--mut);font-weight:500}
 :where(.cols) #opts [data-add=note]{color:var(--op-b);font-weight:600}
-:where(.cols) #opts [data-add=thesis] svg{width:17px;height:17px;margin:0 5px 0 0;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 :where(.cols) #opts.pick{height:auto;min-height:0;padding:4px;border-radius:12px;background:#2b2925;box-shadow:0 0 0 1px var(--line),0 8px 22px var(--shade)}
 :where(.cols) #opts.pick button{height:36px;color:#fff;font-weight:600}:where(.cols) #opts.pick [data-add=note]:not(:hover,:active){color:#bfa5e6}
 :where(.cols) #opts button.on,:where(.cols) #opts button:active,:where(.cols) #opts.pick button:active{background:var(--accent);color:var(--on-accent)}

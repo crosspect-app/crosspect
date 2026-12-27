@@ -32,7 +32,7 @@ const OL_PANELS = (() => {
       src.aside,
       h('div', { class:'veil', onclick:close }));
     /* Панели и серый фон курсор из листа не забирают */
-    el.addEventListener('mousedown', e => { const n = e.target; if (level && !n.closest('.paper') && !(n.matches('.scr,.lst,.tl') && e.offsetX >= n.clientWidth)) e.preventDefault(); });
+    el.addEventListener('mousedown', e => { const n = e.target; if (level && !n.closest('.paper') && !(n.matches('.scr,.lst,.toc') && e.offsetX >= n.clientWidth)) e.preventDefault(); });
     label();
     return el;
   }

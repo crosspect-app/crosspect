@@ -382,7 +382,7 @@ const OL_EDITOR = (() => {
   /* Прокрутить ровно настолько, чтобы был виден курсор; если он виден — не трогать */
   function see(id){
     const r = spot(id), q = W.getBoundingClientRect(), w = row(id); if (!r) return;
-    const low = q.bottom - (w && w.type === 'text' && !w.text && q.width < 761 ? 52 : 14);
+    const low = q.bottom - (q.width >= 761 ? 8 : w && w.type === 'text' && !w.text ? 52 : 14);
     if (r.bottom > low) W.scrollTop += r.bottom - low; else if (r.top < q.top + 8) W.scrollTop -= q.top + 8 - r.top;
   }
 
@@ -399,7 +399,7 @@ const OL_EDITOR = (() => {
     if (r && (r.text || r.type !== 'text')) off = null;
     if (pick || empty){
       const m = pick ? 'pick' : '', list = pick ? SOFT.filter(k => k !== 'scripture' || olRefIn(saved.text)) : ADD, key = m + list.length;
-      if (O.dataset.m !== key){ hi = -1; O.dataset.m = key; O.className = m; O.scrollLeft = 0; O.innerHTML = list.map(k => '<button type="button" tabindex="-1" data-add="' + k + '">' + (k === 'thesis' ? '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO.thesis + '</svg>' : '') + OL_KINDS[k] + '</button>').join(''); }
+      if (O.dataset.m !== key){ hi = -1; O.dataset.m = key; O.className = m; O.scrollLeft = 0; O.innerHTML = list.map(k => '<button type="button" tabindex="-1" data-add="' + k + '">' + OL_KINDS[k] + '</button>').join(''); }
     }
     const was = O.hidden, id = pick ? 'pick' : cur;
     O.hidden = !(pick || empty);

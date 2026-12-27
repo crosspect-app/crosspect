@@ -85,9 +85,9 @@ def test_hide_mine(browser, base_url, size):
     text.click()
     pg.wait_for_timeout(500)
     assert box(pg, ".tgl") == b
-    if wide:   # колонка свернулась: лист левее, «Слайды» шире
+    if wide:   # список скрыт, а лист и «Слайды» на месте (решение 27 декабря)
         n, q = box(pg, ".paper"), box(pg, ".toc")
-        assert n["x"] < s["x"] - 40 and n["width"] >= s["width"] and q["width"] >= pw and n["x"] + n["width"] <= q["x"]
+        assert n == s and q["width"] == pw and n["x"] + n["width"] <= q["x"]
         assert abs(q["x"] + q["width"] - size["viewport"]["width"]) < 1
         neat(pg, False)
     else:

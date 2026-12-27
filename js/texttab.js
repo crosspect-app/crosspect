@@ -140,10 +140,13 @@ function txCaret(id){
 function txMark(id, quiet){
   id = id ? txSlideOf(id) : '';
   OL_EDITOR.select(id);
-  if (TX.mark === id) return;
-  TX.mark = id; TX.items.forEach(txOnItem);
-  if (!quiet) txSeen();
+  if (TX.mark !== id){ TX.mark = id; TX.items.forEach(txOnItem); }
+  if (!quiet) txSeen();   // и для того же слайда: список могли прокрутить мимо него
 }
+/* Курсор двинулся внутри того же слайда: если список справа прокрутили мимо него — вернуть. */
+const txBack = () => { if (txOn() && TX.mine && TX.mark && TX.host.contains(document.activeElement)) txSeen(); };
+document.addEventListener('selectionchange', txBack);
+document.addEventListener('focusin', txBack);
 /* Слайд выбрали справа: лист — к его строке. Курсор ставим туда же, если лист правят */
 function txGo(id, still){
   if (!unitById(id) || !OL_EDITOR.node(id)) return;
@@ -191,7 +194,7 @@ function txTocMake(){
   TX.tl = h('div', { class:'tl' });
   TX.toc = h('nav', { class:'pan plan toc', 'aria-label':'Слайды' }, h('div', { class:'pnh' }, h('span', { text:'Слайды' }), TX.all), TX.tl);
   if (TX.eye) TX.eye.disconnect();
-  TX.eye = new IntersectionObserver(es => { es.forEach(e => { e.target._vis = e.isIntersecting; }); txPaint(); }, { root:TX.tl, rootMargin:'400px 0px' });
+  TX.eye = new IntersectionObserver(es => { es.forEach(e => { e.target._vis = e.isIntersecting; }); txPaint(); }, { root:TX.toc, rootMargin:'400px 0px' });
   TX.tl.addEventListener('click', e => {
     const b = e.target.closest('button'), it = b && b.closest('.it'); if (!it) return;
     const id = it._u;
@@ -246,9 +249,17 @@ function txToc(){
   txSoon();
 }
 const txOnItem = (n, id) => { const on = id === TX.mark, go = n.firstChild.firstChild; n.classList.toggle('on', on); if (on) go.setAttribute('aria-current', 'true'); else go.removeAttribute('aria-current'); };
-const txNear = n => OL_PANELS.near(TX.tl, n);
+const txNear = n => OL_PANELS.near(TX.toc, n);
+/* Выбранный слайд не виден целиком — список плавно встаёт так, чтобы строка была посередине */
+function txCenter(n){
+  const a = n.getBoundingClientRect(), b = TX.toc.getBoundingClientRect(); if (a.top >= b.top + 4 && a.bottom <= b.bottom - 4) return;
+  const top = Math.max(0, Math.min(TX.toc.scrollHeight - TX.toc.clientHeight, TX.toc.scrollTop + a.top - b.top - (b.height - a.height) / 2));
+  if (TX.to === top) return;   // уже едем туда
+  TX.to = top; clearTimeout(TX.toT); TX.toT = setTimeout(() => { TX.to = null; }, 600);
+  TX.toc.scrollTo({ top, behavior:matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+}
 /* Выбранная строка всегда на виду */
-const txSeen = () => { const n = TX.items.get(TX.mark); if (n && n.offsetParent) txNear(n.firstChild); };
+const txSeen = () => { const n = TX.items.get(TX.mark); if (n && n.offsetParent) txCenter(n.firstChild); };
 const txSoon = () => { if (!TX.t) TX.t = setTimeout(() => { TX.t = 0; if (txOn()) txPaint(); }, 60); };
 /* Нарисовать раскрытые слайды рядом с экраном: новые и те, у которых поменялось содержимое */
 function txPaint(){
@@ -278,7 +289,7 @@ const TX_DESK = {
     if (!state.cloudOwner || state.cloudOwner === me) a.push(state);   // открытая — с нынешним названием, даже если в облако оно ещё не ушло
     return a.sort(homeOrder).map(d => { const s = sermonStatus(d); return { k:d.id, href:sermonHash(d.id), title:d.meta.title || 'Без названия', day:rowDate(d.meta.date), st:s.key, stText:s.label, on:d.id === state.id }; });
   },
-  mark:id => { if (id !== TX.mark) txMark(id); },
+  mark:id => txMark(id),
   draw:() => txToc(),
   get aside(){ return TX.toc; }
 };

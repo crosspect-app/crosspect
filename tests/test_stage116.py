@@ -469,16 +469,16 @@ def test_selection_goes_both_ways(browser, base_url):
 def test_list_scrolls_by_itself(browser, base_url):
     """Прокрутки две: лист список не двигает; курсор ушёл к слайду, которого в списке не видно, — список подъезжает"""
     ctx, pg = opened(browser, base_url, sermon(*[thesis("t%d" % i, "Тезис %d" % i, "Абзац. " * 60) for i in range(40)]))
-    top = "document.querySelector('.tl').scrollTop"
+    top = "document.querySelector('.toc').scrollTop"
     pg.evaluate("document.querySelector('.scr').scrollTop = 4000")
     pg.wait_for_timeout(300)
     assert pg.evaluate(top) == 0 and pg.evaluate(ON) == "t0"
     caret(pg, "t35", 1)
     pg.wait_for_function(top + " > 100")
-    a, b = pg.locator(IT % "t35").bounding_box(), pg.locator(".tl").bounding_box()
+    a, b = pg.locator(IT % "t35").bounding_box(), pg.locator(".toc").bounding_box()
     assert b["y"] <= a["y"] and a["y"] + a["height"] <= b["y"] + b["height"] and pg.evaluate(ON) == "t35"
     y = pg.evaluate("document.querySelector('.scr').scrollTop")
-    pg.evaluate("document.querySelector('.tl').scrollTop = 0")
+    pg.evaluate("document.querySelector('.toc').scrollTop = 0")
     pg.wait_for_timeout(300)
     assert pg.evaluate(top) == 0 and pg.evaluate("document.querySelector('.scr').scrollTop") == y   # список прокрутили сами — стоит, где поставили
     done(ctx, pg)
@@ -534,7 +534,7 @@ def test_previews_follow_typing_and_window(browser, base_url):
     pg.keyboard.type("!")
     pg.wait_for_function(slide("sp") + ".textContent.includes('!')")
     assert pg.evaluate(slide("t2") + "._fp") == other   # чужие слайды не перерисовываются
-    for w, want in ((1920, 518.4), (1440, 388.8), (1100, 340)):
+    for w, want in ((1920, 690), (1440, 388.8), (1100, 340)):
         pg.set_viewport_size({"width": w, "height": 900})
         pg.wait_for_function("(() => { const c = %s, s = c.querySelector('.sl'); return Math.abs(parseFloat(s.style.getPropertyValue('--s')) * 1920 - c.clientWidth) < 2; })()" % slide("t1"))
         assert abs(pg.locator(".toc").bounding_box()["width"] - want) < 1.5 and pg.evaluate("document.documentElement.scrollWidth") == w
@@ -561,7 +561,7 @@ def test_contents_list(browser, base_url, theme):
         assert b.get_attribute("aria-expanded") == "true" and pg.evaluate("document.activeElement.className") == "tb pv"
     pg.wait_for_function("document.querySelectorAll('.toc .sl').length === 2")
     assert "СЛУШАЙТЕ" in pg.locator(IT % "m1" + " .sl").inner_text().upper() and abs(pg.locator(IT % "m1").bounding_box()["y"] - y) < 1
-    p, q = pg.locator(IT % "m1" + " .pvw").bounding_box(), pg.locator(".tl").bounding_box()
+    p, q = pg.locator(IT % "m1" + " .pvw").bounding_box(), pg.locator(".toc").bounding_box()
     assert abs(p["width"] / p["height"] - 16 / 9) < 0.02 and p["x"] >= q["x"] and p["x"] + p["width"] <= q["x"] + q["width"]
     pg.reload()
     pg.wait_for_function("document.querySelectorAll('.toc .sl').length === 2")
@@ -575,7 +575,7 @@ def test_contents_list(browser, base_url, theme):
     pg.get_by_role("button", name="Свернуть все превью").click()
     assert pg.locator(".toc .pvw").count() == 0
     # полоса прокрутки тонкая и без дорожки; светлой заливки в тёмной теме нет
-    bars = pg.evaluate("[...document.querySelectorAll('.cols .scr, .cols .lst, .tl')].map(n => [n.className, getComputedStyle(n).scrollbarWidth, getComputedStyle(n).scrollbarColor])")
+    bars = pg.evaluate("[...document.querySelectorAll('.cols .scr, .cols .lst, .toc')].map(n => [n.className, getComputedStyle(n).scrollbarWidth, getComputedStyle(n).scrollbarColor])")
     assert len(bars) == 3 and all(b[1] == ("none" if ENGINE == "firefox" else "thin") and b[2].replace(" ", "").endswith(("transparent", ",0)")) for b in bars), bars   # в Firefox полосы прячет сам Playwright
     done(ctx, pg)
 
@@ -683,25 +683,72 @@ def test_text_size_of_the_sheet(browser, base_url):
     box = lambda: pg.evaluate("document.querySelector('.ln[data-id=t1] .box').getBoundingClientRect().height")
     doc, was, h0 = pg.evaluate("JSON.stringify(state.blocks)"), size(), box()
     pg.locator(".hd-more").click()
-    pg.get_by_role("button", name="Уменьшить текст").click()
-    pg.get_by_role("button", name="Уменьшить текст").click()
-    assert pg.get_by_role("button", name="Уменьшить текст").is_disabled() and pg.locator(".size-g").inner_text().split("\n")[1] == "80 %"
-    assert [round(a / b, 2) for a, b in zip(size(), was)] == [.8, .8] and 36 <= box() < h0
+    pg.get_by_role("button", name="Увеличить текст").click()
+    pg.get_by_role("button", name="Увеличить текст").click()
+    assert pg.locator(".size-g").inner_text().split("\n")[1] == "125 %"
+    assert [round(a / b, 2) for a, b in zip(size(), was)] == [1.25, 1.25] and box() > h0
     pg.reload()
     pg.wait_for_selector(".ln[data-id=t1] .x")
-    assert [round(a / b, 2) for a, b in zip(size(), was)] == [.8, .8] and pg.evaluate("JSON.stringify(state.blocks)") == doc
+    assert [round(a / b, 2) for a, b in zip(size(), was)] == [1.25, 1.25] and pg.evaluate("JSON.stringify(state.blocks)") == doc
     pg.locator(".hd-more").click()
-    pg.get_by_role("button", name="Увеличить текст").click()
+    pg.get_by_role("button", name="Уменьшить текст").click()
     pg.get_by_role("button", name="Обычный размер текста").click()
-    assert size() == was and pg.evaluate("localStorage.getItem('ol-size')") is None
+    assert size() == was and pg.evaluate("localStorage.getItem('ol-text')") is None
+    pg.evaluate("localStorage.setItem('ol-size', '80')")   # прежние 80 % — нынешние 100 %
+    pg.reload()
+    pg.wait_for_selector(".ln[data-id=t1] .x")
+    assert size() == was and pg.evaluate("[localStorage.getItem('ol-size'), SIZE.pick]") == [None, 100]
     done(ctx, pg)
 
 
 @pytest.mark.parametrize("theme", ["light"])
 def test_text_size_on_phone_never_zooms(browser, base_url, theme):
     ctx, pg = opened(browser, base_url, RICH, color_scheme=theme, **IPHONE)
-    pg.evaluate("SIZE.set(80)")
+    pg.evaluate("SIZE.set(100)")
     assert min(pg.evaluate("[...document.querySelectorAll('.doc .x, .doc .y')].map(e => parseFloat(getComputedStyle(e).fontSize))")) >= 14 and pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.ln[data-id=t1] .x')).fontSize)") == 16
+    done(ctx, pg)
+
+
+@pytest.mark.parametrize("width", [1920, 1440, 1280])
+def test_sheet_and_slides_stand_side_by_side(browser, base_url, width):
+    ctx, pg = opened(browser, base_url, RICH)
+    pg.set_viewport_size({"width": width, "height": 600})
+    at = lambda: pg.evaluate("['.paper', '.toc .it'].flatMap(q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.x), Math.round(r.right)]; })")
+    pg.wait_for_timeout(200)
+    was = at()
+    assert 0 < was[2] - was[1] < 50 and width - was[3] < 40   # слайды — вплотную к листу и до края окна
+    pg.locator(".tgl").click()
+    pg.wait_for_timeout(400)
+    assert at() == was   # список слева скрыт — лист на месте
+    assert set(pg.evaluate("[...document.querySelectorAll('.toc .lb')].map(e => Math.round(e.getBoundingClientRect().height))")) == {21}   # название — в одну строку
+    top = pg.evaluate("(() => { const t = document.querySelector('.toc'); t.scrollTop = 120; return t.querySelector('.pnh').getBoundingClientRect().bottom - t.getBoundingClientRect().top; })()")
+    assert top < 0   # «Слайды» уходят под шапку вместе со списком
+    done(ctx, pg)
+
+
+def test_list_comes_to_the_slide_of_the_caret(browser, base_url):
+    ctx, pg = opened(browser, base_url, sermon(*[thesis("t%d" % i, "Мысль %d" % i, "Абзац") for i in range(40)]))
+    seen = "id => { const t = document.querySelector('.toc').getBoundingClientRect(), r = TX.items.get(id).firstChild.getBoundingClientRect(); return r.top >= t.top && r.bottom <= t.bottom; }"
+    pg.evaluate("document.querySelector('.ln[data-id=t30]').scrollIntoView({ block:'center' })")
+    assert not pg.evaluate(seen, "t30")
+    pg.locator(".ln[data-id=t30] .x").click()
+    pg.wait_for_function(seen, arg="t30")
+    pg.wait_for_timeout(700)
+    pg.evaluate("document.querySelector('.toc').scrollTop = 0")   # список увели — тот же слайд снова выводится на вид
+    assert not pg.evaluate(seen, "t30")
+    pg.locator(".ln[data-id=t30] .x").click(position={"x": 3, "y": 12})
+    pg.wait_for_function(seen, arg="t30")
+    done(ctx, pg)
+
+
+@pytest.mark.parametrize("width", [1920, 1440, 1280])
+def test_slide_does_not_jump_with_long_speech(browser, base_url, width):
+    ctx, pg = opened(browser, base_url, sermon(thesis("a", "Коротко", "Абзац"), thesis("b", "Длинно", "<br><br>".join("Абзац %d" % i for i in range(60)))), viewport={"width": width, "height": 900})
+    pg.evaluate("setView('slides')")
+    pg.wait_for_selector(".stage-view .sl")
+    look = "id => { selectBlock(id); const a = ['.stage-view', '.side', '.film'].flatMap(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.x, r.width]; }), s = document.querySelector('.stage'); return [a, s.scrollHeight > s.clientHeight]; }"
+    a, b = pg.evaluate(look, "a"), pg.evaluate(look, "b")
+    assert b[1] and (width == 1920 or not a[1]) and a[0] == b[0], (a, b)
     done(ctx, pg)
 
 

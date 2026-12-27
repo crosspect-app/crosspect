@@ -123,6 +123,7 @@ def test_notes_stay_in_place_when_a_passage_is_split(browser, base_url):
     pg.locator(row_of + " .v").first.hover()
     pg.locator("[data-cut]").last.click()
     assert pg.evaluate(PARTS) == [2, 8] and order() == was
+    pg.locator(row_of + " .v").first.hover()
     pg.locator("[data-cut]").last.click()
     assert order() == was
     good(pg)

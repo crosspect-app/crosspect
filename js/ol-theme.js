@@ -25,11 +25,14 @@ const THEME = (() => {
   return { NAMES, set, get pick(){ return pick; } };
 })();
 
-/* Размер текста листа: 80–140 %, выбор — в этом браузере (localStorage 'ol-size'). На слайды не влияет */
+/* Размер текста листа: 90–175 %, выбор — в этом браузере (localStorage 'ol-text'; прежний 'ol-size' был от крупного размера: его 80 % — нынешние 100 %). На слайды не влияет */
 const SIZE = (() => {
-  const KEY = 'ol-size', STEPS = [80, 90, 100, 110, 120, 140];
+  const KEY = 'ol-text', OLD = 'ol-size', TOUCH = matchMedia('(pointer:coarse)').matches, STEPS = TOUCH ? [100, 110, 125, 150, 175] : [90, 100, 110, 125, 150, 175];   // с пальца мельче 100 % нельзя: iPhone сам увеличит страницу
   let pick = 100;
-  const read = () => { try { const v = +localStorage.getItem(KEY); pick = STEPS.includes(v) ? v : 100; } catch(e){} };
+  const read = () => { try {
+    const was = +localStorage.getItem(OLD); if (was){ localStorage.removeItem(OLD); if (was > 80) localStorage.setItem(KEY, { 90:110, 110:125, 120:150, 140:175 }[was] || 100); }
+    const v = +localStorage.getItem(KEY); pick = STEPS.includes(v) ? v : 100;
+  } catch(e){} };
   function apply(){ document.documentElement.style.setProperty('--k', pick / 100); window.dispatchEvent(new Event('resize')); }   // resize — панели над листом встают на место
   function set(v){
     pick = v;
