@@ -35,10 +35,10 @@ const lockWho = l => l.name || l.email;
 const netErr = e => !navigator.onLine || /unavailable|deadline|network|offline/i.test(((e && e.code) || '') + ' ' + ((e && e.message) || ''));
 const deniedErr = e => /permission-denied/.test((e && e.code) || '');
 /* Начало моего замка помним на вкладку: после перезагрузки страницы правка продолжается */
-function rememberAt(id, at){
+function rememberAt(id, at, keep){   // keep — правки ещё не в облаке: замок в нём остался наш, браузер об этом помнит
   const k = 'swp-lock:' + id, was = recallAt(id);
   try { if (at) sessionStorage.setItem(k, String(at)); else sessionStorage.removeItem(k); } catch(e){}
-  try { if (at) localStorage.setItem(k, String(at)); else if (+LS.get(k) === was) localStorage.removeItem(k); } catch(e){}   // и на весь браузер: закрытую вкладку заменит другая (adoptDead)
+  try { if (at) localStorage.setItem(k, String(at)); else if (!keep && +LS.get(k) === was) localStorage.removeItem(k); } catch(e){}   // и на весь браузер: закрытую вкладку заменит другая (adoptDead)
   holdTab(at ? id : '');
 }
 function recallAt(id){ try { return +sessionStorage.getItem('swp-lock:' + id) || 0; } catch(e){ return 0; } }
@@ -55,8 +55,9 @@ async function tabAlive(id){   // правят ли эту проповедь в
 }
 /* Правку начали в этом браузере, а вкладку закрыли (или телефон её выгрузил), не успев отпустить замок: он снова наш, и набранное там продолжается */
 async function adoptDead(id, l){
-  if (!l || l.email !== myEmail() || recallAt(id) === l.at || +LS.get('swp-lock:' + id) !== l.at) return;
-  if (await tabAlive(id) === false) try { sessionStorage.setItem('swp-lock:' + id, String(l.at)); } catch(e){}
+  const at = +LS.get('swp-lock:' + id);   // l === undefined — облако не ответило: верим браузеру
+  if (!at || recallAt(id) === at || (l !== undefined && (!l || l.email !== myEmail() || at !== l.at))) return;
+  if (await tabAlive(id) === false) try { sessionStorage.setItem('swp-lock:' + id, String(at)); } catch(e){}
 }
 const cloudMarks = r => ({ cloudSpace:r.cloudSpace, cloudAt:r.cloudAt, cloudOwner:r.cloudOwner, cloudStatus:r.cloudStatus, cloudBy:r.cloudBy, cloudShare:r.cloudShare || '' });
 
@@ -72,7 +73,7 @@ function beginCloud(remote, pickedLocal, offline){
     if (offline && state.cloudAt && !isUnsaved(state)){ ed.mode = 'view'; ed.remote = JSON.parse(JSON.stringify(state)); startWatch(); return; }
     ed.mode = 'edit';   // новая или только в браузере: замок появится с первым сохранением
     holdTab(state.id);
-    if (state.cloudAt) startWatch();
+    if (state.cloudAt){ ed.myAt = recallAt(state.id); startWatch(); }   // без связи продолжаем свою же правку: её замок в облаке ещё наш
     if (isDirty()) scheduleSave(offline ? RETRY_MS : 0);
     return;
   }
@@ -97,7 +98,7 @@ function endCloud(o){
   stopWatch(); stopTimers(); flushFlags();
   if (s && wasEdit && !o.discard) putDraft(s);   // черновик — сразу, не ждём паузы
   Object.assign(ed, { id:null, mode:'view', remote:null, myAt:0, conflict:null, saving:false, slow:false, offline:false, denied:false, busy:false, pending:null });
-  rememberAt(id, 0);
+  rememberAt(id, 0, !!s && isUnsaved(s));
   if (!wasEdit || !s || !cloudOn()) return Promise.resolve();
   if (!o.discard && !conflict && isUnsaved(s)) return cloudWrite(s, { release:true, at, snap:true });   // ушли с правки: копия в историю, как по «Готово»
   if (verPend && !o.discard) snapVersion(s);
@@ -193,6 +194,10 @@ async function startEdit(o){
       if (!o.auto) toast('Сейчас его правит ' + lockWho(e.lock) + '. Править можно, когда правка закончится');
     } else if (e && e.code === 'missing') toast('Этого конспекта уже нет в облаке');
     else if (e && e.code === 'trashed'){ ed.busy = false; await trashedAway(id); return; }
+    else if (netErr(e) && o.ownSince && state === s){   // перезагрузили посреди правки, а связи нет: замок в облаке наш — продолжаем
+      Object.assign(ed, { mode:'edit', myAt:o.ownSince, offline:true, lastAct:Date.now(), lastBeat:Date.now(), verAt:Date.now(), denied:false });
+      rememberAt(id, o.ownSince); histReset(); if (isDirty()) retryLater();
+    }
     else if (netErr(e)) toast('Нет связи с облаком: править можно, когда появится сеть');
     else toast(cloudExplain(e) || 'Не удалось начать правку');
   } finally {

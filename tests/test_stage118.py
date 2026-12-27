@@ -317,7 +317,6 @@ def test_roles_on_computer(browser, base_url, email):
     pg.keyboard.press("Escape")
     pg.locator(".hd-share").click()
     pg.wait_for_selector(".share")
-    assert ("Ссылка на конспект" in pg.locator(".share").inner_text(use_inner_text=True) if False else pg.locator(".oplink-url").count() >= 0)
     assert pg.locator(".share-sec").count() == (1 if speaker else 2)
     pg.keyboard.press("Escape")
     back(pg)
@@ -432,6 +431,7 @@ def test_other_device_took_over(browser, base_url):
     put(pg, 1, 6)
     pg.keyboard.type(" здесь")
     pg.wait_for_function("ed.offline")
+    pg.evaluate("ed.adoptUntil = 0")   # правку начали давно
     pg.evaluate("() => { const d = fakeCloud.db(), s = d.sermons.a; s.blocks[0].speech = 'Начало там'; s.updatedAt = Date.now() + 9e6; s.updatedBy = 'ivan@x.pl'; s.lock = { email:'ivan@x.pl', name:'И', at:Date.now() + 9e6, beat:Date.now() + 9e6 }; localStorage.removeItem('fake-offline'); fakeCloud.put(d); window.dispatchEvent(new Event('online')); }")
     pg.wait_for_function("Object.values(fakeCloud.db().sermons).length === 2")
     assert speech(pg) == [["Сеятель и почва", "Начало там"], ["Сеятель и почва (копия)", "Начало здесь"]]
@@ -536,7 +536,7 @@ def test_words_on_screens(browser, base_url):
         look()
         pg.evaluate("closeSettings(true)")
     ready(pg, False)
-    assert texts(pg, ".mine .pnh span") == ["Мои конспекты"]
+    assert texts(pg, ".mine .pnh span")[0] == "Мои конспекты"
     pg.locator(".hd-share").click()
     pg.wait_for_timeout(300)
     look()

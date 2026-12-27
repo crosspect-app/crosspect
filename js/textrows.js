@@ -209,7 +209,7 @@ function txWrite(b, r, out){
     case 'thesis': { const p = txThesis(b), h = txHTML(r); if (p && h !== txHTML(richParse(p.html))){ p.html = h; syncThesisText(b); syncAutoName(b); out.dirty = true; } return; }
     case 'quote': { const h = txHTML(r); if (h !== txHTML(richParse(b.text))) set(b, 'text', h); set(b, 'first', r.first || ''); set(b, 'last', r.last || ''); return; }
     case 'note': set(b, 'text', r.text); return;
-    case 'image': if (b.mode === 'upload'){ const n = cleanName(r.text); if (n !== cleanName(b.name)) set(b, 'name', n); return; }   // дальше — описание, как у «Другого»
+    case 'image': if (b.mode === 'upload'){ const n = cleanName(r.text); if (n !== cleanName(b.name)){ const one = String(b.desc || '').trim() === String(b.name || '').trim(); set(b, 'name', n); if (one && b.desc) set(b, 'desc', n); } return; }   // дальше — описание, как у «Другого»
     case 'free': { const d = b.desc; if (d !== r.text){ set(b, 'desc', r.text); named(d, r.text); } return; }
     case 'video': {
       if (r.was !== undefined && !r.url) return;   // ссылку как раз правят: в документ она уйдёт, когда допишут

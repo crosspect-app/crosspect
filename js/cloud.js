@@ -314,7 +314,7 @@ async function openCloudSermon(id, local, seq){
   try { remote = await cloud.api.get(cloud.space, id); } catch(e){ failed = !/permission-denied/.test((e && e.code) || ''); }
   if (remote && remote.deletedAt) return { missing:true, trashed:true };   // в корзине (этап 9.1): не открывается, пока не вернут
   if (remote) await loadFlags(id);   // отметки «доработать» (с этапа 9.7 их видит и автор)   // «нет прав» — это «нет такой для вас», а не обрыв связи
-  if (remote) await adoptDead(id, remote.lock);   // правку начала вкладка, которой уже нет (lock.js)
+  if (remote || (failed && local)) await adoptDead(id, remote ? remote.lock : undefined);   // правку начала вкладка, которой уже нет (lock.js)
   if (seq !== routeSeq) return null;   // пока грузили, человек ушёл на другой экран
   const unsaved = local && isUnsaved(local);
   let pick = null, note = '';
