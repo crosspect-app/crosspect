@@ -44,7 +44,7 @@ def test_sheet_on_desk(browser, base_url, size, theme):
     assert s["width"] <= 900.01 and box(pg, ".rows")["width"] >= 540 and s["x"] >= scr["x"] and s["x"] + s["width"] <= scr["x"] + scr["width"]
     desk_c, sheet_c = rgb(pg, ".cols"), rgb(pg, ".paper")
     assert desk_c != sheet_c and lum(sheet_c) > lum(desk_c) and rgb(pg, ".topbar") == sheet_c
-    assert texts(pg, ".toc .go .lb") == NAMES and texts(pg, ".toc .go i") == [str(i + 1) for i in range(len(NAMES) - 1)] + ["1"]   # у заставок номер один
+    assert texts(pg, ".toc .go .lb") == NAMES and texts(pg, ".toc .go i") == [str(i + 1) for i in range(len(NAMES))]   # у второй заставки обычный номер
     assert box(pg, ".toc")["x"] >= s["x"] + s["width"]
     if w >= 1280:
         assert texts(pg, ".mine b") == ["Милосердие", "Конспект 1", "Конспект 2"] and texts(pg, ".mine .on b") == ["Милосердие"]
