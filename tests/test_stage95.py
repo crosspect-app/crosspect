@@ -73,16 +73,21 @@ def test_custom_splash_is_placeholder_in_pptx_with_note(page, sermon):
     assert page.errors == []
 
 
-def test_only_first_splash_goes_to_jpeg_archive(page, sermon):
-    """Этап 9.6: у всех заставок один номер в Holyrics — в архив идёт первая; своя заставка не входит совсем"""
+def test_archive_asks_about_numbers(page, sermon):
+    """Решение 27 декабря: заставок несколько — вопрос; «Да» — все с номером первой и в архиве одна, «Нет» — номера как в форме, все заставки"""
     open_sermon(page, sermon)
-    page.evaluate("state.blocks.unshift(newBlock('splash')); state.blocks.splice(4, 0, newBlock('splash'))")
-    z = zipfile.ZipFile(download(page, "exportMany()").path())
-    names = [n for n in z.namelist() if n.endswith(".jpg")]
-    assert len([n for n in names if "Заставка" in n]) == 1 and "[1] Заставка" in "".join(names), names
-    page.evaluate("state.settings.splashMode = 'full'")
-    z = zipfile.ZipFile(download(page, "exportMany()").path())
-    assert not any("Заставка" in n for n in z.namelist()), z.namelist()
+    page.evaluate("state.blocks = state.blocks.filter(b => b.type !== 'splash'); state.blocks.unshift(newBlock('splash')); state.blocks.splice(3, 0, newBlock('splash'))")
+    zip_names = lambda js: [n.split("/")[-1] for n in zipfile.ZipFile(download(page, js).path()).namelist() if n.endswith(".jpg")]
+    ask = "(() => { exportMany(); const b = [...document.querySelectorAll('.asksheet .btn')].find(x => x.textContent === '%s'); b.click(); })()"
+    page.evaluate("exportMany()")
+    assert page.locator(".asksheet .sheet-title").inner_text() == "Сменить нумерацию слайдов?" and page.locator(".asksheet .ask-p").inner_text() == "Заставка = слайд 1"
+    page.keyboard.press("Escape")
+    yes, no = zip_names(ask % "Да"), zip_names(ask % "Нет")
+    want = lambda one: page.evaluate("one => { const n = slideNums(one); return exportList(one).map(b => '[' + n[b.id] + ']'); }", one)
+    assert [n.split("]")[0] + "]" for n in yes] == want(True) and [n.split("]")[0] + "]" for n in no] == want(False)
+    assert len([n for n in yes if "Заставка" in n]) == 1 and [n[:3] for n in no if "Заставка" in n] == ["[1]", "[4]"], (yes, no)
+    page.evaluate("state.settings.splashMode = 'full'")   # своя заставка без картинки не входит — и спрашивать не о чем
+    assert not any("Заставка" in n for n in zip_names("exportMany()"))
     # JPEG одной обычной заставки остаётся
     page.evaluate("delete state.settings.splashMode")
     d = download(page, "exportOne(state.blocks.find(b => b.type === 'splash'))")

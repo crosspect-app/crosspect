@@ -132,16 +132,32 @@ async function exportOne(b){
   } catch(e){ pr.fail(); toast('Не получилось собрать JPEG: ' + (e && e.message ? e.message : 'ошибка') + '. Проверьте интернет.'); }
   finally { exporting = false; motionResume(); }
 }
-async function exportMany(){
+/* Архив JPEG. Заставок несколько — вопрос о номерах: «Да» — все с номером первой, как в Holyrics, и в архив идёт одна; «Нет» — номера как в форме, идут все */
+function exportMany(){
   if (exporting) return;
-  // в архив идёт одна заставка — первая (у всех заставок один номер в Holyrics, этап 9.6); своя заставка входит только с картинкой (этап 10.9.1.1)
+  if (exportList(false).length === exportList(true).length || !checkNames()) return exportZip(false);
+  const go = one => { closeSettings(); exportZip(one); };
+  settingsOverlay.innerHTML = '';
+  settingsOverlay.append(h('div', { class:'sheet asksheet', role:'dialog', 'aria-label':'Нумерация слайдов' },
+    h('div', { class:'sheet-head' }, h('div', { class:'sheet-title', text:'Сменить нумерацию слайдов?' }), iconBtn('close', 'Закрыть', closeSettings)),
+    h('p', { class:'ask-p', text:'Заставка = слайд ' + slideNums(true)[state.blocks.find(b => b.type === 'splash').id] }),
+    h('div', { class:'ask-btns' }, h('button', { type:'button', class:'btn', onclick:() => go(false) }, 'Нет'), h('button', { type:'button', class:'btn primary', onclick:() => go(true) }, 'Да'))));
+  settingsOverlay.classList.add('open');
+  settingsOverlay.querySelector('.btn.primary').focus();
+}
+/* Что идёт в архив; своя заставка — только с картинкой (этап 10.9.1.1). one — из заставок только первая */
+function exportList(one){
   const first = state.blocks.find(b => b.type === 'splash');
-  const list = units().filter(b => slideDrawn(b) && (b.type !== 'splash' || (b === first && (!isCustomSplash(b) || picOn(b)))));   // части отрывка — отдельные JPEG (этап 10.4), загруженные картинки (10.9.1); своя заставка — только с картинкой (10.9.1.1)
+  return units().filter(b => slideDrawn(b) && (b.type !== 'splash' || ((!one || b === first) && (!isCustomSplash(b) || picOn(b)))));
+}
+async function exportZip(one){
+  if (exporting) return;
+  const list = exportList(one);   // части отрывка — отдельные JPEG (этап 10.4), загруженные картинки (10.9.1); своя заставка — только с картинкой (10.9.1.1)
   if (!list.length){ toast('В конспекте нет слайдов для архива: видео, свободные слайды, незагруженная заставка и картинки, которые не загружены в форму, в него не входят'); return; }
   if (!checkNames()) return;
   if (list.length === 1){ exportOne(list[0]); return; }
   exporting = true; motionPause();
-  const nums = slideNums(), folder = folderName(), files = [{ name:folder + '/', dir:true }], used = {}, pr = exportProgress('Готовлю слайды', list.length);
+  const nums = slideNums(one), folder = folderName(), files = [{ name:folder + '/', dir:true }], used = {}, pr = exportProgress('Готовлю слайды', list.length);
   try {
     for (let i = 0; i < list.length; i++){
       pr.step(i + 1);

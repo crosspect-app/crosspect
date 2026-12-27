@@ -3,27 +3,26 @@ import pytest
 from conftest import cloud_page, open_sermon, start_blank
 
 
-# ---------- Нумерация: все заставки — с номером первой ----------
+# ---------- Нумерация: по порядку; для Holyrics — все заставки с номером первой ----------
 
-def test_all_splashes_share_the_first_number(page):
+def test_splash_is_numbered_like_any_slide(page):
     start_blank(page)
     r = page.evaluate("""() => {
       state.blocks = ['splash', 'scripture', 'thesis', 'splash', 'quote'].map(t => newBlock(t));
-      const n = slideNums();
-      return [state.blocks.map(b => n[b.id]), n._total];
+      return [slideNums(), slideNums(true)].map(n => [state.blocks.map(b => n[b.id]), n._total]);
     }""")
-    assert r == [[1, 2, 3, 1, 4], 4]
+    assert r == [[[1, 2, 3, 4, 5], 5], [[1, 2, 3, 1, 4], 4]]
     names = page.evaluate("(() => { const n = slideNums(); return state.blocks.map(b => slideName(b, n[b.id])); })()")
-    assert names[0].startswith("[1] Заставка") and names[3].startswith("[1] Заставка") and names[4].startswith("[4]")
+    assert names[0].startswith("[1] Заставка") and names[3].startswith("[4] Заставка") and names[4].startswith("[5]")
 
 
 def test_first_slide_not_splash_keeps_order_without_gaps(page):
     start_blank(page)
     r = page.evaluate("""() => {
       state.blocks = ['thesis', 'splash', 'quote', 'splash'].map(t => newBlock(t));
-      const n = slideNums(); return state.blocks.map(b => n[b.id]);
+      return [slideNums(), slideNums(true)].map(n => state.blocks.map(b => n[b.id]));
     }""")
-    assert r == [1, 2, 3, 2]
+    assert r == [[1, 2, 3, 4], [1, 2, 3, 2]]
 
 
 def test_operator_snapshot_uses_same_numbers(page):
@@ -32,13 +31,13 @@ def test_operator_snapshot_uses_same_numbers(page):
       state.blocks = ['splash', 'scripture', 'note', 'thesis', 'splash', 'quote'].map(t => newBlock(t));
       return opSnapshot(state).blocks.filter(x => x.t !== 'note').map(x => x.n);
     }""")
-    assert r == [1, 2, 3, 1, 4]
+    assert r == [1, 2, 3, 4, 5]
 
 
-def test_pdf_count_is_number_of_distinct_numbers(page):
+def test_pdf_counts_every_slide(page):
     start_blank(page)
     page.evaluate("state.blocks = ['splash', 'scripture', 'thesis', 'splash', 'quote'].map(t => newBlock(t)); buildOperatorPrint()")
-    assert "слайдов: 4" in page.locator(".op-meta").inner_text()
+    assert "слайдов: 5" in page.locator(".op-meta").inner_text()
 
 
 # ---------- «Своя заставка»: серая заглушка с надписью (с этапа 10.1.3; была чёрная), JPEG неактивен ----------

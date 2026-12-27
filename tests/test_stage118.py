@@ -550,3 +550,17 @@ def test_phone_header_is_level(browser, base_url):
     mid = [b["y"] + b["height"] / 2 for b in (pg.locator(s).bounding_box() for s in (".hd-back", ".hd-name", ".hd-more"))]
     assert max(mid) - min(mid) <= 1, mid
     done(ctx, pg)
+
+
+def test_slides_have_the_same_numbers_everywhere(browser, base_url):
+    """Вторая заставка — с обычным номером: и в оглавлении «Текста», и в «Слайдах», и у оператора"""
+    from test_stage116 import opened, sermon, thesis
+    ctx, pg = opened(browser, base_url, sermon({"id": "s1", "type": "splash"}, thesis("t1", "Мысль"), {"id": "s2", "type": "splash"}, {"id": "q1", "type": "quote", "text": "Слова"}))
+    pg.wait_for_function("document.querySelectorAll('.toc .go i').length === 4")
+    toc = pg.locator(".toc .go i").all_inner_texts()
+    assert toc == ["1", "2", "3", "4"]
+    op = pg.evaluate("opSnapshot(state).blocks.filter(b => b.n).map(b => String(b.n))")
+    pg.evaluate("setView('slides')")
+    pg.wait_for_selector(".film .st")
+    assert pg.locator(".film .st .st-n").all_inner_texts() == toc == op
+    done(ctx, pg)

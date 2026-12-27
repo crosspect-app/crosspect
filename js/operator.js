@@ -20,13 +20,12 @@ const opUrl = key => location.href.split('#')[0] + '#op=' + key;
 /* Конспект → то, что видит оператор. Всё уже очищено (sanitize), как в PDF для оператора (print.js). s — конспект формы */
 function opSnapshot(s){
   const m = s.meta || {};
-  let n = 0, spN = 0;   // номера — как в Holyrics (slideNums в state.js): все заставки — с номером первой
+  let n = 0;   // номера — по порядку, как slideNums (state.js)
   const blocks = [];
   allUnits((s.blocks || []).filter(Boolean)).forEach(b => {   // части отрывка — отдельные слайды (этап 10.4)
     if (!b || !TYPES[b.type]) return;
     if (b.type === 'note'){ const t = String(b.text || '').trim(); if (t) blocks.push({ t:'note', text:t }); return; }
-    if (b.type === 'splash' && !spN) spN = ++n;
-    const o = { t:b.type, n:b.type === 'splash' ? spN : ++n };
+    const o = { t:b.type, n:++n };
     switch (b.type){
       case 'scripture':
         o.items = [];
