@@ -244,7 +244,7 @@ function txCarAt(c, rows){
   if (c.k < 0) return { id:c.u, off:c.off, f:c.f };
   let k = c.k, last = null, hit = false;
   while (!hit && ++i < rows.length && (txIsText(rows[i]) || rows[i].type === 'note')) if (rows[i].type === 'text'){ last = rows[i]; hit = !k--; }
-  return last ? { id:last.id, off:hit ? c.off : 'end' } : { id:c.u, off:'end' };   // той строки уже нет — в конец предыдущей
+  return hit ? { id:last.id, off:c.off } : { id:last ? last.id : c.u, off:'end', miss:true };   // той строки нет: она была пустой, а пустые живут только на листе
 }
 
 /* ----- Буфер обмена: слайд уносит с собой весь блок ----- */

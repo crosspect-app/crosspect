@@ -264,17 +264,18 @@ def test_after_splash_at_the_end_new_line_without_options(browser, base_url, siz
     assert solid(pg) == ["splash", "text", "splash"]
     pg.locator(".ln.sp .fix").last.click()
     pg.keyboard.press("Enter")
-    assert kinds(pg) == ["splash", "text", "splash", "text"]
+    assert kinds(pg)[-2:] == ["splash", "text"]
+    n = len(rows(pg)) - 1
     # следующий слайд сразу под ним: Enter, выбор, ниже — ничего
-    put(pg, 3, 0)
+    put(pg, n, 0)
     if pg.locator("#opts").is_hidden():
-        pg.locator(".rows .ln").nth(3).click()
+        pg.locator(".rows .ln").nth(n).click()
     assert state(pg)[1]
     add(pg, "splash")
-    assert state(pg) == ([4, 0], False)
+    assert state(pg) == ([n + 1, 0], False)
     pg.keyboard.type("Текст")
     pg.keyboard.press("Enter")
-    assert state(pg) == ([5, 0], True) and kinds(pg)[-3:] == ["splash", "text", "text"]   # обычный Enter — ряд, как раньше
+    assert state(pg) == ([n + 2, 0], True) and kinds(pg)[-3:] == ["splash", "text", "text"]   # обычный Enter — ряд, как раньше
     done(ctx, pg)
 
 

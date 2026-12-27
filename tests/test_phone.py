@@ -213,6 +213,7 @@ def test_sermon_header_in_edit_and_undo_redo_at_hand(browser, base_url, sermon):
     assert m["left"] >= 0 and m["right"] <= 390 and m["bottom"] <= 844 and "Отменить" not in page.locator("#menu").inner_text()
     page.keyboard.press("Escape")
     page.locator(".paper .ln.t").first.tap()
+    page.wait_for_timeout(100)   # место курсора доходит событием
     page.keyboard.type("текст")
     assert undo.is_enabled()
     undo.tap()

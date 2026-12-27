@@ -32,7 +32,8 @@ function txSync(){
   if (OL_EDITOR.on() && TX.id === state.id && TX.mine === !readOnly()){
     const c = TX.car, auto = r => c && r.id === TX_ROWS.auto && !r.text && state.blocks.length > 1, rows = txDerive(OL_EDITOR.doc().rows.filter(r => !auto(r))); TX.car = null;   // отмена вернула слайды — своя пустая строка больше не нужна
     TX_ROWS.rows = rows;
-    const at = txCarAt(c, rows);
+    let at = txCarAt(c, rows);
+    if (at && at.miss && TX.mine && rows.some(r => r.id === at.id)){ const t = olRow('text'); rows.splice(rows.findIndex(r => r.id === at.id) + 1, 0, t); at = { id:t.id, off:0 }; }   // курсор стоял в пустой строке — вернуть и её: на телефоне клавиатура не закроется
     OL_EDITOR.update(txDoc(rows), at || undefined);
     OL_PANELS.paint();
     if (c && (!at || at.id !== 't')) txMark(selId);
