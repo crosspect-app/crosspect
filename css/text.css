@@ -73,6 +73,10 @@ html.ed:not([data-cols="0"]) .cols.olp .paper{max-width:900px;min-height:calc(10
 .theme-g{display:flex;padding:3px;border-radius:999px;background:var(--surface-3)}
 .menu .theme-g button{flex:1 0 auto;justify-content:center;width:auto;padding:7px 10px;border-radius:999px;font-size:12px;font-weight:600;color:var(--muted)}
 .menu .theme-g [aria-checked=true]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+/* Размер текста листа (SIZE, ol-theme.js) */
+.size-g{display:flex;align-items:center;padding:3px;border-radius:999px;background:var(--surface-3)}
+.menu .size-g button{flex:1;justify-content:center;width:auto;min-height:32px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+.menu .size-g button:not(:nth-child(2)){font-size:19px;line-height:1}.menu .size-g button:disabled{opacity:.35}
 @media (prefers-reduced-motion:reduce){.pv svg{transition:none}}
 
 /* Заготовка, пока конспект открывается дольше 300 мс */
