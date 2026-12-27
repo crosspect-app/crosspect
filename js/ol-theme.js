@@ -25,30 +25,48 @@ const THEME = (() => {
   return { NAMES, set, get pick(){ return pick; } };
 })();
 
-/* Размер текста листа: 90–175 %, выбор — в этом браузере (localStorage 'ol-text'; прежний 'ol-size' был от крупного размера: его 80 % — нынешние 100 %). На слайды не влияет */
-const SIZE = (() => {
-  const KEY = 'ol-text', OLD = 'ol-size', TOUCH = matchMedia('(pointer:coarse)').matches, STEPS = TOUCH ? [100, 110, 125, 150, 175] : [90, 100, 110, 125, 150, 175];   // с пальца мельче 100 % нельзя: iPhone сам увеличит страницу
-  let pick = 100;
+/* Настройки текста листа: размер, между строками, между абзацами — в процентах от обычного вида. Свои у каждого человека: в облаке
+   people/{почта}/prefs/screen → layout.text (телефон — отдельно, layout.textPhone), пишет и читает js/layout.js; копия в браузере —
+   'ol-look' с почтой, чья она. На слайды не влияют. С пальца мельче 100 % нельзя: iPhone при наборе сам увеличит страницу */
+const LOOK = (() => {
+  const KEY = 'ol-look', OLD = 'ol-text', TOUCH = matchMedia('(pointer:coarse)').matches, DEF = { k:100, lk:100, pk:100 };
+  const ROWS = [['k', 'Размер', TOUCH ? 100 : 50, 150, 5], ['lk', 'Между строками', 70, 150, 5], ['pk', 'Между абзацами', 0, 300, 10]];
+  const norm = o => { const r = {}; ROWS.forEach(([k, , a, b]) => { const v = o && typeof o === 'object' ? +o[k] : NaN; r[k] = isFinite(v) ? Math.max(a, Math.min(b, Math.round(v))) : 100; }); return r; };
+  let pick = norm(null), who = '';
   const read = () => { try {
-    const was = +localStorage.getItem(OLD); if (was){ localStorage.removeItem(OLD); if (was > 80) localStorage.setItem(KEY, { 90:110, 110:125, 120:150, 140:175 }[was] || 100); }
-    const v = +localStorage.getItem(KEY); pick = STEPS.includes(v) ? v : 100;
+    const o = JSON.parse(localStorage.getItem(KEY) || 'null'), was = +localStorage.getItem(OLD) || 0;   // OLD — прежний «Размер текста»: одно число, чьё — неизвестно
+    pick = norm(o || (was ? { k:was } : null)); who = (o && o.who) || '';
   } catch(e){} };
-  function apply(){ document.documentElement.style.setProperty('--k', pick / 100); window.dispatchEvent(new Event('resize')); }   // resize — панели над листом встают на место
-  function set(v){
-    pick = v;
-    try { if (v === 100) localStorage.removeItem(KEY); else localStorage.setItem(KEY, v); } catch(e){}
-    apply();
+  const write = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.assign({ who }, pick))); localStorage.removeItem(OLD); } catch(e){} };
+  function show(v){ ROWS.forEach(([k]) => document.documentElement.style.setProperty('--' + k, v[k] / 100)); window.dispatchEvent(new Event('resize')); }   // resize — панели над листом встают на место
+  /* Вошёл человек: его значения из облака; там пусто — остаются здешние, если они его же (или ничьи) */
+  function login(email, prefs){
+    const c = prefs && prefs[TOUCH ? 'textPhone' : 'text'];
+    if (c) pick = norm(c); else if (who && who !== email) pick = norm(null);
+    who = email; write(); if (!panel) show(pick);
   }
-  const step = d => STEPS[STEPS.indexOf(pick) + d];
-  /* Строка меню «⋯»: − 100 % + ; нажатие на число возвращает 100 % */
-  function items(){
-    const b = (label, text, go) => h('button', { type:'button', 'aria-label':label, text, onclick:e => { e.stopPropagation(); const v = go(); if (v){ set(v); draw(); } } });
-    const less = b('Уменьшить текст', '−', () => step(-1)), more = b('Увеличить текст', '+', () => step(1)), now = b('Обычный размер текста', '', () => 100);
-    const draw = () => { now.textContent = pick + ' %'; less.disabled = !step(-1); more.disabled = !step(1); };
-    draw();
-    return h('div', { class:'theme' }, h('div', { class:'theme-t', text:'Размер текста' }), h('div', { class:'size-g', role:'group', 'aria-label':'Размер текста' }, less, now, more));
+
+  /* Окно: пока двигают — видно на листе; «Сохранить» — запомнить, закрыли без него — как было */
+  let panel = null;
+  function close(){ if (!panel) return; panel.remove(); panel = null; show(pick); }
+  function open(){
+    close();
+    const v = Object.assign({}, pick), draws = [];
+    const rows = ROWS.map(([k, name, min, max, step]) => {
+      const out = h('output'), r = h('input', { type:'range', min, max, step, 'aria-label':name, oninput:() => { v[k] = +r.value; draw(); show(v); } });
+      const draw = () => { r.value = v[k]; out.textContent = v[k] + ' %'; };
+      draw(); draws.push(draw);
+      return h('label', null, h('span', { class:'look-n' }, h('span', { text:name }), out), r);
+    });
+    panel = h('div', { class:'look', role:'dialog', 'aria-label':'Настройки текста', onkeydown:e => { if (e.key === 'Escape'){ e.stopPropagation(); close(); } } },
+      h('div', { class:'look-h' }, h('span', { text:'Настройки текста' }), iconBtn('close', 'Закрыть', close)), ...rows,
+      h('div', { class:'look-b' },
+        h('button', { type:'button', class:'btn', onclick:() => { Object.assign(v, DEF); draws.forEach(d => d()); show(v); } }, 'Сбросить'),
+        h('button', { type:'button', class:'btn primary', onclick:() => { pick = norm(v); write(); close(); saveLook(TOUCH ? 'textPhone' : 'text', pick); } }, 'Сохранить')));
+    document.body.append(panel);
+    panel.querySelector('input').focus({ preventScroll:true });
   }
-  read(); apply();
-  window.addEventListener('storage', e => { if (e.key === KEY || e.key === null){ read(); apply(); } });
-  return { set, items, get pick(){ return pick; } };
+  read(); show(pick);
+  window.addEventListener('storage', e => { if (e.key === KEY || e.key === null){ read(); if (!panel) show(pick); } });
+  return { open, close, login, get pick(){ return Object.assign({}, pick); } };
 })();

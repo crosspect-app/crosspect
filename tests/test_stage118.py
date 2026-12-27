@@ -312,7 +312,7 @@ def test_roles_on_computer(browser, base_url, email):
         pg.wait_for_selector(".paper")
     pg.locator(".hd-more").click()
     menu = pg.locator(".menu").inner_text()
-    assert [x in menu for x in ("Показ", "Экспорт", "Сделать копию", "Тема", "Размер текста")] == [not speaker, not speaker, True, True, True]
+    assert [x in menu for x in ("Показ", "Экспорт", "Сделать копию", "Тема", "Настройки текста")] == [not speaker, not speaker, True, True, True]
     assert ("Настройки слайдов" in menu) == (email in ("ed@x.pl", "admin@x.pl"))
     pg.keyboard.press("Escape")
     pg.locator(".hd-share").click()
@@ -347,7 +347,7 @@ def test_phone_is_only_text(browser, base_url, size, email):
     assert pg.locator(".seg, .film").count() == 0 and pg.locator(".toc").is_hidden() and pg.locator(".mine").is_hidden()
     pg.locator(".hd-more").tap()
     menu = pg.locator(".menu").inner_text()
-    assert ("Показ" in menu) == (email != "sp@x.pl") and "отдельном окне" not in menu and "Настройки слайдов" not in menu and "Размер текста" in menu
+    assert ("Показ" in menu) == (email != "sp@x.pl") and "отдельном окне" not in menu and "Настройки слайдов" not in menu and "Настройки текста" in menu
     pg.keyboard.press("Escape")
     pg.locator(".hd-act", has_text="Редактировать").tap()
     pg.wait_for_function("ed.mode === 'edit' && TX.mine")

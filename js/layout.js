@@ -48,7 +48,13 @@ const curOrder = () => layout.order || normPanels(SLIDES_BASE.panels);
 let layout = (() => { try { return normLayout(JSON.parse(LS.get('swp-layout') || 'null')); } catch(e){ return normLayout(null); } })();
 let layoutTimer = null;
 const isDefaultLayout = l => JSON.stringify(l) === JSON.stringify(normLayout(null));
-const cloudLayout = () => { const o = Object.assign({}, layout); if (!o.order) delete o.order; return o; };   // пустого порядка в облако не пишем
+/* Что лежит в облаке рядом с раскладкой: «Настройки текста» (LOOK, ol-theme.js) — text и textPhone. Пишутся вместе, поэтому раскладка их не теряет */
+let lookPrefs = {};
+const cloudLayout = () => { const o = isDefaultLayout(layout) ? {} : Object.assign({}, layout); if (!o.order) delete o.order; return Object.assign(o, lookPrefs); };   // пустого порядка в облако не пишем
+function saveLook(key, v){
+  lookPrefs = Object.assign({}, lookPrefs, { [key]:v });
+  if (cloudOn() && cloud.api.setPrefs) cloud.api.setPrefs(cloud.user, cloudLayout()).catch(() => toast('Настройки текста сохранены только в этом браузере: нет связи с облаком'));
+}
 
 /* Раскладка из облака (после входа) или сброс */
 function setLayout(o){
@@ -61,16 +67,22 @@ function saveLayout(){
   clearTimeout(layoutTimer);
   if (!cloudOn() || !cloud.api.setPrefs) return;
   const who = cloud.user;
-  layoutTimer = setTimeout(() => { cloud.api.setPrefs(who, isDefaultLayout(layout) ? {} : cloudLayout()).catch(() => {}); }, LAYOUT_SAVE_MS);   // запас базы общий: пишем после паузы
+  layoutTimer = setTimeout(() => { cloud.api.setPrefs(who, cloudLayout()).catch(() => {}); }, LAYOUT_SAVE_MS);   // запас базы общий: пишем после паузы
 }
 async function loadLayoutPrefs(){
   if (!cloudOn() || !cloud.api.getPrefs) return;
-  try { const l = await cloud.api.getPrefs(cloud.user); if (l) setLayout(l); } catch(e){}   // нет связи — остаётся копия из браузера
+  const who = cloud.user.email;
+  try {
+    const l = await cloud.api.getPrefs(cloud.user);
+    lookPrefs = {}; ['text', 'textPhone'].forEach(k => { if (l && l[k]) lookPrefs[k] = l[k]; });
+    LOOK.login(who, l);
+    if (l) setLayout(l);
+  } catch(e){}   // нет связи — остаётся копия из браузера
 }
 function resetLayout(){
   setLayout(null);
   clearTimeout(layoutTimer);
-  if (cloudOn() && cloud.api.setPrefs) cloud.api.setPrefs(cloud.user, {}).catch(() => {});
+  if (cloudOn() && cloud.api.setPrefs) cloud.api.setPrefs(cloud.user, cloudLayout()).catch(() => {});
   toast('Экран — как по умолчанию');
 }
 

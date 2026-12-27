@@ -35,10 +35,12 @@ function fillMenu(){
     h('div', { class:'menu-sep' }),
     isSpeaker() ? '' : menuItem('save', 'Экспорт', () => openExport()),   // проповеднику — PDF в «Поделиться»
     menuItem('share', 'Поделиться', () => openShare(), '', 'only-sm'));   // на компьютере — кнопка в шапке
-  if (screen === 'sermon' && view === 'text') menuEl.append(h('div', { class:'menu-sep' }), SIZE.items(), themeItems());   // светлая и тёмная — у вкладки «Текст» (этап 11.6)
+  if (screen === 'sermon' && view === 'text') menuEl.append(h('div', { class:'menu-sep' }), themeItems());   // светлая и тёмная — у вкладки «Текст» (этап 11.6)
   const resetItem = screen === 'sermon' && view === 'slides' && wideScreen();   // «Сбросить настройки экрана» — ширина и порядок панелей; стоит сразу под «Настройки слайдов»
-  if (canEditSlidesCfg() && !onPhone()) menuEl.append(h('div', { class:'menu-sep' }),
-    menuItem('frame', 'Настройки слайдов', () => openSlidesCfg()));   // общие для пространства: админ и редактор
+  const slidesItem = canEditSlidesCfg() && !onPhone(), textItem = screen === 'sermon' && view === 'text';
+  if (slidesItem || textItem) menuEl.append(h('div', { class:'menu-sep' }));
+  if (slidesItem) menuEl.append(menuItem('frame', 'Настройки слайдов', () => openSlidesCfg()));   // общие для пространства: админ и редактор
+  if (textItem) menuEl.append(menuItem('textset', 'Настройки текста', () => LOOK.open()));   // свои у каждого, есть у всех
   if (resetItem){
     if (!canEditSlidesCfg()) menuEl.append(h('div', { class:'menu-sep' }));   // у автора «Настроек слайдов» нет: пункт стоит один
     menuEl.append(menuItem('reset', 'Сбросить настройки экрана', () => resetLayout()));
