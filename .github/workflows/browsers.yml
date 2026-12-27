@@ -21,10 +21,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { engine: firefox, shard: 1, of: 1, files: tests/test_zzdbg.py }
+          - { engine: firefox, shard: 1, of: 6, files: tests }
+          - { engine: firefox, shard: 2, of: 6, files: tests }
+          - { engine: firefox, shard: 3, of: 6, files: tests }
+          - { engine: firefox, shard: 4, of: 6, files: tests }
+          - { engine: firefox, shard: 5, of: 6, files: tests }
+          - { engine: firefox, shard: 6, of: 6, files: tests }
+          - { engine: webkit, shard: 1, of: 3, files: &wk tests/test_form.py tests/test_stage1051.py tests/test_stage1091.py tests/test_stage1096.py tests/test_stage93.py tests/test_phone.py tests/test_stage113.py tests/test_stage115.py tests/test_stage115b.py tests/test_stage116.py tests/test_stage117.py tests/test_stage118.py tests/test_stage118b.py }
+          - { engine: webkit, shard: 2, of: 3, files: *wk }
+          - { engine: webkit, shard: 3, of: 3, files: *wk }
     env:
       CROSSPECT_BROWSER: ${{ matrix.engine }}
-      CROSSPECT_SHARD: ''
+      CROSSPECT_SHARD: ${{ matrix.shard }}/${{ matrix.of }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -262,9 +262,15 @@ def test_mouse_selects_through_rows(browser, base_url):
     a, b = (pg.locator(".rows .x").nth(i).bounding_box() for i in (0, 2))
     pg.mouse.move(a["x"] + 2, a["y"] + 18)
     pg.mouse.down()
+    pg.mouse.move(a["x"] + 40, a["y"] + 18, steps=4)
+    assert pg.locator("#opts").is_hidden()
+    pg.mouse.up()
+    pg.wait_for_selector("#opts.pick:not([hidden])")   # отпустили — ряд появился
+    pg.mouse.click(a["x"] + 300, a["y"] + 18)
+    pg.mouse.move(a["x"] + 2, a["y"] + 18)
+    pg.mouse.down()
     pg.mouse.move(b["x"] + 40, b["y"] + 18, steps=8)
-    pg.wait_for_timeout(100)
-    pg.mouse.move(b["x"] + 42, b["y"] + 18, steps=2)   # рука не останавливается мгновенно: Firefox слитые движения берёт по первому
+    assert pg.locator("#opts").is_hidden()   # под мышью ничего не встаёт, пока ведут
     pg.mouse.up()
     s = pg.evaluate("getSelection().toString()")
     assert "Первая" in s and "Тезис" in s

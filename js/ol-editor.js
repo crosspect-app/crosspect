@@ -392,10 +392,10 @@ const OL_EDITOR = (() => {
     const q = b[hi]; if (q){ if (q.offsetLeft < O.scrollLeft) O.scrollLeft = q.offsetLeft; else if (q.offsetLeft + q.offsetWidth > O.scrollLeft + O.clientWidth - 44) O.scrollLeft = q.offsetLeft + q.offsetWidth - O.clientWidth + 44; }
   };
   const edge = () => O.classList.toggle('end', O.scrollLeft + O.clientWidth >= O.scrollWidth - 2);
-  function place(){
+  function place(){   // пока ведут мышью, ряд над выделением не показываем: он вставал под курсор, и выделение на нём застревало
     if (!O || !mine) return;
     bars();
-    const on = document.activeElement === R, r = cur && row(cur), pick = on && saved, empty = on && !pick && !armed && r && r.type === 'text' && !r.text && !comp && off !== cur && getSelection().isCollapsed;
+    const on = document.activeElement === R, r = cur && row(cur), pick = on && saved && !drag, empty = on && !pick && !armed && r && r.type === 'text' && !r.text && !comp && off !== cur && getSelection().isCollapsed;
     if (r && (r.text || r.type !== 'text')) off = null;
     if (pick || empty){
       const m = pick ? 'pick' : '', list = pick ? SOFT.filter(k => k !== 'scripture' || olRefIn(saved.text)) : ADD, key = m + list.length;
