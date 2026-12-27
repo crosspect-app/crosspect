@@ -12,6 +12,7 @@ function navigate(hash){
 const sermonHash = (id, v) => '#s=' + encodeURIComponent(id) + (cloud.space ? '&sp=' + encodeURIComponent(cloud.space) : '') + (v === 'slides' ? '&v=slides' : '');
 
 function route(){
+  LOOK.close();   // «Настройки текста» — только над листом
   const seq = ++routeSeq;
   const p = new URLSearchParams(location.hash.slice(1)), id = p.get('s'), help = p.has('help');
   const pick = !id && !help && !p.has('list');   // ни конспекта, ни списка — экран выбора

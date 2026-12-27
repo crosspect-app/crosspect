@@ -38,11 +38,11 @@
 :where(.cols) .doc{position:relative;max-width:720px;margin:0 auto}
 :where(.cols) .rows{outline:0;min-height:36px}
 :where(.cols) .ln{margin:0 0 12px}
-:where(.cols) .ln.t+.ln.t{margin-top:calc(var(--l)/2 - 12px - 2*var(--pd))}   /* между абзацами — полстроки; высота строки та же, поля под палец не меньше */
+:where(.cols) .ln.t+.ln.t{--t:calc(var(--pg) - 12px - 2*var(--pd));margin-top:calc(var(--t) + clamp(0px,var(--t)*1000,12px))}   /* между абзацами — обычно полстроки; отрицательный отступ складывается с 12 px строки выше, положительный — нет (поля схлопываются), поэтому добавляем их сами; высота строки та же, поля под палец не меньше */
 :where(.cols) .lip{height:0;overflow:hidden}
-/* Размер текста листа — меню «⋯», --k на html (SIZE в ol-theme.js). Плашки остаются 36 px, пока строка помещается. С пальца поле мельче 16 px iPhone увеличивает сам — ниже не опускаемся */
-:where(.cols){--f:calc(14.4px*var(--k,1));--fn:calc(12.8px*var(--k,1));--fv:calc(13.6px*var(--k,1));--l:calc(24px*var(--k,1));--lv:calc(21px*var(--k,1));--pd:max(3px,calc((36px - var(--l))/2))}
-@media (pointer:coarse){:where(.cols){--f:calc(16px*max(1,var(--k,1)));--fn:var(--f);--fv:calc(16px*max(1,var(--k,1)));--l:calc(27px*max(1,var(--k,1)));--lv:calc(25px*max(1,var(--k,1)))}}
+/* «Настройки текста»: --k размер, --lk между строками, --pk между абзацами — на html (LOOK в ol-theme.js). Плашки остаются 36 px, пока строка помещается. С пальца поле мельче 16 px iPhone увеличивает сам — ниже не опускаемся */
+:where(.cols){--f:calc(14.4px*var(--k,1));--fn:calc(12.8px*var(--k,1));--fv:calc(13.6px*var(--k,1));--l:calc(24px*var(--k,1)*var(--lk,1));--lv:calc(21px*var(--k,1)*var(--lk,1));--pg:calc(12px*var(--k,1)*var(--pk,1));--pd:max(3px,calc((36px - var(--l))/2))}
+@media (pointer:coarse){:where(.cols){--f:calc(16px*max(1,var(--k,1)));--fn:var(--f);--fv:calc(16px*max(1,var(--k,1)));--l:calc(27px*max(1,var(--k,1))*var(--lk,1));--lv:calc(25px*max(1,var(--k,1))*var(--lk,1));--pg:calc(13.5px*max(1,var(--k,1))*var(--pk,1))}}
 :where(.cols) .x{flex:1;min-height:36px;padding:var(--pd) 0;outline:0;font-size:var(--f);line-height:var(--l);white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
 :where(.cols) .x.e::before{content:attr(data-ph);float:left;max-width:100%;height:var(--l);margin-bottom:calc(-1*var(--l));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--bmut);pointer-events:none}   /* места не занимает: курсор — в начале строки */
 :where(.cols) .ti .x{padding:3px 0;font-size:clamp(26px,6vw,38px);line-height:1.2;font-weight:700;letter-spacing:-.02em}

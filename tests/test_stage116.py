@@ -677,35 +677,98 @@ def test_rare_actions_are_in_the_menu(browser, base_url):
     done(ctx, pg)
 
 
-def test_text_size_of_the_sheet(browser, base_url):
+LOOK_IS = """(() => { const t = document.querySelector('.ln[data-id=t1] .x'), c = getComputedStyle(t), r = document.documentElement.style;
+  return [parseFloat(c.fontSize), parseFloat(c.lineHeight), ['--k', '--lk', '--pk'].map(k => r.getPropertyValue(k)).join(' ')]; })()"""
+
+
+def look_open(pg):
+    pg.locator(".hd-more").click()
+    pg.get_by_role("button", name="Настройки текста").click()
+
+
+def look_set(pg, name, v):
+    pg.locator(".look input[aria-label='%s']" % name).evaluate("(i, v) => { i.value = v; i.dispatchEvent(new Event('input', { bubbles:true })); }", v)
+
+
+def test_text_settings_live_cancel_and_save(browser, base_url):
     ctx, pg = opened(browser, base_url, RICH)
-    size = lambda: pg.evaluate("[...document.querySelectorAll('.ln[data-id=t1] .x, .v')].slice(0, 2).map(e => parseFloat(getComputedStyle(e).fontSize))")
-    box = lambda: pg.evaluate("document.querySelector('.ln[data-id=t1] .box').getBoundingClientRect().height")
-    doc, was, h0 = pg.evaluate("JSON.stringify(state.blocks)"), size(), box()
-    pg.locator(".hd-more").click()
-    pg.get_by_role("button", name="Увеличить текст").click()
-    pg.get_by_role("button", name="Увеличить текст").click()
-    assert pg.locator(".size-g").inner_text().split("\n")[1] == "125 %"
-    assert [round(a / b, 2) for a, b in zip(size(), was)] == [1.25, 1.25] and box() > h0
+    is_ = lambda: pg.evaluate(LOOK_IS)
+    doc, was = pg.evaluate("JSON.stringify(state.blocks)"), is_()
+    look_open(pg)
+    assert pg.locator(".look input").evaluate_all("a => a.map(i => [i.getAttribute('aria-label'), i.min, i.max, i.value])") == [
+        ["Размер", "50", "150", "100"], ["Между строками", "70", "150", "100"], ["Между абзацами", "0", "300", "100"]]
+    look_set(pg, "Размер", 50)
+    assert is_()[0] == was[0] / 2 and pg.locator(".look output").first.inner_text() == "50 %"   # видно сразу
+    pg.keyboard.press("Escape")
+    assert is_() == was and pg.locator(".look").count() == 0   # закрыли без «Сохранить» — как было
+    look_open(pg)
+    look_set(pg, "Размер", 150)
+    look_set(pg, "Между строками", 120)
+    look_set(pg, "Между абзацами", 200)
+    pg.locator(".look").get_by_role("button", name="Сохранить").click()
+    now = is_()
+    assert [round(now[0] / was[0], 2), round(now[1] / was[1], 2), now[2]] == [1.5, 1.8, "1.5 1.2 2"] and pg.locator(".look").count() == 0
     pg.reload()
     pg.wait_for_selector(".ln[data-id=t1] .x")
-    assert [round(a / b, 2) for a, b in zip(size(), was)] == [1.25, 1.25] and pg.evaluate("JSON.stringify(state.blocks)") == doc
-    pg.locator(".hd-more").click()
-    pg.get_by_role("button", name="Уменьшить текст").click()
-    pg.get_by_role("button", name="Обычный размер текста").click()
-    assert size() == was and pg.evaluate("localStorage.getItem('ol-text')") is None
-    pg.evaluate("localStorage.setItem('ol-size', '80')")   # прежние 80 % — нынешние 100 %
-    pg.reload()
-    pg.wait_for_selector(".ln[data-id=t1] .x")
-    assert size() == was and pg.evaluate("[localStorage.getItem('ol-size'), SIZE.pick]") == [None, 100]
+    assert is_() == now and pg.evaluate("JSON.stringify(state.blocks)") == doc
+    look_open(pg)
+    pg.locator(".look").get_by_role("button", name="Сбросить").click()
+    pg.locator(".look").get_by_role("button", name="Сохранить").click()
+    assert is_()[:2] == was[:2]
+    look_open(pg)
+    pg.evaluate("setView('slides')")
+    pg.wait_for_function("view === 'slides'")
+    assert pg.locator(".look").count() == 0
     done(ctx, pg)
 
 
-@pytest.mark.parametrize("theme", ["light"])
-def test_text_size_on_phone_never_zooms(browser, base_url, theme):
-    ctx, pg = opened(browser, base_url, RICH, color_scheme=theme, **IPHONE)
-    pg.evaluate("SIZE.set(100)")
-    assert min(pg.evaluate("[...document.querySelectorAll('.doc .x, .doc .y')].map(e => parseFloat(getComputedStyle(e).fontSize))")) >= 14 and pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.ln[data-id=t1] .x')).fontSize)") == 16
+def test_text_settings_belong_to_the_person(browser, base_url):
+    ctx, pg = opened(browser, base_url, RICH)
+    was = pg.evaluate(LOOK_IS)
+    look_open(pg)
+    look_set(pg, "Размер", 80)
+    pg.locator(".look").get_by_role("button", name="Сохранить").click()
+    mine = pg.evaluate("(async () => (await cloud.api.getPrefs(cloud.user)).text)()")
+    assert mine == {"k": 80, "lk": 100, "pk": 100}
+    pg.evaluate("layout.film = .2; saveLayout()")   # раскладка экрана пишется в ту же запись и настроек текста не теряет
+    pg.wait_for_function("(async () => { const l = await cloud.api.getPrefs(cloud.user); return l.film === .2 && l.text && l.text.k === 80; })()")
+    pg.evaluate("resetLayout()")
+    pg.wait_for_function("(async () => { const l = await cloud.api.getPrefs(cloud.user); return !l.film && l.text && l.text.k === 80; })()")
+    pg.evaluate("localStorage.removeItem('ol-look')")   # другой компьютер: здесь пусто, значения приходят из облака
+    pg.reload()
+    pg.wait_for_function("document.documentElement.style.getPropertyValue('--k') === '0.8'")
+    assert pg.evaluate("(() => { LOOK.login('other@x.pl', null); return LOOK.pick; })()") == {"k": 100, "lk": 100, "pk": 100}   # за этим же браузером другой человек — обычный вид
+    pg.evaluate("localStorage.removeItem('ol-look'); localStorage.setItem('ol-text', '110')")   # прежний «Размер текста»
+    pg.evaluate("(async () => cloud.api.setPrefs(cloud.user, {}))()")
+    pg.reload()
+    pg.wait_for_selector(".ln[data-id=t1] .x")
+    assert round(pg.evaluate(LOOK_IS)[0] / was[0], 2) == 1.1
+    done(ctx, pg)
+
+
+def test_text_settings_paragraph_gap(browser, base_url):
+    ctx, pg = opened(browser, base_url, sermon(thesis("t1", "Мысль", "Один<br><br>Два")))
+    gap = """() => { const r = [...document.querySelectorAll('.ln.t .x')].slice(0, 2).map(x => { const g = document.createRange(); g.selectNodeContents(x); const c = getComputedStyle(x), b = x.getBoundingClientRect();
+      return [b.top + parseFloat(c.paddingTop), b.top + parseFloat(c.paddingTop) + parseFloat(c.lineHeight)]; }); return Math.round((r[1][0] - r[0][1]) * 10) / 10; }"""
+    assert pg.evaluate(gap) == 12
+    look_open(pg)
+    for v, want in ((0, 0), (200, 24), (300, 36)):
+        look_set(pg, "Между абзацами", v)
+        assert pg.evaluate(gap) == want, v
+    done(ctx, pg)
+
+
+def test_text_settings_on_phone(browser, base_url):
+    ctx, pg = opened(browser, base_url, RICH, **IPHONE)
+    size = "parseFloat(getComputedStyle(document.querySelector('.ln[data-id=t1] .x')).fontSize)"
+    assert pg.evaluate(size) == 16
+    look_open(pg)
+    assert pg.locator(".look input").first.get_attribute("min") == "100"   # мельче iPhone сам увеличит страницу
+    box = pg.locator(".look").bounding_box()
+    assert box["x"] >= 0 and box["x"] + box["width"] <= 390 and pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    look_set(pg, "Размер", 125)
+    pg.locator(".look").get_by_role("button", name="Сохранить").click()
+    assert pg.evaluate(size) == 20 and pg.evaluate("(async () => { const l = await cloud.api.getPrefs(cloud.user); return [l.textPhone.k, l.text]; })()") == [125, None]   # у компьютера свои
     done(ctx, pg)
 
 
