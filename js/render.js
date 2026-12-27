@@ -852,7 +852,7 @@ const BODY = {
 /* Окно выбора нового слайда. Заголовок — номер, который получит слайд (этап 9.8): «Слайд 5» */
 function openSheet(at){
   sheetAt = at;
-  const nums = slideNums(), before = state.blocks.slice(0, at).reduce((m, x) => Math.max(m, nums[x.id] || 0), 0);   // заставки делят один номер: берём наибольший
+  const nums = slideNums(), before = state.blocks.slice(0, at).reduce((m, x) => Math.max(m, nums[x.id] || 0), 0);
   sheetTitle.textContent = !state.blocks.length ? 'Что добавить?' : 'Слайд ' + (before + 1);
   sheetOverlay.classList.add('open');
 }

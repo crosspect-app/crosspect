@@ -30,13 +30,14 @@ function change(){
 }
 const isDirty = () => state.updatedAt > (state.savedAt || 0) && (state.blocks.length > 0 || !!state.meta.title);
 
-/* Номера слайдов — как в Holyrics (этап 9.6): все заставки получают номер первой заставки, остальные слайды идут дальше без пропусков:
-   [1] Заставка, [2] Писание, [3] Тезис, [1] Заставка, [4] Цитата. _total — число разных номеров (столько файлов в Holyrics) */
-function slideNums(){
+/* Номера слайдов — по порядку, заставка — как любой слайд (решение 27 декабря 2026). _total — сколько всего номеров.
+   one — нумерация для Holyrics: все заставки с номером первой, остальные дальше без пропусков ([1] Заставка, [2] Писание, [1] Заставка,
+   [3] Цитата); только для архива JPEG, если так ответили на вопрос перед выгрузкой (exportMany) */
+function slideNums(one){
   const m = {}; let n = 0, sp = 0;
   units().forEach(b => {   // части отрывка (этап 10.4) — отдельные слайды со своими номерами
     if (!TYPES[b.type].slide) return;
-    if (b.type === 'splash'){ if (!sp) sp = ++n; m[b.id] = sp; } else m[b.id] = ++n;
+    if (one && b.type === 'splash'){ if (!sp) sp = ++n; m[b.id] = sp; } else m[b.id] = ++n;
   });
   m._total = n;
   return m;

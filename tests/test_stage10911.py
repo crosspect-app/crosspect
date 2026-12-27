@@ -153,14 +153,14 @@ def test_jpeg_pptx_and_zip_with_splash_picture(page, sermon):
     assert not page.errors, page.errors
 
 
-def test_zip_has_only_first_splash_with_picture(page, sermon):
+def test_zip_takes_splashes_by_the_answer(page, sermon):
     put_image(page, "fixture-0001", "pzip", 1600, 900, "#dc1e1e")
     open_splash(page, sermon, customSplash=True, customSplashImage={"imageId": "pzip", "imgW": 1600, "imgH": 900})
     page.wait_for_function("!!document.querySelector('.stage .sl-pic img[src]')")
-    names = page.evaluate("""async () => { const got = []; const orig = renderJPEG; window.renderJPEG = async b => { got.push(b.id); return orig(b); };
-      download = () => {}; await exportMany(); window.renderJPEG = orig; return got; }""")
+    took = lambda one: page.evaluate("""async one => { const got = []; const orig = renderJPEG; window.renderJPEG = async b => { got.push(b.id); return orig(b); };
+      download = () => {}; await exportZip(one); window.renderJPEG = orig; return got; }""", one)
     splashes = page.evaluate("state.blocks.filter(b => b.type === 'splash').map(b => b.id)")
-    assert [i for i in names if i in splashes] == [splashes[0]]
+    assert [i for i in took(True) if i in splashes] == [splashes[0]] and [i for i in took(False) if i in splashes] == splashes
     assert not page.errors, page.errors
 
 

@@ -176,8 +176,8 @@ def test_pptx_and_zip_with_bg_splash(page, sermon):
     slides = list(prs.slides)
     for i in [i for i, t in enumerate(types) if t == "splash"]:   # каждая заставка — картинка, не чёрный слайд и не заглушка
         assert any(sh.shape_type == 13 for sh in slides[i].shapes)
-    z = zipfile.ZipFile(download(page, "exportMany()").path())
-    assert len([n for n in z.namelist() if n.endswith(".jpg") and "Заставка" in n]) == 1   # одна, первая
+    z = zipfile.ZipFile(download(page, "exportZip(true)").path())
+    assert len([n for n in z.namelist() if n.endswith(".jpg") and "Заставка" in n]) == 1   # «Да»: одна, первая
     assert not page.errors, page.errors
 
 
