@@ -542,3 +542,11 @@ def test_words_on_screens(browser, base_url):
     look()
     assert not [s for s in seen if re.search("презентац", s, re.I)]
     done(ctx, pg)
+
+
+def test_phone_header_is_level(browser, base_url):
+    """Телефон: «‹», название и «⋯» — на одной линии"""
+    ctx, pg = sheet(browser, base_url, IPHONE, "Строка")
+    mid = [b["y"] + b["height"] / 2 for b in (pg.locator(s).bounding_box() for s in (".hd-back", ".hd-name", ".hd-more"))]
+    assert max(mid) - min(mid) <= 1, mid
+    done(ctx, pg)
