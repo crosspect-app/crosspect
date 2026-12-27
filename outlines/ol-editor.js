@@ -358,7 +358,7 @@ const OL_EDITOR = (() => {
     if (r && (r.text || r.type !== 'text')) off = null;
     if (pick || empty){
       const m = pick ? 'pick' : '', list = pick ? SOFT.filter(k => k !== 'scripture' || olRefIn(saved.text)) : ADD, key = m + list.length;
-      if (O.dataset.m !== key){ hi = -1; O.dataset.m = key; O.className = m; O.scrollLeft = 0; O.innerHTML = list.map(k => '<button type="button" tabindex="-1" data-add="' + k + '">' + (k === 'thesis' ? '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO.thesis + '</svg>' : '') + OL_KINDS[k] + '</button>').join(''); }
+      if (O.dataset.m !== key){ hi = -1; O.dataset.m = key; O.className = m; O.scrollLeft = 0; O.innerHTML = list.map(k => '<button type="button" tabindex="-1" data-add="' + k + '">' + OL_KINDS[k] + '</button>').join(''); }
     }
     const was = O.hidden, id = pick ? 'pick' : cur;
     O.hidden = !(pick || empty);

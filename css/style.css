@@ -430,6 +430,8 @@ body.ro .st.on .st-n{color:var(--text)}
 .rich.speech-text:focus{box-shadow:none}
 
 .side{border-left:1px solid var(--line);padding:18px 18px 28px;overflow-y:auto;display:flex;flex-direction:column;gap:16px;min-width:0}
+/* Место под полосу прокрутки занято всегда: у слайда с длинным текстом она появляется, а слайд и кнопки стоят на месте */
+@media (min-width:761px){.film,.stage,.side{scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}.stage{padding-right:18px}.side{padding-right:10px}.film{padding-right:4px}}
 .side .bbody{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .side .toggle button{min-width:0;padding-left:10px;padding-right:10px;line-height:1.25}   /* этап 10.8: в узкой панели (окно ~1280 px) переключатель сжимается, а не вылезает за край */
 .vt-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}   /* время видео: часы, минуты, секунды (25 декабря) */
