@@ -58,7 +58,7 @@ def test_every_part_is_edited(browser, base_url, size):
         # видно в «Слайдах», а правка оттуда — на листе
         pg.evaluate("setView('slides'); selectBlock('t2')")
         assert "Благодарность всегда" in pg.locator(".stage .sl").first.inner_text().replace("\xa0", " ") or "БЛАГОДАРНОСТЬ ВСЕГДА" in pg.locator(".stage .sl").first.inner_text()
-        pg.evaluate("() => { const b = blockById('t2'); b.parts[2].html = 'Из «Слайдов»'; syncThesisText(b); change(); setView('text'); }")
+        pg.evaluate("() => { const b = blockById('t2'); b.parts[2].html = 'Из «Слайдов»'; syncThesisText(b); b.name = autoName(b.text); change(); setView('text'); }")
         pg.wait_for_selector(".paper .rows")
         assert fields(pg) == ["Благодарность всегда", "Из «Слайдов»"] and ok(pg)
     done(ctx, pg)

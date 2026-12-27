@@ -104,7 +104,7 @@
 :where(.cols) .nm{position:relative;display:inline-grid;max-width:100%;overflow:hidden;--h:32px;font-size:16px;line-height:var(--h)}
 :where(.cols) .nm::after{content:attr(data-v);grid-area:1/1;height:var(--h);visibility:hidden;white-space:pre}
 :where(.cols) .nm.f::after{padding:0 3px 0 10px}:where(.cols) .nm.l::after{padding:0 10px 0 2px}
-:where(.cols) .nm.l{font-weight:700;text-transform:uppercase}:where(.cols) .nm.l.e{font-weight:400;text-transform:none}
+:where(.cols) .nm.l{font-weight:700;text-transform:uppercase}:where(.cols) .nm.l.e::after,:where(.cols) .nm.l input::placeholder{font-weight:400;text-transform:none}   /* вид самого поля от первой буквы не меняется: Safari при этом терял место курсора */
 :where(.cols) .nm input{position:absolute;inset:0;width:100%;height:var(--h);margin:0;border:0;border-radius:0;background:none;-webkit-appearance:none;appearance:none;outline:0;font:inherit;text-transform:inherit;text-overflow:ellipsis;cursor:text}
 :where(.cols) .nm.f input{padding:0 1px 0 10px}:where(.cols) .nm.l input{padding:0 8px 0 2px}   /* справа на 2 px меньше копии: место для курсора */
 :where(.cols) .nm input::placeholder{color:transparent;opacity:1;transition:color .2s}:where(.cols) .cur .nm input::placeholder,:where(.cols) .nm input:focus::placeholder{color:var(--bmut)}
@@ -152,7 +152,7 @@
 :where(.cols) .lgs button{border:0;background:none;padding:0 8px;font-size:15px;font-weight:600;color:var(--bmut)}:where(.cols) .lgs button.on{color:var(--ink)}
 :where(.cols) .v{margin:0;padding:6px 0 9px;font-size:var(--fv);line-height:var(--lv);cursor:default}:where(.cols) .v:empty{display:none}:where(.cols) .op .v{padding:6px 44px 9px 14px}
 :where(.cols) .v p{margin:0 0 3px;padding-left:24px;text-indent:-24px;overflow-wrap:anywhere}
-:where(.cols) .v p i{display:inline-block;width:24px;text-indent:0;font-style:normal;font-size:12px;font-weight:600;color:var(--bmut)}
+:where(.cols) .v p i{display:inline-block;width:24px;text-indent:0;font-style:normal;font-size:12px;line-height:1;font-weight:600;color:var(--bmut)}
 :where(.cols) .v p.fail{padding:0;text-indent:0;color:var(--bad)}:where(.cols) .v .mrg{color:var(--bmut)}
 :where(.cols) .v p.new{animation:vin .24s ease-out}
 @keyframes clsp{to{transform:rotate(360deg)}}
@@ -245,7 +245,7 @@ html:not([data-cols="0"]) :where(.cols) #opts:not(.pick){max-width:calc(100% - 2
 @media (hover:hover){:where(.cols) #fmt button:hover{background:rgba(255,255,255,.16)}}
 /* Стихи во вкладке «Текст» правятся на месте (этап 11.7): номер — слева, поле — во всю ширину; «Разделить здесь» — в промежутке между стихами */
 :where(.cols) .v p.vy{position:relative;text-indent:0}:where(.cols) .v p.vy>i{position:absolute;left:0;top:0;line-height:var(--lv)}
-:where(.cols) .y{display:block;min-height:var(--lv);outline:0;white-space:pre-wrap}:where(.cols) .y[contenteditable]{cursor:text}:where(.cols) .v .y i{color:inherit!important}
+:where(.cols) .y{display:block;min-height:var(--lv);outline:0;white-space:pre-wrap}:where(.cols) .y[contenteditable]{cursor:text}:where(.cols) .v .y i{display:inline;width:auto;font:inherit;font-style:italic;color:inherit!important}
 :where(.cols) .y.e::before{content:attr(data-ph);float:left;height:var(--lv);margin-bottom:calc(-1*var(--lv));color:var(--bmut);pointer-events:none}
 :where(.cols) .sc:is(.join,.cont).cur .box{box-shadow:none}   /* части отрывка разделяет пунктир: рамка легла бы на него */
 :where(.cols) .gap{position:absolute;z-index:1;left:0;right:0;bottom:-9px;height:15px;padding:0;border:0;background:none;opacity:0;pointer-events:none}:where(.cols) .hot .gap{pointer-events:auto}

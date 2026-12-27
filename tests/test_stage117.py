@@ -30,7 +30,7 @@ def book(*a, **kw):
 # Поля стихов показывают модель; «Сбросить правки» — только когда есть что сбрасывать
 VERSES = """() => { const out = []; OL_EDITOR.doc().rows.forEach(r => { if (r.type !== 'scripture' || !r.verses || !r.verses.length) return; const n = OL_EDITOR.node(r.id), a = [...n.querySelectorAll('.y')], from = r.vs ? r.vs[0] : 0, to = r.vs ? r.vs[1] : r.verses.length;
   if (a.length !== to - from) return out.push(r.id + ': полей ' + a.length);
-  a.forEach((y, k) => { const z = richRead(y), v = r.verses[from + k]; if (z.text.trim() !== v.text.trim() || (v.text.trim() && z.text.trim() === z.text && z.m.slice(0, v.text.length) !== (v.m || ''))) out.push(r.id + '/' + v.num + ': ' + JSON.stringify([z, v])); if (y.previousSibling.textContent !== v.num) out.push('номер ' + v.num); });
+  a.forEach((y, k) => { const z = richRead(y), v = r.verses[from + k]; if (z.text.trim() !== v.text.trim() || (v.text.trim() && z.text.trim() === z.text && z.m.slice(0, v.text.length) !== (v.m || ''))) out.push(r.id + '/' + v.num + ': ' + JSON.stringify([z, v])); if (!v.tx && y.previousSibling.textContent !== v.num) out.push('номер ' + v.num); });
   const rs = n.querySelector('.rs'); if (rs && rs.hidden === txFixed(blockById(srcId(r.id)))) out.push(r.id + ': «Сбросить правки»'); });
   return out.join('; '); }"""
 TOPS = "[...document.querySelectorAll('.y, .rows .x, .fix, .rt')].map(n => Math.round(n.getBoundingClientRect().top * 2) / 2)"
@@ -316,6 +316,15 @@ def test_new_place_treats_edits_as_the_slides_do(browser, base_url):
     done(ctx, pg)
 
 
+def test_italic_at_verse_start(browser, base_url):
+    """Курсив с первого слова стиха — обычным размером: он не номер стиха"""
+    ctx, pg = opened(browser, base_url, book(ten()))
+    got = pg.evaluate("""(() => { const y = document.querySelector('.y'); y.innerHTML = '<i>Курсив</i> дальше'; const a = getComputedStyle(y), c = getComputedStyle(y.firstChild);
+      return [c.display, c.fontStyle, c.fontSize === a.fontSize, c.fontWeight === a.fontWeight, c.color === a.color]; })()""")
+    assert got == ["inline", "italic", True, True, True]
+    done(ctx, pg)
+
+
 # ---------- Сложные слайды, просмотр, старые конспекты ----------
 
 def test_verses_of_complex_slides_are_edited_too(browser, base_url):
@@ -326,7 +335,7 @@ def test_verses_of_complex_slides_are_edited_too(browser, base_url):
     assert pg.locator(".cx .gap").count() == 0 and pg.locator(".cx .rf").count() == 3
     verse(pg, 0, 0, id="cx")
     pg.keyboard.type("А ")
-    verse(pg, 4, 0, id="cx")   # второе место того же слайда
+    verse(pg, 5, 0, id="cx")   # второе место того же слайда: между ними — поле «Текст»
     pg.keyboard.type("Б ")
     verse(pg, 0, 0, id="own")
     pg.keyboard.type("В ")

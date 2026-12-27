@@ -81,7 +81,7 @@ def test_phone_show_has_close_button(browser, base_url, sermon):
     try:
         wait_home(page)
         open_sermon(page, show_sermon(sermon), edit=False)
-        page.wait_for_selector(".stage .sl")
+        page.wait_for_selector(".cols .ln")   # на телефоне открыт «Текст» (этап 11.8)
         page.locator(".topbar .hd-more").tap()
         page.locator("#menu button", has_text="Показ").first.tap()
         page.wait_for_selector(".slideshow .show-slide.on")

@@ -404,16 +404,20 @@ def test_pptx_photo_has_all_effects_and_frame_of_rotated_rect(page, sermon):
     assert not page.errors, page.errors
 
 
-# ---------- Телефон ----------
+# ---------- Узкое окно (на телефоне слайдов нет — этап 11.8) ----------
 
-@pytest.mark.parametrize("opts", [dict(viewport={"width": 700, "height": 900}),
-                                  dict(viewport={"width": 390, "height": 800}, is_mobile=True, has_touch=True, device_scale_factor=2)])
-def test_bar_at_bottom_on_phone(browser, base_url, sermon, opts):
+@pytest.mark.parametrize("opts", [dict(viewport={"width": 700, "height": 900}), dict(viewport={"width": 500, "height": 800})])
+def test_bar_at_bottom_in_narrow_window(browser, base_url, sermon, opts):
     ctx, pg = cloud_page(browser, base_url, user=ME, members={"admin@x.pl": {"role": "editor"}}, **opts)
     try:
         pg.wait_for_selector(".home-top")
         open_quote(pg, sermon, photo={"id": "lewis-cs"})
         pg.wait_for_selector(".stage .ph-hit")
+        y0 = pg.evaluate("scrollY")
+        pg.evaluate("photoSelect('q1')")
+        pg.wait_for_timeout(300)
+        assert pg.evaluate("scrollY") == y0   # выделение не уводит слайд за экран
+        assert pg.locator(".stage .ph-rot").bounding_box()["width"] >= 33   # крупная стрелка поворота
         pg.evaluate("photoCropStart('q1')")   # над фото панель только при обрезке
         pg.wait_for_selector(".ph-bar")
         bar = pg.locator(".ph-bar").bounding_box()

@@ -669,7 +669,7 @@ def test_new_outline(browser, base_url, size):
     pg.locator(".rows .ln.t").first.click(position={"x": 4, "y": 12})
     pg.wait_for_selector("#opts:not([hidden])")
     pg.keyboard.type("Слава Богу!")
-    pg.wait_for_function("Object.values(fakeCloud.db().sermons).some(s => s.owner === 'ivan@x.pl' && s.meta.title === 'Вера' && s.blocks[0].speech === 'Слава Богу!')", timeout=9000)
+    pg.wait_for_function("Object.values(fakeCloud.db().sermons).some(s => s.owner === 'ivan@x.pl' && s.meta.title === 'Вера' && (s.blocks[0] || {}).speech === 'Слава Богу!')", timeout=9000)
     back(pg)
     assert texts(pg, ".card-wrap .scard-title") == ["Вера"]
     done(ctx, pg)
