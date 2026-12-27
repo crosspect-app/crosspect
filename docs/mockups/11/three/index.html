@@ -12,8 +12,7 @@ nav{display:flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:14px;backgroun
 .o{min-height:44px;padding:0 16px;border:1px solid var(--edge);border-radius:10px;font-weight:600}
 main{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--soft)}iframe{position:absolute;border:0;transform-origin:0 0;background:#eae7e0}
 </style></head><body>
-<header><nav aria-label="Вариант"><span>Добавить в слайд</span><button type="button" data-m="enter" aria-pressed="true">1. Enter</button><button type="button" data-m="plus" aria-pressed="false">2. Плюс</button></nav>
-<nav aria-label="Экран"><span>Экран</span><button type="button" data-w="1920" aria-pressed="true">Большой</button><button type="button" data-w="1366" aria-pressed="false">Ноутбук</button><button type="button" data-w="390" aria-pressed="false">Телефон</button></nav><span class="sp"></span>
+<header><nav aria-label="Экран"><span>Экран</span><button type="button" data-w="1920" aria-pressed="true">Большой</button><button type="button" data-w="1366" aria-pressed="false">Ноутбук</button><button type="button" data-w="390" aria-pressed="false">Телефон</button></nav><span class="sp"></span>
 <button type="button" id="r" class="o">Сначала</button><button type="button" id="z" class="o">На весь экран</button></header>
 <main id="m"><iframe id="f" src="proto.html" title="Прототип редактора"></iframe></main>
 <script>
@@ -22,7 +21,7 @@ const $=i=>document.getElementById(i),f=$('f'),m=$('m'),send=d=>f.contentWindow&
 const fit=()=>{const w=m.clientWidth,h=m.clientHeight,H=W===1366?650:0,s=W===390?Math.min(1.35,w/W,h/700):H?Math.min(w/W,h/H):w/W;f.style.width=W+'px';f.style.height=(H||h/s)+'px';f.style.transform='scale('+s+')';f.style.left=(w-W*s)/2+'px';f.style.top=(H?(h-H*s)/2:0)+'px'};
 new ResizeObserver(fit).observe(m);fit();
 const grp=(q,go)=>{const B=[...document.querySelectorAll(q)];B.forEach(b=>b.addEventListener('click',()=>{B.forEach(x=>x.setAttribute('aria-pressed',x===b));go(b)}))};
-grp('[data-m]',b=>send({way:b.dataset.m}));grp('[data-w]',b=>{W=+b.dataset.w;fit()});
+grp('[data-w]',b=>{W=+b.dataset.w;fit()});
 $('r').addEventListener('click',()=>send({reset:1}));
 $('z').addEventListener('click',()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(()=>{})});
 document.addEventListener('fullscreenchange',()=>{$('z').textContent=document.fullscreenElement?'Свернуть':'На весь экран'});
