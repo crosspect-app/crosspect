@@ -53,7 +53,8 @@ function verWhen(ms){
 function verSlides(v){ const n = (v.blocks || []).filter(b => b && b.type !== 'note' && b.type !== 'splash').length; return n + ' ' + plural(n, 'слайд', 'слайда', 'слайдов'); }
 /* Содержимое копии совпадает с тем, что сейчас на экране */
 const verStrip = b => { const c = Object.assign({}, b); delete c.todo; delete c.done; return c; };
-const verSame = v => canon({ meta:v.meta, settings:v.settings, blocks:(v.blocks || []).map(verStrip) }) === canon({ meta:state.meta, settings:state.settings, blocks:state.blocks.map(verStrip) });
+const verNow = v => normalize({ id:state.id, v:v.v, meta:v.meta, settings:v.settings, blocks:v.blocks });   // копия прежней модели — как если бы её открыли
+const verSame = v => (n => canon({ meta:n.meta, settings:n.settings, blocks:n.blocks.map(verStrip) }))(verNow(v)) === canon({ meta:state.meta, settings:state.settings, blocks:state.blocks.map(verStrip) });
 
 function drawHistory(){
   if (!state || ver.id !== state.id) return;
@@ -128,7 +129,7 @@ function verSlide(b, n){
 
 /* Копия текстом: название, дата и автор, слайды по порядку и «Текст к слайду» */
 function verPreview(v){
-  const s = normalize({ id:state.id, v:v.v, meta:v.meta, settings:v.settings, blocks:v.blocks });
+  const s = verNow(v);
   const m = s.meta, out = h('div', { class:'ver-doc' },
     h('div', { class:'ver-title' + (m.title ? '' : ' empty'), text:m.title || 'Без названия' }),
     h('div', { class:'ver-meta', text:[fmtDay(m.date), preacherName(m)].filter(Boolean).join(' · ') || ' ' }));
@@ -151,7 +152,7 @@ function verPreview(v){
 /* Вернуть копию: как обычная правка (в отмену и в облако с автосохранением). Отметки «доработать» — текущие */
 function restoreVersion(v){
   if (!editing()){ roHint(); return; }
-  const src = normalize({ id:state.id, v:v.v, meta:v.meta, settings:v.settings, blocks:v.blocks }), todo = {};
+  const src = verNow(v), todo = {};
   state.blocks.forEach(b => { todo[b.id] = b.todo; });
   state.meta = src.meta; state.settings = src.settings;
   state.blocks = src.blocks.map(b => { if (TYPES[b.type] && TYPES[b.type].slide) b.todo = !!todo[b.id]; return b; });

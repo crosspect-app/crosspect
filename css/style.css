@@ -584,7 +584,6 @@ button.chk{width:100%;border:0;background:none;text-align:left}button.chk:hover{
 .sl mark{background:none;color:#ffde59;padding:0;border-radius:0}
 .sl .up{text-transform:uppercase}
 .sl-text{margin:0;font-weight:325;letter-spacing:var(--st-track,var(--track));line-height:var(--st-lead,var(--lead))}   /* блок «Текст» на слайде Писания: свои расстояния (--st-*, этап 10.5.6) */
-.sl-text.caps{text-transform:uppercase}
 /* Шрифт как в Canva — для всех слайдов: толщина 325; расстояния между символами (--track) и строками (--lead) —
    из настроек слайдов, отдельно для Писания (--sc-*), тезиса (--th-*) и цитаты (--qt-*), см. slideVars() в model.js */
 .sl-hr{height:3px;border-radius:2px;background:#ecdfcf;opacity:.6;margin:.1em 0}   /* линия во всю ширину текста между полями */
@@ -601,7 +600,6 @@ button.chk{width:100%;border:0;background:none;text-align:left}button.chk:hover{
 .sl-box-quote{--track:var(--qt-track,-0.04em);--lead:var(--qt-lead,1.05)}
 .sl-inner{font-weight:325;letter-spacing:var(--track);line-height:var(--lead);text-align:center;overflow-wrap:normal}
 .sl-inner .sl-tp{letter-spacing:var(--track)}   /* em — от размера своей части тезиса */
-.sl-inner.caps{text-transform:uppercase}
 /* Списки в тезисе: маркер или номер слева, перенос строки встаёт под текст пункта */
 .sl-list{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:.38em;width:fit-content;max-width:100%;margin-left:auto;margin-right:auto;padding-left:.9em;text-align:left}   /* отступ пунктов от края текста */
 .sl-list:not(:first-child){margin-top:.5em}   /* расстояние от обычной строки до списка */
@@ -610,7 +608,6 @@ button.chk{width:100%;border:0;background:none;text-align:left}button.chk:hover{
 .sl-part[data-align=right] .sl-list{margin-left:auto;margin-right:0}
 /* Тезис из нескольких частей: текстовые блоки (у каждого своё выравнивание и размер) и линии */
 .sl-inner.parts{display:flex;flex-direction:column;gap:.5em}
-.sl-part.caps{text-transform:uppercase}
 .sl-li{display:contents}
 .sl-mk{display:flex;align-items:center;justify-content:flex-end;min-width:.62em;height:calc(var(--lead,1.05) * 1em)}   /* высота строки: маркер по центру первой строки */
 .sl-mk.num{align-items:baseline;height:auto}

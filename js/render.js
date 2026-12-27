@@ -128,7 +128,8 @@ function rich(value, o){
   el.innerHTML = sanitize(value);
   el.addEventListener('input', e => {
     if (o.lists && e.inputType === 'insertText' && e.data === ' ') autoList(el);
-    const v = finalize(cleanHTML(el));
+    if (!e.isComposing) dropZW(el);
+    const v = finalize(lineTags(cleanHTML(el).replace(/\u200b/g, '')));
     if (!v && el.innerHTML !== '') el.innerHTML = '';
     o.onInput(v);
   });
@@ -170,7 +171,11 @@ function caretAtStart(el){
 }
 function setCaret(el, off){
   const s = getSelection(), r = document.createRange();
-  if (off == null || off === 'end'){ r.selectNodeContents(el); r.collapse(false); }
+  if (off == null || off === 'end'){
+    let n = el.lastChild; while (n && n.nodeType === 1 && n.lastChild) n = n.lastChild;
+    if (n && n.nodeType === 3) r.setStart(n, n.length); else r.selectNodeContents(el);   // внутри последнего куска: набор продолжает его оформление
+    r.collapse(false);
+  }
   else {
     const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n, rem = off, placed = false;
     while ((n = w.nextNode())){ if (rem <= n.nodeValue.length){ r.setStart(n, rem); r.collapse(true); placed = true; break; } rem -= n.nodeValue.length; }
@@ -461,10 +466,7 @@ function autoVerseRow(block, it, pi, vi){
 function textItemEditor(block, it, pi){
   return h('div', { class:'half fmt-zone' }, fmtBar(),
     rich(it.html, { key:block.id + ':' + pi + ':t', ph:'Комментарий, пояснение слова, мысль — тем же шрифтом, что и стихи',
-      onInput:v => { it.html = v; change(); updateCounter(block); } }),
-    h('label', { class:'switch' },
-      h('input', { type:'checkbox', checked:!!it.caps, onchange:e => { it.caps = e.target.checked; change(); updateCounter(block); } }),
-      h('span', { class:'sw' }), 'Заглавными буквами'));
+      onInput:v => { it.html = v; change(); updateCounter(block); } }));
 }
 function itemHead(block, it, i){
   const n = block.items.length;
@@ -536,12 +538,6 @@ function splashFootStepper(){
   plus.addEventListener('click', e => { e.preventDefault(); step(5); });
   show();
   return h('div', { class:'step spl-foot-step', title:'Размер имени и даты на всех заставках этой проповеди' }, minus, val, plus);
-}
-const isCaps = b => b.type === 'thesis' ? b.caps !== false : !!b.caps;
-function capsSwitch(b){
-  return h('label', { class:'switch' },
-    h('input', { type:'checkbox', checked:isCaps(b), onchange:e => { b.caps = e.target.checked; change(); updateCounter(b); } }),
-    h('span', { class:'sw' }), 'Заглавными буквами');
 }
 function alignTools(b){
   const cur = b.align || 'center';
@@ -753,7 +749,6 @@ const BODY = {
         box.append(fmtBar(true), rich(p.html, { key:b.id + ':p' + i, lists:true, ph:i ? 'Ещё текст на этом слайде' : 'Мысль, пункт плана или пояснение слова',
           onInput:v => { p.html = v; syncThesisText(b); syncAutoName(b); change(); updateCounter(b); }, onEnter:listEnter }));
         box.append(h('div', { class:'opt-row' }, partStepper(b, p),
-          sw('Заглавными буквами', p.caps, v => { p.caps = v; change(); updateCounter(b); }),
           sw('Рамка пунктиром', p.frame, v => { p.frame = v; change(); updateCounter(b); })));
       }
       if (i) body.append(h('div', { class:'divider', text:'на этом же слайде' }));
@@ -775,7 +770,6 @@ const BODY = {
       'aria-pressed':String(tb[key] === v), disabled:ro ? true : null, onclick:() => tbSet(b, x => { x[key] = v; }) }, ic(icn))));
     body = grp('Текст', 'grp-text');
     body.append(h('div', { class:'pt-bar q-bar' }, scaleStepper(b),
-      h('div', { class:'pt-seg pt-style' }, flag('pt-caps q-caps', 'Все заглавные', 'АА', isCaps(b), v => { b.caps = v; })),
       half ? al('ha', [['left', 'alignl', 'По левому краю'], ['center', 'alignc', 'По центру'], ['right', 'alignr', 'По правому краю']]) : null,
       half ? al('va', [['top', 'vtop', 'Прижать к верху'], ['center', 'vmid', 'По центру по вертикали'], ['bottom', 'vbot', 'Прижать к низу']]) : null,
       h('div', { class:'pt-seg pt-frame-seg' }, flag('pt-frame q-frame', 'Рамка пунктиром', ic('dashframe'), !!b.frame, v => { b.frame = v; }))));
@@ -965,28 +959,55 @@ function syncFmt(){
     btn.classList.toggle('on', on);
   });
   const s = getSelection(), ub = bar.querySelector('.up-btn');
-  if (ub && s.rangeCount){ let a = s.getRangeAt(0).commonAncestorContainer; if (a.nodeType === 3) a = a.parentNode; ub.classList.toggle('on', !!(a.closest && a.closest('span.up'))); }
+  if (ub && s.rangeCount) ub.classList.toggle('on', s.isCollapsed ? !!upAt(activeRich(), s.getRangeAt(0)) : isUp(activeRich(), s.getRangeAt(0)));
 }
 document.addEventListener('selectionchange', syncFmt);
-/* «Все прописные»: выделенный кусок показывается заглавными на слайде, в просмотре и PDF; повторное нажатие убирает */
+/* «Все прописные»: выделенное показывается заглавными на слайде, в просмотре и PDF. Всё выделенное уже заглавное — снимает, иначе ставит всему.
+   Без выделения — как Ж: включает или выключает заглавные для того, что наберут дальше */
+const upAt = (el, r) => { let a = r.startContainer; if (a.nodeType === 3) a = a.parentNode; const u = a.closest && a.closest('span.up'); return u && el && el.contains(u) ? u : null; };
+function isUp(el, r){
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n, some = false;
+  while ((n = w.nextNode())){
+    if (!r.intersectsNode(n) || !n.data.slice(n === r.startContainer ? r.startOffset : 0, n === r.endContainer ? r.endOffset : undefined).replace(/\u200b/g, '').trim()) continue;
+    if (!n.parentNode.closest('span.up')) return false;
+    some = true;
+  }
+  return some;
+}
+/* Невидимый знак держит курсор в новом куске, пока там нет букв; в данные он не попадает */
+function dropZW(el){
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n;
+  while ((n = w.nextNode())) for (let i; n.length > 1 && (i = n.data.indexOf('\u200b')) >= 0;) n.deleteData(i, 1);
+}
+/* Оформить выделенное: bits(отметки буквы) → новые отметки (ol-rich.js) */
+function fmtRange(el, r, bits){
+  const at = (n, o) => { const p = document.createRange(), t = document.createElement('div'); p.selectNodeContents(el); p.setEnd(n, o); t.append(p.cloneContents()); return richParse(cleanHTML(t)).text.length; };
+  const x = richParse(cleanHTML(el)), a = at(r.startContainer, r.startOffset), b = at(r.endContainer, r.endOffset);
+  const m = [...(x.m || '').padEnd(x.text.length, '0')];
+  for (let i = a; i < b; i++) if (x.text[i] !== '\n') m[i] = bits(richBits(m[i])).toString(32);
+  el.innerHTML = richHTML(x.text, richNorm(m.join('')));
+  selectText(el, a, b);
+  histFormat(el, () => el.dispatchEvent(new Event('input', { bubbles:true })), true);
+  syncFmt();
+}
 function toggleUp(){
   const el = activeRich(); if (!el) return;
   const s = getSelection(); if (!s.rangeCount) return;
-  const r = s.getRangeAt(0);
-  let anc = r.commonAncestorContainer; if (anc.nodeType === 3) anc = anc.parentNode;
-  const u = anc.closest ? anc.closest('span.up') : null;
-  if (u && el.contains(u)){
-    while (u.firstChild) u.parentNode.insertBefore(u.firstChild, u);
-    u.remove();
+  const r = s.getRangeAt(0); if (!el.contains(r.commonAncestorContainer)) return;
+  if (!r.collapsed){ const off = isUp(el, r); fmtRange(el, r, k => off ? k & ~RICH.up : k | RICH.up); return; }
+  const u = upAt(el, r), z = document.createTextNode('\u200b'), empty = n => !n.textContent.replace(/\u200b/g, '');
+  let at = z;
+  if (u){
+    r.setEnd(u, u.childNodes.length); const right = r.extractContents();
+    u.after(z); if (!empty(right)){ const v = u.cloneNode(false); v.append(right); z.after(v); }
+    if (empty(u)) u.remove();
   } else {
-    if (r.collapsed){ toast('Сначала выделите текст'); return; }
-    const sp = document.createElement('span'); sp.className = 'up';
-    sp.appendChild(r.extractContents());
-    sp.querySelectorAll('span.up').forEach(x => { while (x.firstChild) x.parentNode.insertBefore(x.firstChild, x); x.remove(); });
-    r.insertNode(sp);
-    const nr = document.createRange(); nr.selectNodeContents(sp); s.removeAllRanges(); s.addRange(nr);
+    const sp = document.createElement('span'); sp.className = 'up'; sp.append(z);
+    if (empty(el) && el.childNodes.length < 2) el.replaceChildren(sp); else r.insertNode(sp);
   }
-  histFormat(el, () => el.dispatchEvent(new Event('input', { bubbles:true })), true);
+  if (empty(el) && u){ el.replaceChildren(); at = null; }
+  s.collapse(at || el, at ? 1 : 0);
+  histTaint.add(el);   // отмена браузера этого куска не знает
   syncFmt();
 }
 function toggleMark(){
@@ -1012,23 +1033,7 @@ function clearFmt(){
   const el = activeRich(); if (!el) return;
   const s = getSelection();
   if (!s.rangeCount || s.isCollapsed){ toast('Выделите текст, с которого убрать оформление'); return; }
-  const r = s.getRangeAt(0);
-  if (!el.contains(r.commonAncestorContainer)) return;
-  const tn = document.createTextNode(r.toString());
-  r.deleteContents(); r.insertNode(tn);
-  // выносим текст из всех оформляющих тегов: жирный, подчёркивание, маркер
-  let p = tn.parentNode;
-  while (p && p !== el && /^(B|STRONG|U|MARK|I|EM|SPAN|FONT)$/.test(p.tagName)){
-    const right = p.cloneNode(false);
-    while (tn.nextSibling) right.appendChild(tn.nextSibling);
-    p.after(tn); tn.after(right);
-    if (!right.textContent) right.remove();
-    if (!p.textContent) p.remove();
-    p = tn.parentNode;
-  }
-  el.querySelectorAll('b,strong,u,mark,i,em').forEach(x => { if (!x.textContent) x.remove(); });
-  const nr = document.createRange(); nr.selectNodeContents(tn); s.removeAllRanges(); s.addRange(nr);
-  histFormat(el, () => el.dispatchEvent(new Event('input', { bubbles:true })), true);
+  const r = s.getRangeAt(0); if (el.contains(r.commonAncestorContainer)) fmtRange(el, r, () => 0);
 }
 /* Панели оформления (fmtBar, shell.js) стоят на месте всегда и только меняют яркость (`.on`), поэтому соседи не сдвигаются.
    `.fmt-zone` — место с одной панелью и своими полями: часть тезиса, цитата, стихи отрывка, «Текст к слайду», абзац в «Тексте» */

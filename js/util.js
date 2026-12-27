@@ -104,6 +104,29 @@ function sanitize(html){
   t.innerHTML = String(html);
   return finalize(cleanHTML(t.content));
 }
+/* Теги не переходят через перенос строки: слайд режет текст по <br> (preview.js, paraHTML), и «АА» с маркером на второй строке терялись бы.
+   up — ещё и весь текст заглавными («АА»); прежние куски «АА» — соседними, без вложенных. Повтор ничего не меняет. html — после sanitize */
+const UP_TAG = '<span class="up">';
+function lineTags(html, up){
+  const open = up ? [UP_TAG] : []; let out = '', on = 0;   // on — сколько тегов из open уже выведено: пустых тегов не остаётся
+  const shut = () => { while (on) out += '</' + /\w+/.exec(open[--on])[0] + '>'; };
+  (String(html || '').match(/<[^>]*>|[^<]+/g) || []).forEach(t => {
+    if (t[0] !== '<'){ while (on < open.length) out += open[on++]; out += t; }
+    else if (t === '<br>'){ shut(); out += t; }
+    else if (up && /^<\/?span/.test(t)) shut();
+    else if (t[1] !== '/') open.push(t);
+    else { if (on === open.length){ out += t; on--; } open.pop(); }
+  });
+  shut();
+  return out;
+}
+const upAll = html => lineTags(html, true);
+/* Для оператора (PDF и страница по ссылке) текст, который заглавный целиком, — как набран; отдельные заглавные слова остаются */
+function opText(html){
+  const x = richParse(html = sanitize(html)); if (!x.m) return html;
+  for (let i = 0; i < x.text.length; i++) if (/\S/.test(x.text[i]) && !(richBits(x.m[i]) & RICH.up)) return html;
+  return html.replace(/<\/?span[^>]*>/g, '');
+}
 const ltrimH = s => (s || '').replace(/^(\s|&nbsp;|<br>)+/, '');
 const rtrimH = s => (s || '').replace(/(\s|&nbsp;|<br>)+$/, '');
 

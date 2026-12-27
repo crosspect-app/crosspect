@@ -205,7 +205,7 @@ function slideHTML(b){
     if (it.kind === 'text'){
       const html = sanitize(it.html);
       if (!plain(html).trim()) return;
-      out.push('<div class="sl-text' + (it.caps ? ' caps' : '') + '" style="text-align:' + it.align + ';font-size:' + textItemEm(it) + 'em">' + paraHTML(html) + '</div>');
+      out.push('<div class="sl-text" style="text-align:' + it.align + ';font-size:' + textItemEm(it) + 'em">' + paraHTML(html) + '</div>');
       return;
     }
     if (it.kind === 'line'){ out.push('<div class="sl-hr"></div>'); return; }   // линия там, где стоит в слайде: и сверху, и снизу
@@ -234,7 +234,7 @@ function boxHTML(b){
       if (p.kind === 'line'){ out.push('<div class="sl-hr"></div>'); return; }
       const html = sanitize(p.html); if (!plain(html).trim()) return;
       const sc = Math.min(R.max, Math.max(R.min, Math.round(+p.scale || 100))) / 100;
-      out.push('<div class="sl-part' + (p.caps ? ' caps' : '') + (p.frame ? ' framed' : '') + '" data-align="' + p.align + '" style="text-align:' + p.align + ';font-size:' + sc + 'em">' + paraHTML(html, true) + '</div>');
+      out.push('<div class="sl-part' + (p.frame ? ' framed' : '') + '" data-align="' + p.align + '" style="text-align:' + p.align + ';font-size:' + sc + 'em">' + paraHTML(html, true) + '</div>');
     });
     // линия остаётся там, где стоит, и сверху, и снизу текста; без текста — заглушка вместе с линиями
     if (!out.some(x => x !== '<div class="sl-hr"></div>')) out.splice(out.length ? 1 : 0, 0, '<p class="sl-tp sl-empty">Текст тезиса</p>');
@@ -358,7 +358,6 @@ function layoutBox(sl, b, px){
   inner.style.textAlign = align; inner.dataset.align = align;
   const va = b.type === 'thesis' ? b.valign : tb ? tb.va : 'center';
   box.style.justifyContent = { top:'flex-start', bottom:'flex-end' }[va] || 'center';
-  inner.classList.toggle('caps', b.type !== 'thesis' && isCaps(b));
   inner.classList.toggle('framed', b.type === 'quote' && !!b.frame);   // обводка пунктиром (этап 9.5), как у части тезиса
   inner.classList.toggle('parts', b.type === 'thesis');
   inner.innerHTML = boxHTML(b);

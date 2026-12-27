@@ -73,12 +73,12 @@ const canEditSlidesCfg = () => cloudOn() && (cloud.role === 'admin' || cloud.rol
 /* Примеры для окна: заставка, Писание, тезис, цитата */
 const CFG_SAMPLES = {
   splash:() => ({ id:'cfg-sample', type:'splash', meta:{ title:'Вера, которая действует', date:(state && state.meta.date) || nextSunday(), firstName:'Иван', lastName:'Петров' } }),
-  scrText:() => { const b = CFG_SAMPLES.scripture(); b.items.push({ kind:'text', html:'hypónoia · под + мысль', align:'center', caps:false, scale:100 }); return b; },
+  scrText:() => { const b = CFG_SAMPLES.scripture(); b.items.push({ kind:'text', html:'hypónoia · под + мысль', align:'center', scale:100 }); return b; },
   scripture:() => ({ id:'cfg-sample', type:'scripture', items:[{ kind:'scripture', manual:true, ref:'Иакова 2:17-18', translation:'Синодальный перевод',
     verses:[{ num:'17', text:'Так и вера, если не имеет дел, мертва сама по себе.' }, { num:'18', text:'Но скажет кто-нибудь: ты имеешь веру, а я имею дела: покажи мне веру твою без дел твоих, а я покажу тебе веру мою из дел моих.' }] }] }),
-  thesis:() => ({ id:'cfg-sample', type:'thesis', valign:'center', parts:[{ kind:'text', html:'Вера без дел мертва', align:'center', scale:100, caps:true, frame:false },
-    { kind:'text', html:'• слышать слово<br>• исполнять слово', align:'center', scale:100, caps:false, frame:false }] }),
-  quote:() => ({ id:'cfg-sample', type:'quote', text:'Вера — живое, смелое доверие к Божьей благодати', first:'Мартин', last:'Лютер', caption:'Предисловие к Посланию к Римлянам', scale:100, caps:false })
+  thesis:() => ({ id:'cfg-sample', type:'thesis', valign:'center', parts:[{ kind:'text', html:'Вера без дел мертва', align:'center', scale:100, frame:false },
+    { kind:'text', html:'• слышать слово<br>• исполнять слово', align:'center', scale:100, frame:false }] }),
+  quote:() => ({ id:'cfg-sample', type:'quote', text:'Вера — живое, смелое доверие к Божьей благодати', first:'Мартин', last:'Лютер', caption:'Предисловие к Посланию к Римлянам', scale:100 })
 };
 const CFG_TABS = [['general', 'Общее'], ['splash', 'Заставка'], ['scripture', 'Писание'], ['thesis', 'Тезис'], ['quote', 'Цитата']];
 /* Объяснения — только во всплывающих подписях (решение 7.2: текстовых подсказок под полями нет) */

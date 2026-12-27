@@ -38,9 +38,9 @@ function syncManualVerses(it){   // строки стихов по полю «С
 }
 function curLang(){ return (state && state.settings && LANGS[state.settings.lang]) ? state.settings.lang : 'ru'; }
 function newScripture(lang){ lang = LANGS[lang] ? lang : curLang(); const it = { kind:'scripture', manual:false, lang, book:0, chapter:0, sel:[], verses:[], ref:'', trName:'' }; it.translation = trOf(it); return it; }
-function newTextItem(){ return { kind:'text', html:'', align:'center', caps:true, scale:100 }; }
+function newTextItem(){ return { kind:'text', html:'', align:'center', scale:100 }; }
 function newLineItem(){ return { kind:'line' }; }
-function newThesisPart(){ return { kind:'text', html:'', align:'center', scale:100, caps:true, frame:false }; }
+function newThesisPart(){ return { kind:'text', html:'', align:'center', scale:100, frame:false }; }
 /* Текст всех частей тезиса одной строкой с переносами — для названия, счётчика, просмотра и PDF */
 function syncThesisText(b){ b.text = b.parts.filter(p => p.kind === 'text' && plain(p.html).trim()).map(p => p.html).join('<br>'); }
 /* У каждого слайда есть «Текст к слайду» (speech, HTML): что проповедник говорит, пока слайд на экране.
@@ -127,7 +127,7 @@ function newBlock(type){
     case 'splash':     return Object.assign({ id, type }, slide);   // настройки заставки (размер, «своя», нижняя строка) — общие на проповедь, в state.settings
     case 'scripture':  return Object.assign({ id, type, items:[newScripture()] }, slide);   // вид стихов — общий для всех слайдов (настройки слайдов, verses)
     case 'thesis':     return Object.assign({ id, type, name:'', nameAuto:true, text:'', valign:'center', scale:100, parts:[newThesisPart()] }, slide);
-    case 'quote':      return Object.assign({ id, type, text:'', first:'', last:'', caption:'', photo:null, scale:100, caps:false, half:'full', halfW:50, frame:false, textBox:null }, slide);   // frame — обводка текста пунктиром (этап 9.5)   // half: «Во всю ширину» / текст слева / текст справа (этап 9.3); halfW — ширина области текста при «слева / справа», % слайда (этап 9.5)
+    case 'quote':      return Object.assign({ id, type, text:'', first:'', last:'', caption:'', photo:null, scale:100, half:'full', halfW:50, frame:false, textBox:null }, slide);   // frame — обводка текста пунктиром (этап 9.5)   // half: «Во всю ширину» / текст слева / текст справа (этап 9.3); halfW — ширина области текста при «слева / справа», % слайда (этап 9.5)
     case 'image':      return Object.assign({ id, type, name:'', mode:'ask', desc:'' }, slide);   // этап 10.9.2: «Попросить редактора»
     case 'video':      return Object.assign({ id, type, name:'', mode:'ask', url:'', from:'', to:'', desc:'' }, slide);   // from, to — «1:30» или «1:02:30»; пусто — с начала и до конца
     case 'free':       return Object.assign({ id, type, name:'', desc:'' }, slide);
@@ -260,10 +260,13 @@ function blank(){
     meta:{ title:'', date:nextSunday(), firstName:'', lastName:'' },
     settings:{}, blocks:[] };
 }
+/* До 27.12.2026 у части тезиса, «Текста» и цитаты был переключатель «Заглавными буквами» (caps). Теперь это оформление «АА» на всём тексте; поля caps в новых
+   конспектах нет — прежняя страница формы читает это как «выключен» */
+const capsHTML = (html, caps) => { html = sanitize(html); return caps ? finalize(upAll(html)) : html; };
 function normItem(it){
   if (!it) return null;
   if (it.kind === 'line') return { kind:'line' };
-  if (it.kind === 'text') return { kind:'text', caps:it.caps === true, html:sanitize(it.html), align:['left', 'center', 'right'].includes(it.align) ? it.align : 'center',
+  if (it.kind === 'text') return { kind:'text', html:capsHTML(it.html, it.caps === true), align:['left', 'center', 'right'].includes(it.align) ? it.align : 'center',
     scale:+it.scale > 0 && isFinite(+it.scale) ? Math.round(+it.scale) : 100 };   // размер блока «Текст» в % (этап 10.5.6); обрезка по диапазону — при показе
   if (it.manual || it.kind !== 'scripture'){
     const r = Object.assign(newPart(), it, { kind:'scripture', manual:true });
@@ -366,13 +369,13 @@ function normalize(d){
       // собственные значения старых слайдов не используются
       ['parts', 'note', 'showNote', 'ref', 'translation', 'verses', 'autoFirst', 'caps', 'flow', 'frame', 'align', 'valign', 'showTr'].forEach(k => delete nb[k]);
     }
-    if (b.type === 'thesis' || b.type === 'quote') nb.text = sanitize(nb.text);
+    if (b.type === 'thesis' || b.type === 'quote'){ nb.text = capsHTML(nb.text, b.type === 'quote' && !!b.caps); delete nb.caps; }
     if (b.type === 'thesis'){
       // старые тезисы: один текстовый блок с прежними настройками
       if (!Array.isArray(b.parts) || !b.parts.length)
         nb.parts = [{ kind:'text', html:nb.text || '', align:['left', 'center', 'right'].includes(b.align) ? b.align : 'center', scale:+b.scale || 100, caps:b.caps !== false }];
       nb.parts = nb.parts.map(p => p && p.kind === 'line' ? { kind:'line' }
-        : { kind:'text', html:sanitize(p && p.html), align:['left', 'center', 'right'].includes(p && p.align) ? p.align : 'center', scale:+(p && p.scale) || 100, caps:!!(p && p.caps), frame:!!(p && p.frame) });
+        : { kind:'text', html:capsHTML(p && p.html, !!(p && p.caps)), align:['left', 'center', 'right'].includes(p && p.align) ? p.align : 'center', scale:+(p && p.scale) || 100, frame:!!(p && p.frame) });
       nb.scale = 100;
       nb.valign = oneOf(nb.valign, ['top', 'center', 'bottom'], 'center');
       syncThesisText(nb);

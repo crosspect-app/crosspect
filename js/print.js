@@ -7,6 +7,7 @@
 const printEl = h('div', { id:'print-op', 'aria-hidden':'true' });
 document.body.append(printEl);
 const OP_COLORS = { splash:'#8a6d45', scripture:'#c27a52', thesis:'#6b56d8', quote:'#1f8d73', image:'#c44579', video:'#c9532f', free:'#6c7486' };
+const opThesis = b => (b.parts || [{ kind:'text', html:b.text }]).filter(p => p.kind === 'text').map(p => opText(p.html)).filter(Boolean).join('<br>');
 function opSlide(b, n){
   const card = h('div', { class:'op-slide op-atom', style:'--tc:' + OP_COLORS[b.type] },
     h('div', { class:'op-row' }, h('span', { class:'op-num', text:pad(n) }), h('span', { class:'op-type', text:TYPES[b.type].label })));
@@ -17,7 +18,7 @@ function opSlide(b, n){
     case 'scripture':
       b.items.forEach(it => {
         if (it.kind === 'line') return;
-        if (it.kind === 'text'){ const x = sanitize(it.html); if (plain(x).trim()) card.append(h('div', { class:'op-p op-verses', html:x })); return; }
+        if (it.kind === 'text'){ const x = opText(it.html); if (plain(x).trim()) card.append(h('div', { class:'op-p op-verses', html:x })); return; }
         // этап 10.4: каждый стих с новой строки — страница PDF переходит только между стихами (pdf.js, pdfCuts)
         const vs = it.verses.filter(v => plain(v.text).trim()).map(v => h('div', { class:'op-v', html:(v.num ? '<sup>' + esc(v.num) + '</sup>' + NBSP : '') + sanitize(v.text) }));
         card.append(h('div', { class:'op-p' },
@@ -27,10 +28,10 @@ function opSlide(b, n){
       });
       break;
     case 'thesis':
-      card.append(h('div', { class:'op-thesis', html:sanitize(b.text) }));
+      card.append(h('div', { class:'op-thesis', html:opThesis(b) }));
       break;
     case 'quote':
-      card.append(h('div', { class:'op-verses', html:'«' + sanitize(b.text) + '»' }));
+      card.append(h('div', { class:'op-verses', html:'«' + opText(b.text) + '»' }));
       { const a = b.author != null ? b.author : quoteAuthor(b); if (a || b.caption) card.append(h('div', { class:'op-author', text:'— ' + [a, b.caption].filter(Boolean).join(', ') })); }
       break;
     case 'video':
