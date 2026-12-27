@@ -31,7 +31,7 @@ def passage(id, split=None, speech="", edit=False):
 
 
 def thesis(id, html, speech="", **kw):
-    return {"id": id, "type": "thesis", "speech": speech, "parts": [dict({"kind": "text", "html": html, "align": "left", "scale": 90, "caps": True, "frame": True}, **kw)]}
+    return {"id": id, "type": "thesis", "speech": speech, "parts": [dict({"kind": "text", "html": html, "align": "left", "scale": 90, "frame": True}, **kw)]}
 
 
 def sermon(*blocks, id="s1", **meta):
@@ -139,7 +139,7 @@ def test_rows_show_what_the_slides_hold(browser, base_url):
     assert [r["text"] for r in under(pg, "m1~1")] == ["Говорю на второй части", "ещё"]
     t = pg.inner_text(".rows")
     for s in ("Марка 4:3–6", "Пояснение слова", "Десницкий", "Место не выбрано", "Верх", "Низ", "Просто христианство", "Своё название", "Надпись", "1:30–до конца", "Карта"):
-        assert s.replace(" ", "") in t.replace("\u00a0", " ").replace(" ", ""), s
+        assert s.replace(" ", "").lower() in t.replace("\u00a0", " ").replace(" ", "").lower(), s   # «Верх» — прежний caps: на листе заглавными
     assert pg.locator(".rows .v mark").count() >= 1 and pg.locator(".rows .v b").count() >= 1   # оформление стихов видно
     done(ctx, pg)
 
@@ -391,7 +391,7 @@ def test_both_tabs_see_each_other(browser, base_url):
     caret(pg, "t1", 0)
     pg.keyboard.type("Да! ")
     pg.evaluate("setView('slides')")
-    assert pg.evaluate("selId") == "t1" and "ДА! БОГ СЕЕТ" in pg.locator(".stage .sl").inner_text().replace("\u00a0", " ")
+    assert pg.evaluate("selId") == "t1" and "Да! Бог сеет" in pg.locator(".stage .sl").inner_text().replace("\u00a0", " ")
     pg.locator(".speech .rich").click()
     pg.keyboard.press("End")
     pg.keyboard.type(" из «Слайдов»")

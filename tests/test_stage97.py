@@ -202,5 +202,5 @@ def test_preview_lists_slides_as_text(browser, base_url):
     page.wait_for_selector(".ver-slide")
     caps = page.locator(".ver-cap").all_inner_texts()
     assert caps[0].startswith("1") and len(caps) == 3
-    assert "Мысль" in page.inner_text(".ver-view") and "раз" in page.inner_text(".ver-view")
+    assert "МЫСЛЬ" in page.inner_text(".ver-view").upper() and "раз" in page.inner_text(".ver-view")
     ctx.close()

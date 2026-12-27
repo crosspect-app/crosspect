@@ -154,12 +154,12 @@ def test_quote_three_blocks_and_toolbar(page, sermon):
     heads = page.locator(".side .grp > .grp-head").evaluate_all("l => l.map(x => x.firstChild.textContent)")
     assert heads == ["Текст", "Автор", "Фото"]
     bar = page.locator(".side .grp-text .q-bar")
-    assert bar.locator(".step").count() == 1 and bar.locator(".q-caps").count() == 1 and bar.locator(".q-frame").count() == 1
+    assert bar.locator(".step").count() == 1 and bar.locator(".q-caps").count() == 0 and bar.locator(".q-frame").count() == 1
     assert bar.locator(".q-ha .pt-al").count() == 3 and bar.locator(".q-va .pt-al").count() == 3   # вертикальное рядом с горизонтальным
     assert page.locator(".side .switch", has_text="Заглавными буквами").count() == 0
-    bar.locator(".q-caps").click(); bar.locator(".q-frame").click()
+    bar.locator(".q-frame").click()   # 27.12.2026: заглавные — «АА» на выделенном тексте (test_caps_text.py)
     b = page.evaluate("state.blocks.find(b => b.id === 'q1')")
-    assert b["caps"] is True and b["frame"] is True
+    assert "caps" not in b and b["frame"] is True
     places = page.locator(".side .q-places .q-place")
     assert places.count() == 3 and page.locator(".side .q-place.on").get_attribute("data-v") == "right"
     assert page.locator(".side .q-fit .tb-fit").count() == 1

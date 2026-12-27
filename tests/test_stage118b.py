@@ -7,8 +7,8 @@ from test_stage116 import GOOD, IPHONE, RICH, SHEET, done, opened, passage, serm
 
 WEB = {"viewport": {"width": 1440, "height": 900}}
 TWO = pytest.mark.parametrize("size", [WEB, IPHONE], ids=["web", "iphone"])
-A = {"kind": "text", "html": "Благодарность", "align": "left", "scale": 120, "caps": True, "frame": False}
-B = {"kind": "text", "html": "положительная эмоция,<br>которую <b>даёт</b> внимание", "align": "right", "scale": 70, "caps": False, "frame": True}
+A = {"kind": "text", "html": "Благодарность", "align": "left", "scale": 120, "frame": False}
+B = {"kind": "text", "html": "положительная эмоция,<br>которую <b>даёт</b> внимание", "align": "right", "scale": 70, "frame": True}
 PARTS = {"id": "t2", "type": "thesis", "speech": "Говорю", "parts": [A, {"kind": "line"}, B]}
 START = {"id": "sp", "type": "splash", "speech": "Начало"}
 
@@ -104,7 +104,7 @@ def test_three_dashes_make_a_line(browser, base_url, size, dash):
     pg.keyboard.type(dash)
     assert shape(pg, "t1") == ["Мысль", "—", ""] and here(pg) == [1, 0]
     new = parts(pg, "t1")[2]
-    assert {k: new[k] for k in ("align", "scale", "caps")} == {k: A[k] for k in ("align", "scale", "caps")}
+    assert {k: new[k] for k in ("align", "scale")} == {k: A[k] for k in ("align", "scale")}
     pg.keyboard.type("Вторая - с дефисом --- внутри")
     assert shape(pg, "t1") == ["Мысль", "—", "Вторая - с дефисом --- внутри"] and ok(pg)
     if size is WEB and dash == "---":   # та же «Линия», что в «Слайдах», и на превью
@@ -195,7 +195,7 @@ def test_text_inside_scripture_is_edited(browser, base_url):
     pg.keyboard.press("End")
     pg.keyboard.type("!")
     b = pg.evaluate("blockById('cx')")
-    assert b["items"][2]["html"] == "Пояснение <b>слова!</b>" and {k: b["items"][2][k] for k in ("align", "caps", "scale")} == {"align": "left", "caps": False, "scale": 80}
+    assert b["items"][2]["html"] == "Пояснение <b>слова!</b>" and {k: b["items"][2][k] for k in ("align", "scale")} == {"align": "left", "scale": 80}
     b["items"][2]["html"] = "Пояснение <b>слова</b>"
     assert b == json.loads(old) and ok(pg)
     pg.keyboard.press("Enter")
