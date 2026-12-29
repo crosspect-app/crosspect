@@ -15,11 +15,14 @@ SPY_VT = """(() => { window.__vt = 0; const o = document.startViewTransition.bin
   document.startViewTransition = f => { if (!/UtilityScript/.test(new Error().stack)) window.__vt++; return o(f); }; })()"""
 
 
-def editor_page(browser, base_url, motion, sermon=None):
-    ctx, page = cloud_page(browser, base_url, user=ED, members=MEMBERS_ED, sermons={"s1": sermon or three_slides()}, **(MOVE if motion else {}))
+NARROW = {"viewport": {"width": 900, "height": 900}}   # вкладки «Текст» и «Слайды» — только в узком окне (этап 11.9)
+
+
+def editor_page(browser, base_url, motion, sermon=None, **kw):
+    ctx, page = cloud_page(browser, base_url, user=ED, members=MEMBERS_ED, sermons={"s1": sermon or three_slides()}, **(MOVE if motion else {}), **kw)
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
-    page.wait_for_selector(".sv.lay")
+    page.wait_for_selector(".sv")
     start_edit(page)
     return ctx, page
 
@@ -191,13 +194,13 @@ def test_status_from_cloud_changes_header_quietly(browser, base_url):
 # ---------- «Слайды ↔ Текст» ----------
 
 def test_view_transition_between_slides_and_text(browser, base_url):
-    ctx, page = editor_page(browser, base_url, True)
+    ctx, page = editor_page(browser, base_url, True, **NARROW)
     page.evaluate(SPY_VT)
     page.evaluate("selectBlock(state.blocks[2].id)")
     page.locator(".topbar .seg button", has_text="Текст").click()
     page.wait_for_selector(".paper .rows")
     assert page.evaluate("window.__vt") == 1
-    page.wait_for_function("document.querySelector('.toc .it.on') && document.querySelector('.toc .it.on').dataset.k === state.blocks[2].id")   # выбран тот же слайд
+    page.wait_for_function("selId === state.blocks[2].id")   # выбран тот же слайд
     page.locator(".topbar .seg button", has_text="Слайды").click()
     page.wait_for_selector(".sv")
     assert page.evaluate("window.__vt") == 2
@@ -207,7 +210,7 @@ def test_view_transition_between_slides_and_text(browser, base_url):
 
 
 def test_view_switch_works_without_view_transitions(browser, base_url):
-    ctx, page = editor_page(browser, base_url, True)
+    ctx, page = editor_page(browser, base_url, True, **NARROW)
     page.evaluate("document.startViewTransition = undefined")   # браузер не умеет
     page.locator(".topbar .seg button", has_text="Текст").click()
     page.wait_for_selector(".paper .rows")
@@ -220,7 +223,7 @@ def test_view_switch_works_without_view_transitions(browser, base_url):
 
 
 def test_no_view_transition_when_reduced(browser, base_url):
-    ctx, page = editor_page(browser, base_url, False)
+    ctx, page = editor_page(browser, base_url, False, **NARROW)
     page.evaluate(SPY_VT)
     page.locator(".topbar .seg button", has_text="Текст").click()
     page.wait_for_selector(".paper .rows")

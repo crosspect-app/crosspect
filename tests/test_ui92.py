@@ -18,12 +18,12 @@ def test_menu_has_no_new_outline_and_no_download_file(browser, base_url):
     ctx.close()
 
 
-def test_reset_layout_goes_right_under_slide_settings(browser, base_url):
+def test_reset_layout_goes_right_under_settings(browser, base_url):
     ctx, page = cloud_page(browser, base_url, user=ED, members=MEMBERS_ED, sermons=SERMONS)
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
     items = menu_items(page)
-    assert items.index("Сбросить настройки экрана") == items.index("Настройки слайдов") + 1
+    assert items.index("Сбросить настройки экрана") == items.index("Настройки текста") + 1 == items.index("Настройки слайдов") + 2
     assert items.index("Поделиться") < items.index("Настройки слайдов")   # этап 10.1.3: было «Ссылка для оператора»
     ctx.close()
 
@@ -58,7 +58,7 @@ def test_list_has_no_next_mark_and_date_filter_names(browser, base_url):
 def test_home_wall_is_one_node_and_shows_after_leave_animation(browser, base_url):
     """Возврат из конспекта: стена слайдов не пересобирается (один и тот же узел), прячется на других экранах и проявляется,
     когда конспект уже уехал; список лежит под уезжающим конспектом непрозрачным (гаснет только он)"""
-    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons=SERMONS, reduced_motion="no-preference")
+    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons=SERMONS, reduced_motion="no-preference", viewport={"width": 900, "height": 900})   # «Слайды» узкого окна уезжают с анимацией
     page.wait_for_selector(".hb-wall.ready")
     page.wait_for_function("!document.getAnimations().some(a => a.effect && a.effect.target && a.effect.target.classList && a.effect.target.classList.contains('home-bg'))", timeout=5000)   # проявление после входа закончилось
     page.evaluate("window.__wall = document.querySelector('.hb-wall')")

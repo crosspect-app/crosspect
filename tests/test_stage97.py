@@ -14,7 +14,7 @@ def db(page, js):
 
 # ---------- «Доработать» видит автор ----------
 
-def test_author_sees_editor_flag_in_film_counter_and_text(browser, base_url):
+def test_author_sees_editor_flag_in_film_and_counter(browser, base_url):
     ctx, page = cloud_page(browser, base_url, user=IVAN, members=MEMBERS, sermons={"s1": full()})
     page.evaluate("""() => { const db = fakeCloud.db(); db.flags = { s1: { b2: { t:1, s:'x' } } }; fakeCloud.put(db); }""")
     wait_home(page)
@@ -23,9 +23,6 @@ def test_author_sees_editor_flag_in_film_counter_and_text(browser, base_url):
     assert page.locator(".film .st.todo").count() == 1
     assert "1 доработать" in page.inner_text("#film-count")
     assert not page.locator(".stage-bar .btn.todo").count()   # ставить и снимать автор не может
-    page.evaluate("setView('text')")
-    page.wait_for_selector(".toc .it.todo")
-    assert page.locator(".toc .it.todo").count() == 1
     assert not page.errors, page.errors
     ctx.close()
 

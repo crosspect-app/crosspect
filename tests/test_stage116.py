@@ -99,6 +99,17 @@ row = lambda pg, i: pg.evaluate("i => OL_EDITOR.doc().rows[i]", i)
 under = lambda pg, id: pg.evaluate("""id => { const a = OL_EDITOR.doc().rows; let i = a.findIndex(r => r.id === id), o = []; while (a[++i] && a[i].type === 'text') o.push(a[i]); return o; }""", id)
 
 
+NARROW = {"width": 940, "height": 900}   # уже 1000 px — вкладки «Текст» и «Слайды», как прежде
+BIBLES = "Promise.all(Object.keys(bibles).map(k => bibles[k].safe))"
+
+
+def mine(pg):
+    """«⋯ → Мои конспекты»: список поверх ленты (этап 11.9)."""
+    pg.locator(".topbar .hd-more").click()
+    pg.locator("#menu button", has_text="Мои конспекты").click()
+    pg.locator(".mine").wait_for()
+
+
 def done(ctx, pg):
     assert pg.errors == []
     ctx.close()
@@ -312,7 +323,7 @@ def test_verses_added_keep_edited_ones(browser, base_url):
     # × убирает деление, отмена возвращает
     h = pg.evaluate("document.querySelector('.rows').offsetHeight")
     pg.locator(".ln.sc .v p").first.hover()
-    pg.locator("[aria-label='Убрать деление']").click()
+    pg.locator(".paper [aria-label='Убрать деление']").click()
     assert pg.locator(".ln.cont").count() == 0 and pg.evaluate("units().length") == 2
     pg.keyboard.press("Control+z")
     assert pg.locator(".ln.cont").count() == 1 and pg.evaluate("document.querySelector('.rows').offsetHeight") == h
@@ -383,8 +394,8 @@ def test_cut_and_paste_moves_a_slide_with_its_look(browser, base_url):
 # ---------- Две вкладки — один документ ----------
 
 def test_both_tabs_see_each_other(browser, base_url):
-    ctx, pg = opened(browser, base_url, RICH, view="slides")
-    pg.evaluate("Promise.all(Object.keys(bibles).map(k => bibles[k].safe))")
+    ctx, pg = opened(browser, base_url, RICH, view="slides", viewport=NARROW)
+    pg.evaluate(BIBLES)
     start = pg.evaluate("canon({ meta:state.meta, b:state.blocks })")
     pg.evaluate("setView('text')")
     pg.wait_for_selector(".paper .rows")
@@ -436,56 +447,46 @@ def test_undo_returns_the_caret(browser, base_url):
     done(ctx, pg)
 
 
-ON = "[...document.querySelectorAll('.toc .it.on')].map(x => x.dataset.k).join()"
-IT = ".toc .it[data-k='%s']"
+ON = "[...document.querySelectorAll('.film .st.on')].map(x => x.dataset.id).join()"
+IT = ".film .st[data-id='%s']"
 
 
 def test_selection_goes_both_ways(browser, base_url):
     ctx, pg = opened(browser, base_url, RICH)
     caret(pg, under(pg, "m1~1")[1]["id"], 1)
-    assert pg.evaluate(ON) == "m1~1" and pg.evaluate("selId") == "m1~1"
+    pg.wait_for_function(ON + " === 'm1~1'")
+    assert pg.evaluate("selId") == "m1~1" and pg.locator(".stage .sl").get_attribute("data-id") == "m1~1"
     caret(pg, "q1", 1)
-    assert pg.evaluate(ON) == "q1"
+    pg.wait_for_function(ON + " === 'q1'")
     # слайд → строка
-    pg.locator(IT % "t1" + " .go").click()
+    pg.locator(IT % "t1").click()
     pg.wait_for_timeout(700)
     n, scr = pg.locator(".ln[data-id=t1]").bounding_box(), pg.locator(".scr").bounding_box()
     assert scr["y"] <= n["y"] <= scr["y"] + 400 and "cur" in pg.locator(".ln[data-id=t1]").get_attribute("class") and pg.evaluate("selId") == "t1"
-    # карандаш и нажатие на превью — «Слайды» на этом слайде, у отрывка — на этой части
-    pg.locator(IT % "m1~1" + " .pv").click()
-    pg.locator(IT % "m1~1" + " .pvw").click()
-    pg.wait_for_selector(".film")
-    assert pg.evaluate("selId") == "m1~1" and pg.locator(".film .st.on").get_attribute("data-id") == "m1~1"
-    pg.evaluate("setView('text')")
-    pg.wait_for_selector(".toc .it")
-    assert pg.evaluate(ON) == "m1~1"
-    pg.locator(IT % "q1" + " .ih").hover()
-    pg.locator(IT % "q1" + " .pen").click()
-    pg.wait_for_selector(".film")
-    assert pg.evaluate("view") == "slides" and pg.evaluate("ed.mode") == "edit" and pg.evaluate("selId") == "q1"
     done(ctx, pg)
 
 
-def test_list_scrolls_by_itself(browser, base_url):
-    """Прокрутки две: лист список не двигает; курсор ушёл к слайду, которого в списке не видно, — список подъезжает"""
+def test_film_scrolls_by_itself(browser, base_url):
+    """Прокрутки две: лист ленту не двигает; курсор ушёл к слайду, которого в ленте не видно, — лента подъезжает"""
     ctx, pg = opened(browser, base_url, sermon(*[thesis("t%d" % i, "Тезис %d" % i, "Абзац. " * 60) for i in range(40)]))
-    top = "document.querySelector('.toc').scrollTop"
+    top = "document.querySelector('.film').scrollTop"
     pg.evaluate("document.querySelector('.scr').scrollTop = 4000")
     pg.wait_for_timeout(300)
     assert pg.evaluate(top) == 0 and pg.evaluate(ON) == "t0"
     caret(pg, "t35", 1)
     pg.wait_for_function(top + " > 100")
-    a, b = pg.locator(IT % "t35").bounding_box(), pg.locator(".toc").bounding_box()
+    pg.wait_for_timeout(500)
+    a, b = pg.locator(IT % "t35").bounding_box(), pg.locator(".film").bounding_box()
     assert b["y"] <= a["y"] and a["y"] + a["height"] <= b["y"] + b["height"] and pg.evaluate(ON) == "t35"
     y = pg.evaluate("document.querySelector('.scr').scrollTop")
-    pg.evaluate("document.querySelector('.toc').scrollTop = 0")
+    pg.evaluate("document.querySelector('.film').scrollTop = 0")
     pg.wait_for_timeout(300)
-    assert pg.evaluate(top) == 0 and pg.evaluate("document.querySelector('.scr').scrollTop") == y   # список прокрутили сами — стоит, где поставили
+    assert pg.evaluate(top) == 0 and pg.evaluate("document.querySelector('.scr').scrollTop") == y   # ленту прокрутили сами — стоит, где поставили
     done(ctx, pg)
 
 
 def test_return_to_the_same_place(browser, base_url):
-    ctx, pg = opened(browser, base_url, sermon(*[thesis("t%d" % i, "Тезис %d" % i, "Абзац. " * 60) for i in range(12)]))
+    ctx, pg = opened(browser, base_url, sermon(*[thesis("t%d" % i, "Тезис %d" % i, "Абзац. " * 60) for i in range(12)]), viewport=NARROW)
     pg.locator(".ln[data-id=t8]").scroll_into_view_if_needed()
     caret(pg, under(pg, "t7")[0]["id"], 11)
     pg.wait_for_timeout(200)
@@ -500,7 +501,7 @@ def test_return_to_the_same_place(browser, base_url):
     pg.evaluate("selectBlock('t2')")
     pg.evaluate("setView('text')")
     pg.wait_for_selector(".paper .rows")
-    assert pg.evaluate(ON) == "t2" and 0 <= pg.locator(".ln[data-id=t2]").bounding_box()["y"] - pg.locator(".scr").bounding_box()["y"] <= 200
+    assert pg.evaluate("selId") == "t2" and 0 <= pg.locator(".ln[data-id=t2]").bounding_box()["y"] - pg.locator(".scr").bounding_box()["y"] <= 200
     done(ctx, pg)
 
 
@@ -518,82 +519,40 @@ def test_sheet_keeps_its_rhythm(browser, base_url, size):
     done(ctx, pg)
 
 
-def test_previews_follow_typing_and_window(browser, base_url):
+def test_film_follows_typing_and_window(browser, base_url):
     ctx, pg = opened(browser, base_url, sermon({"id": "sp", "type": "splash"}, thesis("t1", "Мысль"), thesis("t2", "Вторая")))
-    assert pg.locator(".toc .sl").count() == 0
-    pg.get_by_role("button", name="Развернуть все превью").click()
-    pg.wait_for_function("document.querySelectorAll('.toc .sl').length === 3")
-    slide = lambda k: "document.querySelector(\"%s .pvw\")" % (IT % k)
+    pg.wait_for_function("document.querySelectorAll('.film .st .sl').length === 3")
+    slide = lambda k: "document.querySelector(\"%s .sl\")" % (IT % k)
+    pg.evaluate("window.__other = " + slide("t2"))
     caret(pg, "t1", 5)
     pg.keyboard.type(" щедрая")
     pg.wait_for_function(slide("t1") + ".textContent.includes('щедрая')")
-    assert pg.locator(IT % "t1" + " .lb").inner_text() == "Мысль щедрая"
-    other = pg.evaluate(slide("t2") + "._fp")
+    pg.wait_for_function("document.querySelector('.film .st[data-id=t1] .st-name').textContent.includes('щедрая')")
     pg.locator(".doc-t").click()
     pg.keyboard.press("End")
     pg.keyboard.type("!")
     pg.wait_for_function(slide("sp") + ".textContent.includes('!')")
-    assert pg.evaluate(slide("t2") + "._fp") == other   # чужие слайды не перерисовываются
-    for w, want in ((1920, 690), (1440, 388.8), (1100, 340)):
+    assert pg.evaluate("window.__other === " + slide("t2"))   # чужие слайды не перерисовываются
+    for w in (1920, 1440, 1100):
         pg.set_viewport_size({"width": w, "height": 900})
-        pg.wait_for_function("(() => { const c = %s, s = c.querySelector('.sl'); return Math.abs(parseFloat(s.style.getPropertyValue('--s')) * 1920 - c.clientWidth) < 2; })()" % slide("t1"))
-        assert abs(pg.locator(".toc").bounding_box()["width"] - want) < 1.5 and pg.evaluate("document.documentElement.scrollWidth") == w
-    pg.set_viewport_size({"width": 1000, "height": 800})
-    pg.wait_for_timeout(200)
-    assert pg.locator(".toc").is_hidden() and pg.evaluate("document.documentElement.scrollWidth") == 1000
+        pg.wait_for_function("(() => { const s = %s, c = s.parentNode; return Math.abs(parseFloat(s.style.getPropertyValue('--s')) * 1920 - c.clientWidth) < 2; })()" % slide("t1"))
+        assert pg.evaluate("document.documentElement.scrollWidth") == w
+    pg.set_viewport_size({"width": 990, "height": 800})
+    pg.wait_for_selector(".topbar .seg")
+    assert pg.locator(".film").count() == 0 and pg.evaluate("document.documentElement.scrollWidth") == 990
     done(ctx, pg)
 
 
 @pytest.mark.parametrize("theme", ["light", "dark"])
-def test_contents_list(browser, base_url, theme):
+def test_film_lists_every_slide(browser, base_url, theme):
     ctx, pg = opened(browser, base_url, RICH, edit=False, color_scheme=theme)
-    rows = pg.evaluate("[...document.querySelectorAll('.toc .it')].map(n => [n.querySelector('i').textContent, (n.querySelector('.ti-c svg') || { getAttribute:() => '' }).getAttribute('aria-label'), n.querySelector('.lb').textContent, n.classList.contains('kid')])")
-    assert rows[:5] == [["1", "Заставка", "Заставка", False], ["", "Писание", "Марка 4:3–6", False], ["2", "", "4:3–4", True], ["3", "", "4:5–6", True], ["4", "Писание", "От Марка 4:3–6 · От Марка 4:3–6", False]]
-    assert ["Тезис", "Цитата", "Картинка", "Видео", "Другое"] == [k for k in dict.fromkeys(r[1] for r in rows) if k not in ("Заставка", "Писание", "")]
-    assert any(r[2].startswith("Мысль важная") for r in rows) and len(rows) == 15 and rows[-1][2] == "Заставка"
-    # раскрыли два: ничего лишнего не нарисовано, список не прыгает; после перезагрузки они же и раскрыты
-    y = pg.locator(IT % "m1").bounding_box()["y"]
-    for k in ("m1", "t1"):
-        b = pg.locator(IT % k + " .pv")
-        assert b.get_attribute("aria-expanded") == "false"
-        b.focus()
-        pg.keyboard.press("Enter")
-        assert b.get_attribute("aria-expanded") == "true" and pg.evaluate("document.activeElement.className") == "tb pv"
-    pg.wait_for_function("document.querySelectorAll('.toc .sl').length === 2")
-    assert "СЛУШАЙТЕ" in pg.locator(IT % "m1" + " .sl").inner_text().upper() and abs(pg.locator(IT % "m1").bounding_box()["y"] - y) < 1
-    p, q = pg.locator(IT % "m1" + " .pvw").bounding_box(), pg.locator(".toc").bounding_box()
-    assert abs(p["width"] / p["height"] - 16 / 9) < 0.02 and p["x"] >= q["x"] and p["x"] + p["width"] <= q["x"] + q["width"]
-    pg.reload()
-    pg.wait_for_function("document.querySelectorAll('.toc .sl').length === 2")
-    assert pg.evaluate("[...document.querySelectorAll('.toc .pvw')].map(n => n.parentNode.dataset.k)") == ["m1", "t1"]
-    # у другой конспекты — свои
-    open_sermon(pg, sermon(thesis("t1", "Своя"), id="s2"), edit=False, view="text")
-    pg.wait_for_function("state.id === 's2' && document.querySelectorAll('.toc .it').length === 1")
-    assert pg.locator(".toc .pvw").count() == 0
-    pg.get_by_role("button", name="Развернуть все превью").click()
-    assert pg.locator(".toc .pvw").count() == 1
-    pg.get_by_role("button", name="Свернуть все превью").click()
-    assert pg.locator(".toc .pvw").count() == 0
+    ids = pg.evaluate("[...document.querySelectorAll('.film .st')].map(n => n.dataset.id)")
+    assert ids == pg.evaluate("units().map(u => u.id)") and "m1~1" in ids
+    nums = pg.evaluate("[...document.querySelectorAll('.film .st:not(.t-note) .st-n')].map(n => n.textContent)")
+    assert nums == [str(i + 1) for i in range(len(nums))]
     # полоса прокрутки тонкая и без дорожки; светлой заливки в тёмной теме нет
-    bars = pg.evaluate("[...document.querySelectorAll('.cols .scr, .cols .lst, .toc')].map(n => [n.className, getComputedStyle(n).scrollbarWidth, getComputedStyle(n).scrollbarColor])")
+    bars = pg.evaluate("[...document.querySelectorAll('.cols .scr, .cols .film, .cols .sv')].map(n => [n.className, getComputedStyle(n).scrollbarWidth, getComputedStyle(n).scrollbarColor])")
     assert len(bars) == 3 and all(b[1] == ("none" if ENGINE == "firefox" else "thin") and b[2].replace(" ", "").endswith(("transparent", ",0)")) for b in bars), bars   # в Firefox полосы прячет сам Playwright
-    done(ctx, pg)
-
-
-def test_pencil_starts_editing_only_if_allowed(browser, base_url):
-    mine, his = record(sermon(thesis("t1", "Моя"), id="m"), owner="a@x.pl"), record(sermon(thesis("t1", "Чужая"), id="h"), owner="b@x.pl")
-    ctx, pg = opened(browser, base_url, None, user={"email": "a@x.pl", "name": "Анна"}, sermons={"m": mine, "h": his})
-    for id, mode, label in (("h", "view", "Открыть слайд 1"), ("m", "edit", "Редактировать слайд 1")):
-        pg.evaluate("id => navigate(sermonHash(id))", id)
-        pg.wait_for_function("id => state && state.id === id && !ed.busy && document.querySelector('.toc .it')", arg=id)
-        b = pg.locator(IT % "t1" + " .pen")
-        assert b.get_attribute("aria-label") == label
-        b.focus()
-        assert pg.evaluate("getComputedStyle(document.activeElement).opacity") == "1"   # с клавиатуры карандаш виден
-        pg.keyboard.press("Enter")
-        pg.wait_for_selector(".film")
-        pg.wait_for_function("m => ed.mode === m && !ed.busy", arg=mode)
-        assert pg.evaluate("[view, selId]") == ["slides", "t1"]
     done(ctx, pg)
 
 
@@ -623,7 +582,7 @@ def test_splash_settings_fit_the_narrow_panel(browser, base_url, w):
     done(ctx, pg)
 
 
-HEAD = "() => ['.hd-back', '.hd-title', '.stdrop', '.seg', '.hd-share', '.hd-act', '.hd-more'].map(s => { const r = document.querySelector('.topbar ' + s).getBoundingClientRect(); return [s, Math.round(r.left), Math.round(r.width)]; })"
+HEAD = "() => ['.hd-back', '.hd-title', '.stdrop', '.hd-share', '.hd-act', '.hd-more'].map(s => { const r = document.querySelector('.topbar ' + s).getBoundingClientRect(); return [s, Math.round(r.left), Math.round(r.width)]; })"
 LINES = "() => [...document.querySelectorAll('.ln')].map(n => { const r = n.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; })"
 
 
@@ -633,7 +592,7 @@ def test_view_and_edit_do_not_move_anything(browser, base_url, size):
     ctx, pg = opened(browser, base_url, dict(RICH, meta=dict(RICH["meta"], title=long)), edit=False, viewport={"width": size[0], "height": size[1]})
     a = pg.evaluate(HEAD)
     x = {k: (l, l + w) for k, l, w in a}
-    assert x[".hd-title"][1] <= x[".stdrop"][0] and x[".stdrop"][1] <= x[".seg"][0] and x[".hd-more"][1] <= size[0] and pg.locator(".topbar").bounding_box()["height"] <= 66
+    assert x[".hd-title"][1] <= x[".stdrop"][0] and x[".stdrop"][1] <= x[".hd-share"][0] and x[".hd-more"][1] <= size[0] and pg.locator(".topbar").bounding_box()["height"] <= 66
     # в просмотре лист не правят
     assert pg.locator(".paper [contenteditable=true]").count() == 0 and pg.locator("button.rm").count() == 0 and pg.locator(".hist-undo").is_hidden()
     pg.locator(".ln[data-id=t1] .x").click()
@@ -644,10 +603,8 @@ def test_view_and_edit_do_not_move_anything(browser, base_url, size):
     assert pg.evaluate(HEAD) == a and pg.evaluate(LINES) == lines and pg.locator(".hd-act").inner_text().strip() == "Сохранить"
     assert pg.locator(".hist-undo").is_visible() and pg.locator("button.rm").count() > 5
     r = pg.locator(".hist").bounding_box()
-    assert r["x"] >= x[".seg"][1]
-    pg.evaluate("setView('slides')")
-    b = pg.evaluate(HEAD)
-    assert b == a   # шапка одна на обеих вкладках
+    assert r["x"] >= x[".stdrop"][1] and r["x"] + r["width"] <= x[".hd-share"][0]
+    assert pg.locator(".topbar .seg").count() == 0
     pg.locator(".hd-act").click()
     pg.wait_for_function("ed.mode === 'view'")
     assert pg.evaluate(HEAD) == a
@@ -664,7 +621,7 @@ def test_rare_actions_are_in_the_menu(browser, base_url):
         pg.locator(".hd-more").click()
         m = [t.strip() for t in pg.locator(".menu > button:visible").all_inner_texts()]
         assert "Показ" in m and "Экспорт" in m and "Поделиться" not in m
-        assert pg.locator(".menu .theme-g").count() == (1 if view == "text" else 0)
+        assert pg.locator(".menu .theme-g").count() == 1   # этап 11.9: тема — у всего конспекта
         pg.keyboard.press("Escape")
     pg.evaluate("setView('text')")
     pg.locator(".hd-more").click()
@@ -693,6 +650,7 @@ def look_set(pg, name, v):
 def test_text_settings_live_cancel_and_save(browser, base_url):
     ctx, pg = opened(browser, base_url, RICH)
     is_ = lambda: pg.evaluate(LOOK_IS)
+    pg.evaluate(BIBLES)   # справа — слайды: переводы подгружаются и дописывают подпись
     doc, was = pg.evaluate("JSON.stringify(state.blocks)"), is_()
     look_open(pg)
     assert pg.locator(".look input").evaluate_all("a => a.map(i => [i.getAttribute('aria-label'), i.min, i.max, i.value])") == [
@@ -710,11 +668,14 @@ def test_text_settings_live_cancel_and_save(browser, base_url):
     assert [round(now[0] / was[0], 2), round(now[1] / was[1], 2), now[2]] == [1.5, 1.8, "1.5 1.2 2"] and pg.locator(".look").count() == 0
     pg.reload()
     pg.wait_for_selector(".ln[data-id=t1] .x")
+    pg.evaluate(BIBLES)
     assert is_() == now and pg.evaluate("JSON.stringify(state.blocks)") == doc
     look_open(pg)
     pg.locator(".look").get_by_role("button", name="Сбросить").click()
     pg.locator(".look").get_by_role("button", name="Сохранить").click()
     assert is_()[:2] == was[:2]
+    pg.set_viewport_size(NARROW)
+    pg.wait_for_selector(".topbar .seg")
     look_open(pg)
     pg.evaluate("setView('slides')")
     pg.wait_for_function("view === 'slides'")
@@ -773,34 +734,33 @@ def test_text_settings_on_phone(browser, base_url):
 
 
 @pytest.mark.parametrize("width", [1920, 1440, 1280])
-def test_sheet_and_slides_stand_side_by_side(browser, base_url, width):
+def test_film_sheet_slide_side_by_side(browser, base_url, width):
     ctx, pg = opened(browser, base_url, RICH)
     pg.set_viewport_size({"width": width, "height": 600})
-    at = lambda: pg.evaluate("['.paper', '.toc .it'].flatMap(q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.x), Math.round(r.right)]; })")
-    pg.wait_for_timeout(200)
+    at = lambda: pg.evaluate("['.cols>.film', '.cols>.scr', '.paper', '.cols>.sv'].flatMap(q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.x), Math.round(r.right)]; })")
+    pg.wait_for_timeout(300)
     was = at()
-    assert 0 < was[2] - was[1] < 50 and width - was[3] < 40   # слайды — вплотную к листу и до края окна
-    pg.locator(".tgl").click()
-    pg.wait_for_timeout(400)
-    assert at() == was   # список слева скрыт — лист на месте
-    assert set(pg.evaluate("[...document.querySelectorAll('.toc .lb')].map(e => Math.round(e.getBoundingClientRect().height))")) == {21}   # название — в одну строку
-    top = pg.evaluate("(() => { const t = document.querySelector('.toc'); t.scrollTop = 120; return t.querySelector('.pnh').getBoundingClientRect().bottom - t.getBoundingClientRect().top; })()")
-    assert top < 0   # «Слайды» уходят под шапку вместе со списком
+    assert was[0] == 0 and was[1] <= was[2] <= was[4] and was[5] <= was[3] <= was[6] and was[7] == width, was
+    mine(pg)
+    assert at() == was   # список — поверх, колонки на месте
+    pg.keyboard.press("Escape")
+    pg.get_by_role("button", name="Списком").click()
+    assert len(set(pg.evaluate("[...document.querySelectorAll('.film .st-name')].map(e => Math.round(e.getBoundingClientRect().height))"))) == 1   # название — в одну строку
     done(ctx, pg)
 
 
-def test_list_comes_to_the_slide_of_the_caret(browser, base_url):
+def test_film_comes_to_the_slide_of_the_caret(browser, base_url):
     ctx, pg = opened(browser, base_url, sermon(*[thesis("t%d" % i, "Мысль %d" % i, "Абзац") for i in range(40)]))
-    seen = "id => { const t = document.querySelector('.toc').getBoundingClientRect(), r = TX.items.get(id).firstChild.getBoundingClientRect(); return r.top >= t.top && r.bottom <= t.bottom; }"
+    seen = "id => { const t = document.querySelector('.film').getBoundingClientRect(), r = document.querySelector('.film .st[data-id=' + id + ']').getBoundingClientRect(); return r.top >= t.top - 1 && r.bottom <= t.bottom + 1; }"
     pg.evaluate("document.querySelector('.ln[data-id=t30]').scrollIntoView({ block:'center' })")
     assert not pg.evaluate(seen, "t30")
     pg.locator(".ln[data-id=t30] .x").click()
     pg.wait_for_function(seen, arg="t30")
     pg.wait_for_timeout(700)
-    pg.evaluate("document.querySelector('.toc').scrollTop = 0")   # список увели — тот же слайд снова выводится на вид
+    pg.evaluate("document.querySelector('.film').scrollTop = 0")   # ленту увели — другой слайд и снова этот выводят его на вид
     assert not pg.evaluate(seen, "t30")
-    pg.locator(".ln[data-id=t30] .x").click(position={"x": 3, "y": 12})
-    pg.wait_for_function(seen, arg="t30")
+    pg.locator(".ln[data-id=t31] .x").click()
+    pg.wait_for_function(seen, arg="t31")
     done(ctx, pg)
 
 
@@ -808,10 +768,10 @@ def test_list_comes_to_the_slide_of_the_caret(browser, base_url):
 def test_slide_does_not_jump_with_long_speech(browser, base_url, width):
     ctx, pg = opened(browser, base_url, sermon(thesis("a", "Коротко", "Абзац"), thesis("b", "Длинно", "<br><br>".join("Абзац %d" % i for i in range(60)))), viewport={"width": width, "height": 900})
     pg.evaluate("setView('slides')")
-    pg.wait_for_selector(".stage-view .sl")
-    look = "id => { selectBlock(id); const a = ['.stage-view', '.side', '.film'].flatMap(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.x, r.width]; }), s = document.querySelector('.stage'); return [a, s.scrollHeight > s.clientHeight]; }"
+    pg.wait_for_selector(".stage .sl")
+    look = "id => { selectBlock(id); const a = ['.stage .sl', '.side', '.film'].flatMap(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.x, r.width]; }); return a; }"
     a, b = pg.evaluate(look, "a"), pg.evaluate(look, "b")
-    assert b[1] and (width == 1920 or not a[1]) and a[0] == b[0], (a, b)
+    assert a == b, (a, b)   # длинный «текст к слайду» — только на листе: слайд и колонки на месте
     done(ctx, pg)
 
 
@@ -855,12 +815,15 @@ def test_other_sermon_saves_this_one(browser, base_url):
     db["x"] = record(sermon(thesis("z", "Чужая"), id="x", title="Чужая"), "b@x.pl")
     ctx, pg = opened(browser, base_url, None, sermons=db)
     pg.evaluate("navigate(sermonHash('d0'))")
-    pg.wait_for_selector(".mine a")
+    pg.wait_for_selector(".paper .rows")
+    mine(pg)
     assert pg.evaluate("[...document.querySelectorAll('.mine .lst b')].map(b => b.textContent)") == ["Проповедь %d" % i for i in (4, 3, 2, 1, 0)]   # только свои
+    pg.keyboard.press("Escape")
     pg.locator(".hd-act").click()
     pg.wait_for_function(EDIT)
     caret(pg, under(pg, "s0")[0]["id"], 7)
     pg.keyboard.type(" и ещё")
+    mine(pg)
     pg.locator(".mine a", has_text="Проповедь 2").click()
     pg.wait_for_function("state.id === 'd2' && TX.id === 'd2'")
     pg.wait_for_function("fakeCloud.db().sermons.d0.lock === null && fakeCloud.db().sermons.d0.blocks[0].speech === 'Текст 0 и ещё'")
@@ -872,7 +835,7 @@ def test_other_sermon_saves_this_one(browser, base_url):
 def test_quick_jumps_lose_nothing(browser, base_url):
     ctx, pg = opened(browser, base_url, None, sermons=many())
     pg.evaluate("navigate(sermonHash('d0'))")
-    pg.wait_for_selector(".mine a")
+    pg.wait_for_selector(".mine a", state="attached")   # список заполнен и тогда, когда закрыт
     for i in range(5):
         pg.evaluate("id => { location.hash = sermonHash(id); }", "d%d" % i)
         pg.wait_for_function("id => state.id === id && TX.id === id && ed.id === id", arg="d%d" % i)
@@ -892,11 +855,12 @@ def test_quick_jumps_lose_nothing(browser, base_url):
 def test_jump_without_network_keeps_the_draft(browser, base_url):
     ctx, pg = opened(browser, base_url, None, sermons=many(2))
     pg.evaluate("navigate(sermonHash('d0'))")
-    pg.wait_for_selector(".mine a")
+    pg.wait_for_selector(".paper .rows")
     pg.locator(".hd-act").click()
     pg.wait_for_function(EDIT)
     caret(pg, under(pg, "s0")[0]["id"], 7)
     pg.keyboard.type(" без сети")
+    mine(pg)
     pg.evaluate("localStorage.setItem('fake-offline', '1')")
     pg.locator(".mine a", has_text="Проповедь 1").click()
     pg.wait_for_timeout(500)
@@ -959,7 +923,7 @@ def test_speaker_has_the_same_look(browser, base_url, size, theme):
     calm = pg.evaluate("getComputedStyle(document.querySelector('.sc .box')).backgroundColor")
     pg.locator(".sc .v").click()
     pg.wait_for_function("c => getComputedStyle(document.querySelector('.sc .box')).backgroundColor !== c", arg=calm)
-    assert pg.locator(".toc .pen").count() == 0 and pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
     clean(pg)
     ctx.close()
 
@@ -969,7 +933,7 @@ def test_speaker_has_the_same_look(browser, base_url, size, theme):
 @pytest.mark.parametrize("theme", ["light", "dark"])
 def test_phone_has_only_the_sheet(browser, base_url, theme):
     ctx, pg = opened(browser, base_url, RICH, color_scheme=theme, **IPHONE)
-    assert pg.locator(".toc").is_hidden() and pg.locator(".mine").is_hidden() and pg.evaluate("document.documentElement.scrollWidth") == 390
+    assert pg.locator(".film").count() == 0 and pg.locator(".mine").is_hidden() and pg.evaluate("document.documentElement.scrollWidth") == 390
     b = [pg.locator(".topbar " + s).bounding_box() for s in (".hd-back", ".hd-title", ".hd-more", ".stdrop", ".hist", ".hd-act")]
     assert all(x["x"] >= 0 and x["x"] + x["width"] <= 390 for x in b) and b[0]["y"] < 40 < b[3]["y"] and all(not (p["x"] < q["x"] + q["width"] and q["x"] < p["x"] + p["width"]) for p, q in ((b[3], b[4]), (b[4], b[5])))
     pg.locator(".ln[data-id=t1] .x").tap()
@@ -986,13 +950,12 @@ def test_phone_has_only_the_sheet(browser, base_url, theme):
 
 def test_hundred_slides_are_quick(browser, base_url):
     ctx, pg = opened(browser, base_url, sermon(*[thesis("t%d" % i, "Мысль %d" % i, "<br><br>".join("Абзац %d. " % k + "Слово за словом. " * 6 for k in range(2))) for i in range(100)]))
-    assert pg.evaluate("OL_EDITOR.doc().rows.length") == 300 and pg.locator(".toc .it").count() == 100
-    pg.get_by_role("button", name="Развернуть все превью").click()
-    pg.wait_for_selector(".toc .sl")
+    assert pg.evaluate("OL_EDITOR.doc().rows.length") == 300
+    pg.wait_for_function("document.querySelectorAll('.film .st .sl').length === 100")
     pg.wait_for_timeout(500)
-    assert 2 < pg.locator(".toc .sl").count() < 20   # рисуются только близкие
     caret(pg, under(pg, "t50")[0]["id"], 5)
     t = pg.evaluate("""async () => { const a = []; for (let i = 0; i < 40; i++){ const t = performance.now(); document.execCommand('insertText', false, 'ж'); document.body.offsetHeight; a.push(performance.now() - t); await new Promise(r => requestAnimationFrame(r)); } a.sort((x, y) => x - y); return a[30]; }""")
+    print("набор на 100 слайдах, мс на знак (перцентиль 75): %.1f" % t)
     assert t < 60, t
     assert pg.evaluate("blockById('t50').speech.includes('жжжжж')")
     done(ctx, pg)

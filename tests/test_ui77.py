@@ -20,8 +20,11 @@ def long_sermon(n=14, **kw):
     return r
 
 
-def sermon_page(browser, base_url, motion=False, sermon=None, edit=True):
-    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": sermon or long_sermon()}, **(MOVE if motion else {}))
+NARROW = {"viewport": {"width": 900, "height": 900}}   # вкладки «Текст» и «Слайды» — только в узком окне (этап 11.9)
+
+
+def sermon_page(browser, base_url, motion=False, sermon=None, edit=True, **kw):
+    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": sermon or long_sermon()}, **(MOVE if motion else {}), **kw)
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
     page.wait_for_selector(".film .st")
@@ -228,7 +231,7 @@ def test_stage_arrows_and_alt_keys_keep_selected_visible(browser, base_url):
 
 
 def test_from_text_view_slide_is_visible_near_middle(browser, base_url):
-    ctx, page = sermon_page(browser, base_url, edit=False)
+    ctx, page = sermon_page(browser, base_url, edit=False, **NARROW)
     page.locator(".seg button", has_text="Текст").click()
     page.wait_for_selector(".paper .ln[data-id='t12']")
     page.locator(".paper .ln[data-id='t12']").scroll_into_view_if_needed()
@@ -244,7 +247,7 @@ def test_from_text_view_slide_is_visible_near_middle(browser, base_url):
 # ---------- переходы ----------
 
 def test_open_sermon_slides_in_and_back_slides_out(browser, base_url):
-    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": long_sermon()}, **MOVE)
+    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": long_sermon()}, **MOVE, **NARROW)
     page.wait_for_selector(".scard", timeout=8000)
     page.wait_for_function("!document.querySelector('.gate-ghost')")   # заставка входа уже растворилась
     page.evaluate("""() => { window.__anims = []; const o = Element.prototype.animate;

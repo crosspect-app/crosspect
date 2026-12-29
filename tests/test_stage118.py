@@ -293,23 +293,12 @@ def test_roles_on_computer(browser, base_url, email):
     big = {"viewport": {"width": 1440, "height": 900}}
     ctx, pg = as_role(browser, base_url, email, big)
     speaker = email == "sp@x.pl"
-    assert pg.locator(".seg button").all_inner_texts() == ([] if speaker else ["Текст", "Слайды"])
-    assert pg.locator(".toc .go").count() == 2 and pg.locator(".toc .pen").count() == (0 if speaker else 2)
-    # превью видит и проповедник, но «Слайды» оно ему не открывает
-    pg.locator(".toc .pv").nth(1).click()
-    pg.wait_for_selector(".toc .pvw .sl")
-    pg.locator(".toc .pvw").click()
+    # этап 11.9: три колонки видят все — вкладок нет, в ленте оба слайда
+    assert pg.locator(".seg button").count() == 0
+    assert pg.locator(".film .st").count() == 2 and pg.locator(".paper").is_visible() and pg.locator(".stage .sl").is_visible()
     if speaker:
-        assert pg.evaluate("[view, document.querySelector('.toc .pvw').tagName]") == ["text", "DIV"]
-        pg.evaluate("navigate(sermonHash('s-mine', 'slides'))")
-        pg.wait_for_timeout(200)
-        assert pg.evaluate("view") == "text" and pg.locator(".film").count() == 0
         pg.keyboard.press("F5")
         assert pg.locator(".show-root, .show").count() == 0
-    else:
-        pg.wait_for_selector(".film")
-        pg.locator(".seg button", has_text="Текст").click()
-        pg.wait_for_selector(".paper")
     pg.locator(".hd-more").click()
     menu = pg.locator(".menu").inner_text()
     assert [x in menu for x in ("Показ", "Экспорт", "Сделать копию", "Тема", "Настройки текста")] == [not speaker, not speaker, True, True, True]
@@ -553,14 +542,11 @@ def test_phone_header_is_level(browser, base_url):
 
 
 def test_slides_have_the_same_numbers_everywhere(browser, base_url):
-    """Вторая заставка — с обычным номером: и в оглавлении «Текста», и в «Слайдах», и у оператора"""
+    """Вторая заставка — с обычным номером: и в ленте, и у оператора"""
     from test_stage116 import opened, sermon, thesis
     ctx, pg = opened(browser, base_url, sermon({"id": "s1", "type": "splash"}, thesis("t1", "Мысль"), {"id": "s2", "type": "splash"}, {"id": "q1", "type": "quote", "text": "Слова"}))
-    pg.wait_for_function("document.querySelectorAll('.toc .go i').length === 4")
-    toc = pg.locator(".toc .go i").all_inner_texts()
-    assert toc == ["1", "2", "3", "4"]
-    op = pg.evaluate("opSnapshot(state).blocks.filter(b => b.n).map(b => String(b.n))")
-    pg.evaluate("setView('slides')")
-    pg.wait_for_selector(".film .st")
-    assert pg.locator(".film .st .st-n").all_inner_texts() == toc == op
+    pg.wait_for_function("document.querySelectorAll('.film .st .st-n').length === 4")
+    film = pg.locator(".film .st .st-n").all_inner_texts()
+    assert film == ["1", "2", "3", "4"]
+    assert pg.evaluate("opSnapshot(state).blocks.filter(b => b.n).map(b => String(b.n))") == film
     done(ctx, pg)

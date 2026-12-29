@@ -77,17 +77,16 @@ def test_splash_size_is_one_per_sermon(browser, base_url):
     page.wait_for_timeout(300)
     px = "parseFloat(document.querySelector('.film .st[data-id=\"%s\"] .sl-sp-title').style.fontSize)"
     before1, before4 = page.evaluate(px % "b1"), page.evaluate(px % "b4")
-    step = page.locator(".side .step").first
-    assert step.locator("span").inner_text() == "100%"
-    for _ in range(3):
-        step.get_by_role("button", name="Мельче на 1%").click()
-    assert page.evaluate("state.settings.splash") == 97
+    step = page.locator(".under .spl-title .ub-st")   # размер названия — под слайдом (этап 11.9), шаг 5
+    assert step.locator(".ub-v").inner_text() == "100 %"
+    step.get_by_role("button", name="Размер названия: меньше").click()
+    assert page.evaluate("state.settings.splash") == 95
     page.wait_for_timeout(400)
     assert page.evaluate(px % "b1") < before1 and page.evaluate(px % "b4") < before4   # меняются все заставки проповеди
     page.evaluate("selectBlock('b4')")
-    assert page.locator(".side .step span").first.inner_text() == "97%"
+    assert page.locator(".under .spl-title .ub-v").inner_text() == "95 %"
     page.keyboard.press("Control+s")
-    page.wait_for_function("fakeCloud.db().sermons.s1.settings.splash === 97")
+    page.wait_for_function("fakeCloud.db().sermons.s1.settings.splash === 95")
     # старый файл без размера — 100%; размер не выходит за диапазон из настроек
     assert page.evaluate("normalize({ blocks:[] }).settings.splash") is None
     assert page.evaluate("normalize({ blocks:[], settings:{ splash:120 } }).settings.splash") == 120
@@ -169,43 +168,32 @@ def test_format_bar_sits_above_the_field(page):
     assert page.evaluate("document.querySelector('.side .fmtbar').nextElementSibling === document.querySelector('.side .bbody .rich')")
     fb, rb = bar.bounding_box(), rich.bounding_box()
     assert fb["y"] + fb["height"] <= rb["y"] + 1   # над полем, а не под слайдом
-    # «Текст к слайду» — панель в его заголовке
-    page.locator(".speech .rich").click()
-    page.wait_for_timeout(50)
-    assert page.locator(".fmtbar.on").count() == 1 and page.locator(".speech-head .fmtbar.on").is_visible()
-    # фокус ушёл из полей — панели приглушены
-    page.locator(".stage-bar .cap").click()
+    # курсор ушёл на лист — панель поля справа приглушена
+    page.locator(".paper .rows .x").first.click()
     page.wait_for_timeout(100)
-    assert page.locator(".fmtbar.on").count() == 0 and bar.is_visible()
+    assert page.locator(".side .fmtbar.on").count() == 0 and bar.is_visible()
     assert not page.errors, page.errors
 
 
-# ---------- раскладка панелей ----------
+# ---------- ширина колонок ----------
 
-def test_panels_resize_swap_saved_in_cloud(browser, base_url):
+def test_columns_resize_saved_in_cloud(browser, base_url):
     ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": three_slides()})
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
-    page.wait_for_selector(".sv.lay .sv-resize")
-    film_w = page.evaluate("filmEl.getBoundingClientRect().width")
-    hd = page.locator(".sv-resize[data-i='0']").bounding_box()
+    page.wait_for_selector(".cols.tri .sv-resize[data-k=film]")
+    film = "document.querySelector('.cols>.film').getBoundingClientRect().width"
+    film_w = page.evaluate(film)
+    hd = page.locator(".sv-resize[data-k=film]").bounding_box()
     x, y = hd["x"] + hd["width"] / 2, hd["y"] + 200
     page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x + 60, y, steps=5); page.mouse.up()
-    assert abs(page.evaluate("filmEl.getBoundingClientRect().width") - (film_w + 60)) <= 2
-    # этап 7.8: в облаке — доля ширины экрана «Слайды», а не пиксели
-    page.wait_for_function("(() => { const p = fakeCloud.db().prefs && fakeCloud.db().prefs['admin@x.pl']; return p && p.v === 3 && Math.abs(p.film * document.querySelector('.sv').clientWidth - %d) <= 2; })()" % round(film_w + 60), timeout=5000)
-    # поменять местами ленту и боковую панель: перетащить за заголовок
-    head = page.locator(".side .side-head").bounding_box()
-    tx = page.locator(".film").bounding_box()
-    page.mouse.move(head["x"] + 10, head["y"] + 5); page.mouse.down()
-    page.mouse.move(tx["x"] + 40, tx["y"] + 300, steps=8); page.mouse.up()
-    assert page.evaluate("layout.order") == ["side", "stage", "film"]
-    assert page.evaluate("sideEl.getBoundingClientRect().left < stageEl.getBoundingClientRect().left && stageEl.getBoundingClientRect().left < filmEl.getBoundingClientRect().left")
-    page.wait_for_function("fakeCloud.db().prefs['admin@x.pl'].order && fakeCloud.db().prefs['admin@x.pl'].order[0] === 'side'", timeout=5000)
+    assert abs(page.evaluate(film) - (film_w + 60)) <= 2
+    # этап 7.8: в облаке — доля ширины экрана, а не пиксели
+    page.wait_for_function("(() => { const p = fakeCloud.db().prefs && fakeCloud.db().prefs['admin@x.pl']; return p && p.v === 4 && Math.abs(p.film * document.querySelector('.cols').clientWidth - %d) <= 2; })()" % round(film_w + 60), timeout=5000)
     # «Сбросить настройки экрана» — как было
     assert "Сбросить настройки экрана" in menu_items(page)
     page.evaluate("resetLayout()")
-    assert page.evaluate("layout.order") is None and page.evaluate("curOrder()") == ["film", "stage", "side"]   # своего порядка нет: порядок пространства
+    assert abs(page.evaluate(film) - film_w) <= 2
     page.wait_for_function("JSON.stringify(fakeCloud.db().prefs['admin@x.pl']) === '{}'")
     assert not page.errors, page.errors
     ctx.close()
@@ -213,23 +201,23 @@ def test_panels_resize_swap_saved_in_cloud(browser, base_url):
 
 def test_layout_comes_from_cloud_on_other_computer(browser, base_url):
     ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": three_slides()})
-    page.evaluate("() => { const db = fakeCloud.db(); db.prefs = { 'admin@x.pl':{ order:['stage', 'film', 'side'], film:260, side:360 } }; fakeCloud.put(db); localStorage.removeItem('swp-layout'); }")
+    page.evaluate("() => { const db = fakeCloud.db(); db.prefs = { 'admin@x.pl':{ v:4, film:0.2, paper:0.4, nav:'list' } }; fakeCloud.put(db); localStorage.removeItem('swp-layout'); }")
     page.reload()
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
-    page.wait_for_function("layout.order[0] === 'stage'")
-    page.wait_for_selector(".sv.lay")
-    # запись в пикселях (до этапа 7.8) — пересчитана от экрана 1900 px в долю
-    sv = page.evaluate("document.querySelector('.sv').clientWidth")
-    assert abs(page.evaluate("filmEl.getBoundingClientRect().width") - round(260 / 1900 * sv)) <= 2
-    assert page.evaluate("stageEl.getBoundingClientRect().left < filmEl.getBoundingClientRect().left")
+    page.wait_for_function("layout.nav === 'list'")
+    page.wait_for_selector(".cols.tri")
+    w = page.evaluate("document.querySelector('.cols').clientWidth")
+    assert abs(page.evaluate("document.querySelector('.cols>.film').getBoundingClientRect().width") - round(0.2 * w)) <= 2
+    # записи прежних панелей (до 11.9) не действуют
+    assert page.evaluate("normLayout({ v:3, order:['stage', 'film', 'side'], film:0.25, side:0.3 }).film === normLayout(null).film")
     ctx.close()
 
 
 def test_layout_keeps_proportions_on_any_screen(browser, base_url):
-    """Этап 7.8: доли ширины — на большом и на маленьком экране пропорции те же; слайду — не меньше трети"""
+    """Этап 7.8: доли ширины — на большом и на маленьком экране пропорции те же; слайду — не меньше 380 px"""
     ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": three_slides()})
-    page.evaluate("() => { const db = fakeCloud.db(); db.prefs = { 'admin@x.pl':{ v:3, order:['film', 'side', 'stage'], film:0.12, side:0.3 } }; fakeCloud.put(db); localStorage.removeItem('swp-layout'); }")
+    page.evaluate("() => { const db = fakeCloud.db(); db.prefs = { 'admin@x.pl':{ v:4, film:0.18, paper:0.4 } }; fakeCloud.put(db); localStorage.removeItem('swp-layout'); }")
     shares = []
     for w in (1900, 1280):
         page.set_viewport_size({"width": w, "height": 900})
@@ -237,16 +225,15 @@ def test_layout_keeps_proportions_on_any_screen(browser, base_url):
         page.reload()
         page.wait_for_selector(".scard")
         open_sermon(page, "s1")
-        page.wait_for_selector(".sv.lay")
-        r = page.evaluate("(() => { const t = document.querySelector('.sv').clientWidth; return [filmEl.getBoundingClientRect().width / t, sideEl.getBoundingClientRect().width / t, stageEl.getBoundingClientRect().width / t]; })()")
-        shares.append(r)
-    assert abs(shares[0][1] - shares[1][1]) < 0.02 and abs(shares[0][0] - shares[1][0]) < 0.02, shares   # боковая панель — та же доля
-    # очень широкая боковая панель на маленьком экране: слайду всё равно не меньше трети
-    page.evaluate("setLayout({ v:3, order:['film', 'side', 'stage'], film:0.25, side:0.45 })")
+        page.wait_for_function("layout.film === 0.18")
+        page.wait_for_selector(".cols.tri")
+        shares.append(page.evaluate("(() => { const t = document.querySelector('.cols').clientWidth; return ['.film', '.paper'].map(s => document.querySelector('.cols ' + s).clientWidth / t); })()"))
+    assert abs(shares[0][0] - shares[1][0]) < 0.02 and abs(shares[0][1] - shares[1][1]) < 0.02, shares
+    # очень широкие колонки на маленьком экране: слайду всё равно хватает места
+    page.evaluate("setLayout({ v:4, film:0.25, paper:0.62 })")
     page.set_viewport_size({"width": 1200, "height": 900})
     page.wait_for_timeout(200)
-    t = page.evaluate("document.querySelector('.sv').clientWidth")
-    assert page.evaluate("stageEl.getBoundingClientRect().width") >= t / 3 - 2
+    assert page.evaluate("document.querySelector('.cols>.sv').getBoundingClientRect().width") >= 378
     ctx.close()
 
 
@@ -255,7 +242,7 @@ def test_narrow_screen_keeps_old_layout(browser, base_url):
     page.set_viewport_size({"width": 700, "height": 900})
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
-    assert not page.locator(".sv.lay").count() and not page.locator(".sv-resize").count()
+    assert not page.locator(".cols.tri").count() and not page.locator(".sv-resize").count()
     assert "Сбросить настройки экрана" not in menu_items(page)
     ctx.close()
 
@@ -266,7 +253,7 @@ def test_undo_redo_slide_actions(browser, base_url):
     ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": three_slides()})
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
-    assert not page.locator(".hist").count()   # в просмотре кнопок нет
+    assert not page.locator(".hist-undo").is_visible()   # в просмотре кнопок нет
     start_edit(page)
     undo_b, redo_b = page.locator(".hist-undo"), page.locator(".hist-redo")
     assert undo_b.is_disabled() and redo_b.is_disabled()   # отменять нечего
