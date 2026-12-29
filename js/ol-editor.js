@@ -1142,14 +1142,14 @@ const OL_EDITOR = (() => {
   function update(doc, c){
     if (!R) return;
     if (comp){ later = doc; return; }
-    const a = document.activeElement, here = !!c || D.contains(a), wide = !c && a === R && !getSelection().isCollapsed; if (!c && a === R) caretSync(); c = c || car;   // выделено несколько букв — выделение не трогаем
+    const a = document.activeElement, here = !!c || D.contains(a), inR = !c && (a === R || !!yAt(a)), wide = inR && !getSelection().isCollapsed; if (inR) caretSync(); c = c || car;   // выделено несколько букв — выделение не трогаем
     const wip = bar.ed && row(bar.ed), p = c && spot(c.id), q = W.getBoundingClientRect(), near = !p || (p.bottom > q.top && p.top < q.bottom);   // отлистнули — лист остаётся где был
     o = doc; hist = []; redoS = []; c = live(c);
     if (wip && olNoPlace(wip)) setRows(rows().map(r => r.id === wip.id && r.type === 'text' && !r.text ? wip : r));   // здесь как раз выбирают место: в облаке это пока пустая строка
     grp = null; saved = null;
     if (bar.ed && !(row(bar.ed) && row(bar.ed).type === 'scripture')) bar.stop();
     draw(true); if (mine && !ctx.bible) bar.fillAll(); tellHist(); paintWho();
-    if (wide && document.activeElement === R && !getSelection().isCollapsed){ caretSync(); return; }
+    if (wide && document.activeElement === a && !getSelection().isCollapsed){ caretSync(); return; }
     if (mine && here && c && !bar.ed && (c.id === 't' || row(c.id))) focus(c.id, posOf(c), !near);
   }
   function close(){
