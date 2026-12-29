@@ -1145,7 +1145,7 @@ const OL_EDITOR = (() => {
     grp = null; saved = null;
     if (bar.ed && !(row(bar.ed) && row(bar.ed).type === 'scripture')) bar.stop();
     draw(true); if (mine && !ctx.bible) bar.fillAll(); tellHist(); paintWho();
-    if (wide && document.activeElement === R && !getSelection().isCollapsed) return;
+    if (wide && document.activeElement === R && !getSelection().isCollapsed){ caretSync(); return; }
     if (mine && here && c && !bar.ed && (c.id === 't' || row(c.id))) focus(c.id, posOf(c), !near);
   }
   function close(){
