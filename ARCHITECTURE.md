@@ -25,7 +25,7 @@
 - Шрифты — свои, `fonts/` и `css/fonts.css`: Unbounded (толщина 200–900), Inter, Noto Sans Hebrew.
 - Тексты Библии — XML (Beblia или Zefania), свои копии в `data/bibles/`, грузятся по требованию.
 - Настройки — [`data/config.json`](data/config.json) из этого репозитория (`CONFIG_URL_DEFAULT`, ссылку сменить нельзя): переводы; последняя копия кешируется в localStorage; при недоступности — встроенные списки. **Настройки слайдов** (поля, шрифты, размеры, расстояния, лимиты, вид стихов, фон) — общие для пространства, в облаке (`spaces/{s}/config/slides`), см. `docs/arch/cloud-form.md`, «Настройки слайдов».
-- Экраны: выбор (`#`), конспекты (`#list`), проповедь (`#s=<id>`, «Текст» — `&v=text`). «Назад» и перезагрузка возвращают туда же. Тёмные — главная и «Слайды», светлый — «Текст» (`body.light`).
+- Экраны: выбор (`#`), конспекты (`#list`), конспект (`#s=<id>`). «Назад» и перезагрузка возвращают туда же. Главная тёмная, конспект — по теме.
 - Хранение (с этапа 8 — только облако): проповеди — в Firestore; у каждой открытой проповеди есть ещё черновик в localStorage (`swp-sermon:<id>`, `swp-sermon:last` — последняя): там ждут несохранённые правки. «⋯ → Скачать файл» — копия `.json` на компьютер; открыть файл в форме нельзя. Последнее пространство — `swp-space`, копия его настроек слайдов — `swp-slides-cache:<id>`.
 
 ## Модель проповеди
@@ -39,7 +39,7 @@ state = { app:'swp-sermon', v:2, id, createdAt, updatedAt, savedAt,
 - `scripture`: (вид стихов — общий, в настройках слайдов) `items:[ {kind:'scripture', lang, book, chapter, sel, verses:[{num,text,orig}], ref, translation} | {kind:'scripture', manual:true, mBook, mChapter, mVerses, translation, verses:[{num,text}]} | {kind:'text', html, align, scale} | {kind:'line'} ]`; `split` — отрывок (`js/passage.js`)
 - `thesis`: `name, nameAuto, valign, parts:[ {kind:'text', html, align, scale, frame} | {kind:'line'} ]`; `text` — склейка частей (для названия и старых версий)
 - `quote`: `text, first, last, caption, scale, half, halfW, frame, photo` (10.5: имя и фамилия вместо `author`, `quoteAuthor(b)`; `photo` (id из `bankPhotos`; 10.5.3: `crop`, `rot`, `outline`, `round`) — `js/photos.js`; `half`: `full` / `left` / `right`, `data-half` на `.sl-box` и `.sl-author`)
-- `image`: `name, mode('ask'|'upload'), desc, layers` (слои 10.9.2 — `normPicLayers`, `js/slideimages.js`); `video`: `name, mode('link'|'send'), url, from, to, desc`; `free`: `name, desc`
+- `image`: `name, mode('ask'|'upload'), desc, layers` (слои 10.9.2 — `normPicLayers`, `js/slideimages.js`); `video`: `url, desc, at` (не слайд); `free` из старых файлов → `image`
 - `note`: `text` (не слайд: без номера, `done`, `todo`, `speech`)
 
 Старые поля `settings` (`minScale`, `limitThesis`, `limitQuote`) и вид стихов у слайдов Писания `normalize` убирает (7.1).
