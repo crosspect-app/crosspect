@@ -266,7 +266,7 @@ function showMake(u){
   const wrap = h('div', { class:'show-slide' });
   wrap._u = u;
   if (slideDrawn(u)){ wrap._sl = slideEl(u); wrap.append(wrap._sl); }   // и слайд с загруженной картинкой (этап 10.9.1)
-  else wrap.append(stageVisual(u, slideNums()[u.id]));
+  else wrap.append(stageVisual(u, slideNums()[u.id], true));
   SHOW.view.append(wrap);
   showSize(wrap);
   return wrap;

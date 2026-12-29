@@ -78,6 +78,7 @@ def test_typo_short_words_by_language(page):
 
 
 def test_field_lang_follows_scripture_translation_or_sermon_language(page):
+    page.set_viewport_size({"width": 940, "height": 900})   # поле «Текст к слайду» — в узком окне (этап 11.9)
     start_blank(page)
     r = page.evaluate("""() => {
       const sc = (lang) => ({ type:'scripture', items:[{ kind:'scripture', manual:false, lang }] });
@@ -164,6 +165,7 @@ def test_past_sermons_are_muted_in_list(browser, base_url):
 
 
 def test_text_view_opens_without_slide_names_but_exports_need_them(page, sermon):
+    page.set_viewport_size({"width": 940, "height": 900})   # вкладки — только в узком окне (этап 11.9)
     open_sermon(page, sermon)
     page.evaluate("state.blocks.push(newBlock('image'))")   # слайд без названия
     page.evaluate("setView('text')")
@@ -262,6 +264,7 @@ def test_find_in_view_mode_has_no_replace(browser, base_url, sermon):
 
 
 def test_ctrl_f_in_text_view_is_left_to_browser(page, sermon):
+    page.set_viewport_size({"width": 940, "height": 900})   # отдельный «Текст» — только в узком окне (этап 11.9)
     open_sermon(page, sermon)
     page.evaluate("setView('text')")
     page.wait_for_selector(".paper .rows")

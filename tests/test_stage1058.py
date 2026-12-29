@@ -18,7 +18,7 @@ def opened(browser, base_url):
 
 def test_each_tab_shows_only_its_blocks(browser, base_url):
     ctx, page = opened(browser, base_url)
-    assert page.evaluate(CAPS) == ["Шрифты", "Поля и название слайда", "Фон", "Расположение панелей на экране «Слайды»"]
+    assert page.evaluate(CAPS) == ["Шрифты", "Поля и название слайда", "Фон"]
     for tab, caps in (("Заставка", ["Название проповеди", "Нижняя строка: имя и дата"]),
                       ("Писание", ["Текст стихов", "Блок «Текст»", "Как стоят стихи"]),
                       ("Тезис", ["Текст"]), ("Цитата", ["Текст"])):

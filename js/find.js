@@ -4,7 +4,7 @@
    Ctrl+F на экране «Слайды» открывает строку поиска по всему конспекту: тексты слайдов, текст к слайду, названия, описания, заметки.
    Совпадение — переход к слайду и подсветка в поле (CSS Custom Highlight, если браузер умеет). «Заменить» и «Заменить все» — только в правке;
    «Заменить все» — один шаг отмены (history.js). В оформленных полях ищется внутри одного оформления: «Бог <b>любит</b>» целиком не найдётся.
-   Неразрывный пробел ищется как обычный. В виде «Текст» Ctrl+F работает как в браузере. */
+   Неразрывный пробел ищется как обычный. Ленты слайдов на экране нет (вкладка «Текст», телефон) — Ctrl+F работает как в браузере. */
 const FIND = { q:'', rep:'', cs:false, hits:[], cur:-1, bar:null };
 
 /* Поля слайда, в которых ищем: key — как у поля в форме (data-key), html — оформленный текст или простая строка */
@@ -90,12 +90,32 @@ function findShow(hit){
     const tg = mainEl_.querySelector('.speech-head .btn'); if (tg) tg.click();
   }
   const el = mainEl_.querySelector('[data-key="' + hit.fd.key + '"]');
+  if (txOn()) findSheet(hit);
   if (!el){ return; }
   el.scrollIntoView({ block:'nearest', inline:'nearest' });
   if (!hit.fd.html || !(window.CSS && CSS.highlights && window.Highlight)) return;
   const tn = findTextNodes(el)[hit.ni]; if (!tn || tn.nodeValue.length < hit.at + hit.len) return;
   const r = document.createRange(); r.setStart(tn, hit.at); r.setEnd(tn, hit.at + hit.len);
   try { CSS.highlights.set('fr-cur', new Highlight(r)); } catch(e){}
+}
+/* То же место на листе: номер совпадения среди совпадений этого слайда — в его строке или в тексте под ней */
+function findSheet(hit){
+  const say = h => h.fd.label === 'Текст к слайду', node = OL_EDITOR.node(hit.id); if (!node) return;
+  const k = FIND.hits.filter(h => h.id === hit.id && say(h) === say(hit) && ordLess(h.ord, hit.ord)).length, box = [];
+  const own = n => n && srcId(n.dataset.id) === hit.id;
+  if (!say(hit)) for (let n = node; own(n); n = n.nextElementSibling) box.push(n);
+  else for (let n = node.nextElementSibling; n && (own(n) || n.classList.contains('t') || n.classList.contains('nt')); n = n.nextElementSibling) if (n.classList.contains('t')) box.push(n);
+  const re = findRe(); let i = 0;
+  for (const n of box) for (const tn of findTextNodes(n)){
+    re.lastIndex = 0; let m;
+    while ((m = re.exec(tn.nodeValue))){
+      if (i++ < k){ if (!m[0].length) re.lastIndex++; continue; }
+      const r = document.createRange(); r.setStart(tn, m.index); r.setEnd(tn, m.index + m[0].length);
+      const a = r.getBoundingClientRect(), b = TX.scr.getBoundingClientRect(); if (a.top < b.top + 20 || a.bottom > b.bottom - 20) TX.scr.scrollTop += a.top - b.top - b.height / 3;
+      if (window.CSS && CSS.highlights && window.Highlight) CSS.highlights.set('fr-cur', new Highlight(r));
+      return;
+    }
+  }
 }
 function findGo(i){
   const n = FIND.hits.length;
@@ -154,7 +174,7 @@ function findReplaceAll(){
 }
 
 /* ----- Строка поиска ----- */
-const findAvail = () => screen === 'sermon' && view === 'slides' && !!state && state.blocks.length > 0;
+const findAvail = () => screen === 'sermon' && inSlides() && !!state && state.blocks.length > 0;
 function findBuild(){
   const q = h('input', { class:'input fb-q', type:'search', placeholder:'Найти в конспекте', 'aria-label':'Найти', autocomplete:'off', spellcheck:'false', value:FIND.q });
   const rep = h('input', { class:'input fb-r', placeholder:'Заменить на', 'aria-label':'Заменить на', autocomplete:'off', spellcheck:'false', value:FIND.rep });

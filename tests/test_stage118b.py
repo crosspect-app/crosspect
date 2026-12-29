@@ -54,8 +54,8 @@ def test_every_part_is_edited(browser, base_url, size):
     assert pg.evaluate("blockById('t2').text") == "Благодарность всегда<br>полЫ<br>ожительная эмоция,<br>которую <b>даёт</b> внимание" and ok(pg)
     if size is WEB:
         pg.wait_for_timeout(250)
-        assert pg.locator(".toc .lb").all_inner_texts() == ["Заставка", "Благодарность всегда"]
-        # видно в «Слайдах», а правка оттуда — на листе
+        assert "благодарность всегда" in pg.locator(".film .st[data-id=t2] .sl-inner").inner_text().replace("\xa0", " ").lower()   # лента (этап 11.9)
+        # видно на слайде, а правка модели мимо листа — на листе
         pg.evaluate("setView('slides'); selectBlock('t2')")
         assert "Благодарность всегда" in pg.locator(".stage .sl").first.inner_text().replace("\xa0", " ") or "БЛАГОДАРНОСТЬ ВСЕГДА" in pg.locator(".stage .sl").first.inner_text()
         pg.evaluate("() => { const b = blockById('t2'); b.parts[2].html = 'Из «Слайдов»'; syncThesisText(b); b.name = autoName(b.text); change(); setView('text'); }")
@@ -88,7 +88,7 @@ def test_format_and_keys_between_parts(browser, base_url):
     put(pg, 0, 0, 13)
     pg.keyboard.press("Delete")   # пустая часть остаётся
     assert shape(pg) == ["", "—", B["html"]]
-    pg.wait_for_function("document.querySelectorAll('.toc .lb')[1].textContent.startsWith('положительная эмоция')")
+    pg.wait_for_function("!/благодар/i.test(document.querySelector('.film .st[data-id=t2] .sl-inner').textContent)")
     pg.keyboard.press("Control+z")
     assert fields(pg)[0] == "Благодарность" and ok(pg)
     done(ctx, pg)
@@ -108,8 +108,7 @@ def test_three_dashes_make_a_line(browser, base_url, size, dash):
     pg.keyboard.type("Вторая - с дефисом --- внутри")
     assert shape(pg, "t1") == ["Мысль", "—", "Вторая - с дефисом --- внутри"] and ok(pg)
     if size is WEB and dash == "---":   # та же «Линия», что в «Слайдах», и на превью
-        pg.locator(".toc .pv").nth(1).click()
-        pg.wait_for_selector(".toc .pvw .sl-hr")
+        pg.wait_for_selector(".film .st[data-id=t1] .sl-hr", state="attached")
     for _ in range(2):
         pg.evaluate("undo()")
     assert shape(pg, "t1") == ["Мысль<br>" + dash]   # отмена после линии возвращает дефисы

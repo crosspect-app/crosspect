@@ -68,6 +68,7 @@ def test_cloud_roundtrip_keeps_model(page, sermon):
 
 
 def test_new_blocks_have_speech_and_no_todo(page):
+    page.set_viewport_size({"width": 940, "height": 900})   # поле «Текст к слайду» — в узком окне; на широком пишут на листе (этап 11.9)
     start_blank(page)
     page.evaluate("['splash', 'scripture', 'image', 'video', 'free', 'note'].forEach((t, i) => addBlock(t, i))")
     bs = page.evaluate("state.blocks.map(b => [b.type, b.todo, b.speech])")
@@ -82,6 +83,7 @@ def test_new_blocks_have_speech_and_no_todo(page):
 
 
 def test_speech_typing_counts_words(page):
+    page.set_viewport_size({"width": 940, "height": 900})   # поле со счётчиком слов — только в узком окне (этап 11.9)
     start_blank(page)
     page.evaluate("addBlock('thesis', 0)")
     box = page.locator(".stage .speech .rich")

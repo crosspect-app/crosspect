@@ -1,55 +1,47 @@
 'use strict';
 
-/* ========= Стол вокруг листа (этапы 11.5, 11.6) =========
-   На компьютере лист лежит на сером фоне: слева свои документы, справа «Слайды». Образец — docs/mockups/11/layout, вариант 4, и docs/mockups/11/unified.
-   Данные ему отдаёт вкладка «Текст» (js/texttab.js):
+/* ========= Стол вокруг листа (этапы 11.5, 11.6, 11.9) =========
+   На компьютере лист лежит на сером фоне. С 11.9 — три колонки: слева слайды (лента slides.js), посередине лист, справа выбранный слайд
+   и его меню. Образец — docs/mockups/11/three. Данные ему отдаёт texttab.js:
      OL_PANELS.use({ words: [заголовок, «скрыть», «показать», «новый»], add(),
-                     list() → [{ k, href, title, day, st, stText, on }], sig() → строка: поменялась — список слева перерисовать,
+                     list() → [{ k, href, title, day, st, stText, on }], sig() → строка: поменялась — список конспектов перерисовать,
                      rows() → строки листа или null, mark(id) — выбран слайд,
-                     aside — правая колонка (узел), draw() — обновить её })
-     OL_PANELS.cols(main)     сетка с панелями вокруг <main class="scr">; при смене документа меняется только лист
-     OL_PANELS.fit()          сколько колонок помещается: html[data-cols] — 0 (телефон, планшет в вертикали: только лист, как раньше),
-                              1 — лист, 2 — лист и «Слайды», 3 — всё. При 1 и 2 левая панель открывается поверх листа (html.mine-over)
+                     sides() → { left, right } — колонки или null, draw() — обновить их })
+     OL_PANELS.cols(main)     сетка с колонками вокруг <main class="scr">
+     OL_PANELS.tri()          помещаются ли три колонки (от 1000 px; телефон и планшет в вертикали — нет)
+     OL_PANELS.fit()          html[data-cols]: 0 — только лист во всю ширину, 1 — лист на сером фоне, 3 — три колонки
      OL_PANELS.touch()        что-то поменялось: перерисовать, когда набор даст паузу
      OL_PANELS.fresh()        открыт другой документ
      OL_PANELS.go(id)         прокрутить лист к слайду и подсветить его
-     OL_PANELS.close()        убрать левую панель, открытую поверх листа; true — была открыта
+     OL_PANELS.mine()         «Мои конспекты» — поверх листа; close() — убрать, true — были открыты
    Строки панелей не пересоздаются, а правятся на месте: фокус, прокрутка и подсветка не сбиваются. */
 const OL_PANELS = (() => {
-  const KEY = 'ol-mine', root = document.documentElement, coarse = matchMedia('(pointer:coarse)'), calm = matchMedia('(prefers-reduced-motion:reduce)');
-  const PANEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M9 5v14"/></svg>';
-  let level = 0, hide = LS.get(KEY) === '0', over = false, mine = null, tgl = null, t = 0, sig = '', src = { rows:() => null, list:() => [], sig:() => '', words:[] };
+  const root = document.documentElement, coarse = matchMedia('(pointer:coarse)'), calm = matchMedia('(prefers-reduced-motion:reduce)');
+  let level = 0, over = false, mine = null, t = 0, sig = '', src = { rows:() => null, list:() => [], sig:() => '', words:[] };
   const use = x => { src = x; };
 
   /* ----- Разметка ----- */
   function cols(main){
-    tgl = h('button', { type:'button', class:'icon tgl', 'aria-controls':'mine-l', onclick:toggle, html:PANEL });
     mine = h('div', { class:'lst', id:'mine-l' }); sig = '';
-    const el = h('div', { class:'cols olp' },   // olp — палитра листа: действует только здесь
+    const s = src.sides();
+    const el = h('div', { class:'cols olp' + (s ? ' tri' : '') },   // olp — палитра листа: действует только здесь
+      s ? s.left : null, main, s ? s.right : null,
       h('nav', { class:'pan mine', 'aria-label':src.words[0] },
-        h('div', { class:'pnh' }, tgl, h('span', { text:src.words[0] }), h('button', { type:'button', class:'icon add', 'aria-label':src.words[3], onclick:() => { close(); src.add(); } }, ic('plus'))), mine),
-      main,
-      src.aside,
+        h('div', { class:'pnh' }, h('span', { text:src.words[0] }), h('button', { type:'button', class:'icon add', 'aria-label':src.words[3], onclick:() => { close(); src.add(); } }, ic('plus')),
+          h('button', { type:'button', class:'icon off', 'aria-label':src.words[1], onclick:close }, ic('close'))), mine),
       h('div', { class:'veil', onclick:close }));
-    /* Панели и серый фон курсор из листа не забирают */
-    el.addEventListener('mousedown', e => { const n = e.target; if (level && !n.closest('.paper') && !(n.matches('.scr,.lst,.toc') && e.offsetX >= n.clientWidth)) e.preventDefault(); });
+    /* Колонки и серый фон курсор из листа не забирают — кроме полей, куда пишут, и полос прокрутки */
+    el.addEventListener('mousedown', e => { const n = e.target; if (level && !n.closest('.paper, input, textarea, select, .rich, summary, [draggable]') && !(n.matches('.scr,.lst,.film,.sv') && e.offsetX >= n.clientWidth)) e.preventDefault(); });
     label();
     return el;
   }
-  const label = () => {
-    const open = level === 3 ? !hide : over;
-    root.classList.toggle('mine-off', hide); root.classList.toggle('mine-over', over);
-    if (tgl){ tgl.setAttribute('aria-label', open ? src.words[1] : src.words[2]); tgl.setAttribute('aria-expanded', String(open)); }
-  };
-  function toggle(){ if (level === 3){ move(); hide = !hide; LS.set(KEY, hide ? '0' : '1'); } else over = !over; label(); }
-  /* Колонки едут плавно только от кнопки: при смене размера окна — сразу */
-  let mt = 0;
-  function move(){ const c = document.querySelector('.cols'); c.classList.add('mv'); clearTimeout(mt); mt = setTimeout(() => { c.classList.remove('mv'); }, 320); }
+  const label = () => root.classList.toggle('mine-over', over);
+  function openMine(){ over = true; label(); paintMine(); }
   function close(){ const was = over; over = false; label(); return was; }
 
-  /* Ширина текста не меньше 720 px: лист 800 + полоса с кнопкой 60 + «Слайды» 210 + прокрутка (outlines.css) */
+  const calc = () => { const w = root.clientWidth; return onPhone() || w < 890 || (coarse.matches && (w < 1000 || innerHeight > w)) ? 0 : w < 1000 ? 1 : 3; };
   function fit(){
-    const w = root.clientWidth, n = w < 890 || (coarse.matches && (w < 1000 || innerHeight > w)) ? 0 : w < 1096 ? 1 : w < 1280 ? 2 : 3;
+    const n = calc();
     if (n === level && root.dataset.cols) return;
     level = n; over = false; root.dataset.cols = n; label();
     if (src.rows()) paint();
@@ -83,22 +75,19 @@ const OL_PANELS = (() => {
     if (r.type === 'quote'){ const who = (r.last || r.first || '').trim(); return name + (who ? ' · ' + who : ''); }
     return r.type === 'video' && /^https?:\/\/\S+$/.test(s) ? name : s || name;
   };
-  function paintPlan(){
-    src.draw();
-  }
   function paint(){
     clearTimeout(t); t = 0;
     if (!level || !mine || !mine.isConnected) return;
     sig = src.sig();
     paintMine();
-    if (level > 1) paintPlan();
+    if (level > 1) src.draw();
   }
   /* Набор текста список конспектов не трогает: в нём только название, дата и статус */
   function touch(){
     if (!level || t) return;
     t = setTimeout(() => {
       t = 0;
-      if (src.rows() && mine && mine.isConnected && sig === src.sig()){ if (level > 1) paintPlan(); } else paint();
+      if (src.rows() && mine && mine.isConnected && sig === src.sig()){ if (level > 1) src.draw(); } else paint();
     }, 120);
   }
   const fresh = () => paint();
@@ -108,14 +97,14 @@ const OL_PANELS = (() => {
   const near = (box, n) => { if (!n) return; const a = n.getBoundingClientRect(), b = box.getBoundingClientRect(); if (a.top < b.top) box.scrollTop -= b.top - a.top + 8; else if (a.bottom > b.bottom) box.scrollTop += a.bottom - b.bottom + 8; };
   function go(id){
     const w = scr(), n = w && line(w, id); if (!n) return;
-    const top = Math.max(0, Math.min(w.scrollHeight - w.clientHeight, Math.round(w.scrollTop + n.getBoundingClientRect().top - w.getBoundingClientRect().top - 90)));
-    w.scrollTo({ top, behavior:calm.matches ? 'auto' : 'smooth' });
+    const a = n.getBoundingClientRect(), b = w.getBoundingClientRect(), top = Math.max(0, Math.min(w.scrollHeight - w.clientHeight, Math.round(w.scrollTop + a.top - b.top - 90)));
+    if (a.top < b.top + 8 || Math.min(a.bottom, a.top + 120) > b.bottom - 8) w.scrollTo({ top, behavior:calm.matches ? 'auto' : 'smooth' });   // слайд и так на виду — лист стоит
     src.mark(id);
     n.classList.remove('hit'); void n.offsetWidth; n.classList.add('hit');
     clearTimeout(n._hit); n._hit = setTimeout(() => n.classList.remove('hit'), 1000);
   }
   window.addEventListener('resize', () => { if (root.dataset.cols) fit(); });   // до первого конспекта колонок нет
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && over && !document.querySelector('dialog[open]')){ close(); tgl.focus(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && over && !document.querySelector('dialog[open]')) close(); });
   document.addEventListener('pointerdown', e => { if (over && !e.target.closest('.cols')) close(); });
-  return { use, cols, fit, touch, fresh, close, paint, go, same, near, name:slideName, level:() => level, wide:() => level > 0 };
+  return { use, cols, fit, touch, fresh, mine:openMine, close, paint, go, same, near, name:slideName, tri:() => calc() === 3, wide:() => level > 0 };
 })();

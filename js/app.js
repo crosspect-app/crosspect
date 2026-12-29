@@ -75,14 +75,14 @@ function route(){
 function showSermon(p){
   const was = screen === 'sermon' && state && hist.id === state.id ? view : '';   // с какого вида пришли (пусто — открыли проповедь заново)
   const fromHome = screen !== 'sermon' || !!document.querySelector('#app > .sk-sv');   // открыли из списка (или вместо заготовки)
-  screen = 'sermon'; view = p.get('v') === 'slides' && slidesOn() ? 'slides' : 'text';
-  if (view !== 'text') txLeave();
+  screen = 'sermon'; view = p.get('v') === 'slides' && slidesOn() ? 'slides' : 'text';   // при трёх колонках видно и то и другое
+  if (shapeNow() === 'slides') txLeave();
   if (hist.id !== state.id) histReset();   // «Слайды» ↔ «Текст» историю не сбрасывают
   LS.set('swp-sermon:last', state.id);
-  if (was && was !== view){   // переход «Слайды» ↔ «Текст» (этап 7.6): растворение, выбранная миниатюра «перетекает» в свой блок и обратно
+  if (was && was !== view && shapeNow() !== 'tri'){   // переход «Слайды» ↔ «Текст» (этап 7.6): растворение, выбранная миниатюра «перетекает» в свой блок и обратно
     const sel = selId, toText = view === 'text';
-    const thumb = () => document.querySelector(toText ? '.film .st[data-id="' + sel + '"] .st-thumb' : '.it[data-k="' + sel + '"] .pvw .sl');
-    const thumbNew = () => document.querySelector(toText ? '.it[data-k="' + sel + '"] .pvw .sl' : '.film .st[data-id="' + sel + '"] .st-thumb');
+    const thumb = () => toText ? document.querySelector('.film .st[data-id="' + sel + '"] .st-thumb') : null;
+    const thumbNew = () => toText ? null : document.querySelector('.film .st[data-id="' + sel + '"] .st-thumb');
     // из «Текста» в «Слайды»: лента сразу прокручена к выбранному слайду, он ближе к середине (этап 7.7)
     viewTransition(() => { renderAll(); if (!toText) { window.scrollTo(0, 0); filmReveal(sel, { center:true, instant:true }); } }, { from:thumb, to:thumbNew });
   } else {
@@ -122,8 +122,12 @@ function showSkeleton(){
   const was = mainEl.querySelector('.home');
   mainEl.innerHTML = '';
   svFor = null; filmEl = stageEl = sideEl = null;
-  if (!slidesOn() || new URLSearchParams(location.hash.slice(1)).get('v') !== 'slides'){   // откроется «Текст» (этап 11.6): вместо миниатюр — пустой лист
-    mainEl.append(h('div', { class:'sv sk-sv sk-text', role:'status', 'aria-label':'Открываю конспект…', 'aria-busy':'true' }, h('div', { class:'sk-line w2' }), h('div', { class:'sk-line w3' }), h('div', { class:'sk-line w3' }), h('div', { class:'sk-line w1' })));
+  if (!slidesOn() || OL_PANELS.tri() || new URLSearchParams(location.hash.slice(1)).get('v') !== 'slides'){   // откроется «Текст» (этап 11.6): вместо миниатюр — пустой лист
+    const bars = n => Array.from({ length:n }, (_, i) => h('div', { class:'sk-line ' + ['w2', 'w3', 'w1'][i % 3] }));
+    const tri = slidesOn() && OL_PANELS.tri();
+    mainEl.append(tri ? h('div', { class:'sk-tri', role:'status', 'aria-label':'Открываю конспект…', 'aria-busy':'true' },
+        h('div', null, [0, 1, 2, 3].map(() => h('div', { class:'sk-img' }))), h('div', null, bars(8)), h('div', null, h('div', { class:'sk-img' }), bars(2)))
+      : h('div', { class:'sv sk-sv sk-text', role:'status', 'aria-label':'Открываю конспект…', 'aria-busy':'true' }, h('div', { class:'sk-line w2' }), h('div', { class:'sk-line w3' }), h('div', { class:'sk-line w3' }), h('div', { class:'sk-line w1' })));
     if (was) motionAnimate(mainEl.firstElementChild, [{ opacity:0 }, { opacity:1 }], MOTION.ms('--motion', 200));
     return;
   }
@@ -142,7 +146,7 @@ function enterSermon(){
 }
 /* «← Проповеди»: прежний экран проповеди уезжает вправо и гаснет поверх списка (сам узел, не копия: он уже разложен) */
 function leaveSermon(){
-  if (MOTION.off() || view !== 'slides') return null;
+  if (MOTION.off() || TX.shape !== 'slides') return null;
   const sv = mainEl.querySelector(':scope > .sv'); if (!sv) return null;
   const r = sv.getBoundingClientRect();
   if (!r.width || !r.height) return null;
@@ -182,22 +186,17 @@ function renderAll(){
 }
 function renderMain(){
   closeTrPanel();
-  txPage(screen === 'sermon' && view === 'text' && !!state);   // «Текст» — светлый или тёмный по теме, остальное тёмное (texttab.js)
+  txPage(screen === 'sermon' && !!state);   // конспект — светлый или тёмный по теме, остальное тёмное (texttab.js)
   document.body.dataset.screen = screen;
   document.body.classList.toggle('wall-on', screen === 'home' && !cloudGate() && !wallHold);   // стена слайдов на фоне — только за списком (этап 9.2)
   document.body.classList.toggle('ro', readOnly());
-  // «Слайды» той же проповеди уже на экране — обновить точечно: лента, сцена и панель не пересобираются (этап 7.7)
-  if (screen === 'sermon' && view === 'slides' && state && syncSlides()){
+  // тот же конспект уже на экране — обновить точечно: лента, лист, слайд и меню не пересобираются (этап 7.7)
+  if (screen === 'sermon' && state && syncSermon()){
     document.title = (state.meta.title || 'Проповедь') + ' · Crosspect';
     updateStatus();
     return;
   }
-  if (screen === 'sermon' && view === 'text' && state && txSync()){
-    document.title = (state.meta.title || 'Проповедь') + ' · Crosspect';
-    updateStatus();
-    return;
-  }
-  svFor = null;
+  svFor = null; if (screen !== 'sermon') TX.shape = '';
   const gate = !(screen === 'home' && cloudGate()) ? gateDissolve() : null;   // уходим с экрана входа: он расплывается (этап 7.7)
   mainEl.innerHTML = '';
   if (screen === 'home' && cloudGate()){ document.title = 'Вход · Crosspect'; renderGate(); }
@@ -208,7 +207,7 @@ function renderMain(){
   else if (screen === 'op') renderOperator();   // страница оператора: свой заголовок страницы
   else {
     document.title = (state.meta.title || 'Проповедь') + ' · Crosspect';
-    if (view === 'text') renderTextView(); else renderSlides();
+    renderSermon();
   }
   updateStatus();
   if (gate) gateReveal();
@@ -268,6 +267,7 @@ function renderTopbar(){
      Одна на обеих вкладках; просмотр и правка — на тех же местах. Остальное («Показ», «Экспорт»…) — в «⋯» (fillMenu). Вид — css/text.css */
   topbar.className = 'topbar is-doc';
   const m = state.meta, st = sermonStatus(state);
+  const tabs = slidesOn() && !OL_PANELS.tri();
   topbar.append(
     h('div', { class:'z z1' },
       h('a', { class:'icon-btn hd-back', href:LIST_HASH, 'aria-label':'К списку конспектов' }, ic('back')),
@@ -275,9 +275,9 @@ function renderTopbar(){
         h('span', { class:'hd-name' + (m.title ? '' : ' empty'), text:m.title || 'Без названия' })),
       cloudSermon() ? statusSwitch() : h('span', { class:'stchip st-' + st.key }, h('i', { class:'st-dot' }), st.label)),   // статус и список (editor.js)
     h('span', { class:'hd-break', 'aria-hidden':'true' }),   // только на телефоне: перенос на вторую строку шапки (css)
-    slidesOn() ? h('div', { class:'seg', role:'group', 'aria-label':'Вид конспекта' },
+    tabs ? h('div', { class:'seg', role:'group', 'aria-label':'Вид конспекта' },
       h('button', { type:'button', class:view === 'text' ? 'on' : '', 'aria-pressed':String(view === 'text'), onclick:() => setView('text') }, 'Текст'),
-      h('button', { type:'button', class:view === 'slides' ? 'on' : '', 'aria-pressed':String(view === 'slides'), onclick:() => setView('slides') }, 'Слайды')) : h('span', { class:'seg-no' }),   // у проповедника и на телефоне — только «Текст»
+      h('button', { type:'button', class:view === 'slides' ? 'on' : '', 'aria-pressed':String(view === 'slides'), onclick:() => setView('slides') }, 'Слайды')) : h('span', { class:'seg-no' }),   // три колонки видны сразу; на телефоне — только лист
     h('div', { class:'z z3' },
       h('div', { class:'hd-info' }, histTools(),   // ↶ ↷ — пока проповедь правится (history.js)
         h('span', { id:'hd-sub', class:'hd-sub', role:'status' }), h('span', { id:'hd-save', class:'hd-save' })),   // ход сохранения; почему нельзя править (updateStatus)
@@ -421,8 +421,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && ddEl){ e.p
 /* Окно закрыли: шапка и заставка показывают новые название, дату и проповедника */
 function afterMeta(){
   renderTopbar();
-  if (screen === 'sermon' && view === 'slides'){ const b = curBlock(); if (b && b.type === 'splash') renderSide(); }
-  if (screen === 'sermon' && view === 'text') renderMain();
+  if (inSlides()){ const b = curBlock(); if (b && b.type === 'splash') renderSide(); }
+  if (txOn()) renderMain();
 }
 
 /* ----- «Как пользоваться» (этап 7.8: кнопка и страница; сама инструкция — отдельным этапом) ----- */

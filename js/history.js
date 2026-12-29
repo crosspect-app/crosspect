@@ -41,8 +41,8 @@ function histRecord(){
   if (hist.id !== state.id || !hist.cur){ histReset(); return; }
   const snap = histSnap();
   if (snap === hist.cur.snap) return;   // ничего в содержимом не поменялось (отметка, статус)
-  const now = Date.now(), a = document.activeElement;
-  const typing = step !== undefined ? step : a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName)) ? a : null;
+  const now = Date.now(), a = document.activeElement;   // набор на листе называет шаг сам (histStep); без имени — правка со стороны: лента, меню
+  const typing = step !== undefined ? step : a && !a.closest('.paper') && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName)) ? a : null;
   const top = hist.undo[hist.undo.length - 1];
   if (top && top.snap === snap && step === undefined){   // вернулись к прежнему (например, отменой набора в самом поле)
     hist.cur = hist.undo.pop();
@@ -72,7 +72,7 @@ function histApply(e){
   hist.applying = true;
   try { change(); } finally { hist.applying = false; }
   hist.key = null;
-  if (view === 'text') TX.car = e.car || { u:e.sel || '', k:-1, off:0 };
+  if (txOn()) TX.car = e.car || { u:e.sel || '', k:-1, off:0 };
   motionFilm(() => {   // отмена и возврат двигают миниатюры так же, как обычные правки (в просмотре и без ленты — просто перерисовка)
     const fs = filmEl && filmEl.isConnected ? filmEl.scrollTop : 0;
     renderAll();
@@ -104,7 +104,7 @@ const canRedo = () => histOn() && hist.id === state.id && hist.redo.length > 0;
 
 /* Кнопки ↶ ↷ в шапке: только пока проповедь правится */
 function histTools(){
-  const on = histOn(), text = view === 'text'; if (!on && !text) return null;
+  const on = histOn(), text = shapeNow() !== 'slides'; if (!on && !text) return null;
   return h('div', { class:'hist' + (on ? '' : ' off'), role:'group', 'aria-label':'Отмена и возврат', onmousedown:e => { if (text) e.preventDefault(); } },   // на «Тексте» место занято и в просмотре: шапка не сдвигается, курсор из листа не уходит
     iconBtn('undo', 'Отменить (Ctrl+Z)', () => undo(), 'hist-undo'),
     iconBtn('redo', 'Вернуть (Ctrl+Y)', () => redo(), 'hist-redo'));

@@ -37,23 +37,23 @@ def nearly_same(a, b):
     return diff.histogram()[255] <= x.size[0] * x.size[1] // 1000   # не больше 0,1 % заметно разных точек
 
 
-def test_view_grey_fields_edit_bright_with_yellow_frame(browser, base_url):
+def test_view_grey_fields_edit_bright(browser, base_url):
     ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": full()})
     wait_home(page)
     open_sermon(page, "s1")
     page.locator(".film .st").nth(1).click()   # тезис: поле текста и переключатели
     field = ".side .bbody .rich"
     assert not page.locator(".ro-note").count()   # плашки «Только просмотр» нет
-    assert css(page, field, "backgroundColor") == "rgb(38, 38, 38)"   # серое
-    assert css(page, field, "borderTopColor") == "rgba(0, 0, 0, 0)"   # без рамки
-    assert css(page, ".speech", "borderTopColor") == "rgba(0, 0, 0, 0)"
+    assert css(page, field, "backgroundColor") == "rgb(233, 230, 222)"   # серое (три колонки — в палитре листа, этап 11.9)
+    assert page.locator(".paper [contenteditable=true]").count() == 0     # и на листе не пишут
+    mark = css(page, ".film .st.on", "backgroundColor")
     on = page.evaluate("(() => { const b = document.querySelector('.side .bbody .toggle button.on'); return b ? getComputedStyle(b).backgroundColor : ''; })()")
     assert on in ("", "rgb(61, 59, 56)")   # выбранное в группе — тоже серое
     stage = stable_shot(page)
     start_edit(page)
-    assert css(page, field, "backgroundColor") == "rgb(29, 28, 26)"   # чуть светлее фона
-    assert css(page, field, "borderTopColor").startswith("color(srgb 1 0.870588 0.34902")   # жёлтая рамка (accent с прозрачностью)
-    assert css(page, ".speech", "borderTopColor").startswith("color(srgb 1 0.870588 0.34902")
+    assert css(page, field, "backgroundColor") == "rgb(255, 255, 255)"   # белое
+    assert page.locator(".paper [contenteditable=true]").count() > 0
+    assert css(page, ".film .st.on", "backgroundColor") != mark          # жёлтый выбранный слайд — «можно править»
     assert nearly_same(stable_shot(page), stage)   # слайды в обоих режимах одинаковые
     assert not page.errors, page.errors
     ctx.close()
@@ -102,7 +102,7 @@ def test_click_on_grey_field_nudges_edit_button_without_toast(browser, base_url)
     page.locator(".film .st").nth(1).click()
     click_at(page, ".side .bbody .rich")
     assert page.locator(".topbar .hd-act.nudge").count() == 1
-    click_at(page, ".speech .speech-text")
+    click_at(page, ".paper .rows .x")   # текст к слайду — на листе
     assert page.locator(".topbar .hd-act.nudge").count() == 1
     page.keyboard.press("Control+s")   # в просмотре — тоже подсветка
     assert page.locator(".toast").count() == 0
@@ -119,7 +119,7 @@ def test_someone_else_editing_nudges_status_line(browser, base_url):
     wait_home(page)
     open_sermon(page, "s1")
     assert "Сейчас правит Иван Петров" in page.inner_text("#hd-save")
-    click_at(page, ".speech .speech-text")
+    click_at(page, ".paper .rows .x")
     assert page.locator("#hd-save.nudge").count() == 1 and page.locator(".toast").count() == 0
     ctx.close()
 

@@ -165,8 +165,8 @@ async function picReady(b){
    Пока картинка готовится — прежняя в новой рамке или ничего. Пока картинку тянут мышью (picUI.drag), новая не готовится:
    прежняя растягивается, новая — когда отпустили */
 const picLast = new Map();   // id блока:id слоя → { url, imageId }
-const picUI = { drag:null, sel:new Map(), open:new Set(), back:new Map() };   // drag — id слоя, который тянут; sel — id блока → id выбранного слоя;
-   // open — «id блока:id слоя» с раскрытыми настройками (по умолчанию скрыты); back — положение картинки до «На весь слайд»
+const picUI = { drag:null, sel:new Map(), back:new Map() };   // drag — id слоя, который тянут; sel — id блока → id выбранного слоя;
+   // back — положение картинки до «На весь слайд»
 const picPx = (el, R, k) => Object.assign(el.style, { display:'block', left:R.left * k + 'px', top:R.top * k + 'px', width:R.width * k + 'px', height:R.height * k + 'px' });
 function picPaint(sl, b){
   const box = sl.querySelector('.sl-pic'); if (!box) return;
@@ -230,7 +230,7 @@ function picRepaintAll(id){
 /* ----- Двигать и менять размер мышью (этапы 10.9.1.2, 10.9.2) -----
    Слой на большом слайде в правке (.pic-layer в .stage-slide, в JPEG не попадает): полупрозрачные части картинок за краем слайда и
    по рамке на каждый слой (.pic-hit, в порядке слоёв) с ручками: у картинки — углы и края (пропорции сохраняются), у текста — левый и правый край.
-   Нажали на слой — он выбран (picUI.sel); настройки раскрывают и скрывают на его карточке (picUI.open). Привязки (порог TB_SNAP, textframe.js): края — к краям слайда,
+   Нажали на слой — он выбран (picUI.sel); его настройки — в меню под слайдом. Привязки (порог TB_SNAP, textframe.js): края — к краям слайда,
    внутреннему краю его рамки, полям и краям других слоёв; середина — к середине слайда и других слоёв. Зажатый Alt (Option) — без привязок */
 const PIC_HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 const picSelId = b => { const items = picLayers(b), s = picUI.sel.get(b.id); if (s === '') return null; return items.some(l => l.id === s) ? s : items.length ? items[items.length - 1].id : null; };   // '' — ничего не выбрано (этап Б)
@@ -431,18 +431,11 @@ function ptDrag(e, b, l){
 }
 /* Двойной щелчок по тексту на слайде — к его полю в «Редакторе» */
 function ptFocus(id, lid){
-  picSelect(id, lid); layerOpen(id, lid, true);
+  picSelect(id, lid);
   const el = typeof sideEl !== 'undefined' && sideEl ? sideEl.querySelector('.pic-panel textarea.pt-text') : null;
   if (el){ el.focus(); el.scrollIntoView({ block:'nearest' }); }
 }
-/* Настройки слоя: раскрыть (слой заодно выбирается) или скрыть. Видны настройки только выбранного слоя */
 const layerKey = (id, lid) => id + ':' + lid;
-function layerOpen(id, lid, on){
-  if (picUI.open.has(layerKey(id, lid)) === on && picUI.sel.get(id) === lid) return;
-  if (on) picUI.open.add(layerKey(id, lid)); else picUI.open.delete(layerKey(id, lid));
-  if (picUI.sel.get(id) !== lid){ picUI.sel.set(id, lid); picRepaintAll(id); }
-  picPanelRefresh(id);
-}
 /* Кнопка рядом с поворотом: картинка закрывает весь слайд (пропорции те же, лишнее за краем срезается), ещё раз — прежнее место и размер */
 function picFull(id, lid){
   const l = picItem(blockById(id), lid), key = layerKey(id, lid); if (!l || l.kind !== 'pic') return;
@@ -528,37 +521,13 @@ function ptAdd(id){
   picLayersSet(id, (L, b) => {
     const n = L.filter(l => l.kind === 'text').length, l = { kind:'text', id:picNewId(b), text:'', x:0.5, y:+(0.5 + 0.08 * (n % 4)).toFixed(4), w:0.6,
       size:PIC_TEXT.size, color:PIC_TEXT.color, align:'center' };
-    b.mode = 'upload'; L.push(l); picUI.sel.set(id, l.id); picUI.open.add(layerKey(id, l.id));   // новый текст сразу пишут — поле раскрыто
+    b.mode = 'upload'; L.push(l); picUI.sel.set(id, l.id);   // новый текст сразу пишут
   });
   setTimeout(() => { const el = sideEl && sideEl.querySelector('.pic-panel textarea.pt-text'); if (el) el.focus(); }, 0);
 }
 function layerMove(id, lid, d){
+  picUI.sel.set(id, lid);   // верхний элемент выбран и без щелчка: переставили — выбран он же
   picLayersSet(id, L => { const i = L.findIndex(l => l.id === lid), j = i + d; if (i < 0 || j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; });
-}
-/* Перетаскивание карточки слоя (этап 10.9.6.4): карточка едет за мышью, соседние плавно уступают место; отпустили — новый порядок.
-   Список сверху вниз — слои от верхнего к нижнему */
-function lyDrag(e, id, lid){
-  if (e.button !== 0 || readOnly()) return;
-  e.preventDefault(); e.stopPropagation();
-  const card = e.currentTarget.closest('.ly-card'), list = card && card.parentNode; if (!list) return;
-  const cards = [...list.children], from = cards.indexOf(card), R = cards.map(c => c.getBoundingClientRect()), y0 = e.clientY;
-  const gap = cards.length > 1 ? Math.max(0, R[1].top - R[0].bottom) : 8, step = R[from].height + gap;
-  let to = from;
-  card.classList.add('dragging'); list.classList.add('sorting');
-  const move = ev => {
-    const lo = R[0].top - R[from].top, hi = R[R.length - 1].bottom - R[from].bottom, dy = Math.min(hi, Math.max(lo, ev.clientY - y0));
-    card.style.transform = 'translateY(' + dy + 'px)';
-    const top = R[from].top + dy, bot = R[from].bottom + dy;   // вниз — нижний край прошёл середину соседа, вверх — верхний (карточки разной высоты)
-    to = from;
-    cards.forEach((c, i) => { const m = R[i].top + R[i].height / 2; if (i < from && top < m) to = Math.min(to, i); if (i > from && bot > m) to = Math.max(to, i); });
-    cards.forEach((c, i) => { if (c === card) return; const s = from < to && i > from && i <= to ? -step : from > to && i >= to && i < from ? step : 0; c.style.transform = s ? 'translateY(' + s + 'px)' : ''; });
-  };
-  const up = () => {
-    removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
-    cards.forEach(c => { c.style.transform = ''; }); card.classList.remove('dragging'); list.classList.remove('sorting');
-    if (to !== from) picLayersSet(id, L => { const n = L.length, i = L.findIndex(l => l.id === lid); if (i < 0) return; const [x] = L.splice(i, 1); L.splice(n - 1 - to, 0, x); });
-  };
-  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 }
 function layerRemove(id, lid){
   picLayersSet(id, L => { const i = L.findIndex(l => l.id === lid); if (i >= 0) L.splice(i, 1); });
@@ -584,47 +553,37 @@ function picPanel(b){
   return el;
 }
 const layerName = (b, l) => { const same = picLayers(b).filter(x => x.kind === l.kind); return (l.kind === 'pic' ? 'Картинка' : 'Текст') + (same.length > 1 ? ' ' + (same.indexOf(l) + 1) : ''); };
+/* Меню слайда «Картинка» (этап 11.9): «+» и действия с выбранным элементом — строкой, под ней его настройки. Элемент выбирают на слайде;
+   когда их несколько — и кнопкой с названием (верхний — первым) */
 function picPanelFill(el, b){
-  const busy = picBusy.get(b.id), ro = readOnly(), kids = [], L = picLayers(b), id = b.id;
-  const drop = zone => {
-    if (ro) return zone;
-    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('over'); });
-    zone.addEventListener('dragleave', () => zone.classList.remove('over'));
-    zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('over'); const f = e.dataTransfer.files; if (f && f.length) picUpload(blockById(id), f); });
-    return zone;
-  };
+  const busy = picBusy.get(b.id), ro = readOnly(), kids = [], L = picLayers(b), id = b.id, sel = picSelId(b), l = L.find(x => x.id === sel), i = L.indexOf(l);
+  const add = h('div', { class:'pic-add' },
+    uBtn([ic('imgplus'), L.length ? '' : 'Картинка'], 'Добавить картинку', () => picPick(b, false), { off:!!busy, cls:'pic-pick' + (L.length ? ' ub-ic' : '') }),
+    uBtn([ic('textplus'), L.length ? '' : 'Текст'], 'Добавить текст', () => ptAdd(id), { cls:'pt-add' + (L.length ? ' ub-ic' : '') }));
+  const row = [add];
+  if (L.length > 1) row.push(uSep(), h('div', { class:'ly-list' }, [...L].reverse().map(x => h('button', { type:'button', class:'ub-b ly-card' + (x.id === sel ? ' on' : ''), 'data-l':x.id, 'aria-pressed':String(x.id === sel), title:layerName(b, x),
+    onclick:() => { picSelect(id, x.id); picPanelRefresh(id); } }, ic(x.kind === 'pic' ? 'image' : 'text'), h('span', { class:'ly-name', text:x.kind === 'text' && x.text.trim() ? x.text.trim().split('\n')[0].slice(0, 18) : layerName(b, x) })))));
+  if (l) row.push(uSep(),
+    L.length > 1 ? uBtn(ic('layup'), 'Выше', () => layerMove(id, sel, 1), { off:i === L.length - 1, cls:'ub-ic ly-up' }) : null,
+    L.length > 1 ? uBtn(ic('laydown'), 'Ниже', () => layerMove(id, sel, -1), { off:i === 0, cls:'ub-ic ly-down' }) : null,
+    uBtn(ic('trash'), 'Убрать со слайда', () => layerRemove(id, sel), { cls:'ub-ic ly-del' }));
+  kids.push(uBar(...row));
   if (busy) kids.push(h('p', { class:'hint pic-busy', role:'status', text:busy === 'prep' ? 'Готовлю картинку…' : 'Загружаю в облако…' }));
-  // 26.11 (вариант А): плитки «+ Картинка» и «+ Текст» — сразу под заголовком, над списком (не двигаются); на плитку картинки можно бросить файлы
-  const list = h('div', { class:'ly-list' });
-  const grp = h('section', { class:'grp grp-layers' }, h('div', { class:'grp-head', text:'Элементы слайда' }));
-  if (!ro) grp.append(h('div', { class:'pic-add' },
-    drop(h('button', { type:'button', class:'ly-tile pic-pick', disabled:busy ? true : null, title:'Добавить картинку: выбрать файл или перетащить сюда', onclick:() => picPick(b, false) }, ic('imgplus'), 'Картинка')),
-    h('button', { type:'button', class:'ly-tile pt-add', title:'Добавить текст', onclick:() => ptAdd(id) }, ic('textplus'), 'Текст')));
-  grp.append(list); kids.push(grp);
-  if (!L.length){ list.append(h('p', { class:'ly-empty', text:'На слайде пока ничего нет' })); el.innerHTML = ''; el.append(...kids); return; }
-  const sel = picSelId(b);
-  // слои сверху вниз, как их видно на слайде
-  [...L].reverse().forEach(l => {
-    const i = L.indexOf(l), on = l.id === sel, open = on && !ro && picUI.open.has(layerKey(id, l.id));
-    const head = h('div', { class:'ly-head', onclick:e => { if (e.target.closest('button, .ly-grip')) return; if (ro) picSelect(id, l.id); else layerOpen(id, l.id, !open); } },
-      !ro && L.length > 1 ? h('span', { class:'ly-grip', title:'Перетащите, чтобы поставить выше или ниже', onpointerdown:e => lyDrag(e, id, l.id) }, ic('grip')) : null,
-      h('span', { class:'ly-kind ly-kind-' + l.kind, 'aria-hidden':'true' }, ic(l.kind === 'pic' ? 'image' : 'text')),
-      h('span', { class:'ly-name', text:layerName(b, l) }),
-      l.kind === 'text' && !open ? h('span', { class:'ly-sub hint', text:l.text.trim().split('\n')[0].slice(0, 40) }) : null,
-      // этап 10.9.6.3: одна плашка из трёх значков — выше, ниже, удалить
-      !ro && h('span', { class:'ly-tools' },
-        h('button', { type:'button', class:'ly-up', disabled:i === L.length - 1 ? true : null, title:'Выше', 'aria-label':'Выше', onclick:() => layerMove(id, l.id, 1) }, ic('layup')),
-        h('button', { type:'button', class:'ly-down', disabled:i === 0 ? true : null, title:'Ниже', 'aria-label':'Ниже', onclick:() => layerMove(id, l.id, -1) }, ic('laydown')),
-        h('button', { type:'button', class:'ly-del', title:'Убрать со слайда', 'aria-label':'Удалить', onclick:() => layerRemove(id, l.id) }, ic('trash'))),
-      !ro && h('button', { type:'button', class:'ly-more', title:open ? 'Скрыть настройки' : 'Раскрыть настройки', 'aria-label':'Настройки', 'aria-expanded':String(open),
-        onclick:() => { layerOpen(id, l.id, !open); const x = el.querySelector('.ly-card[data-l="' + l.id + '"] .ly-more'); if (x) x.focus(); } }, ic(open ? 'up' : 'down')));
-    const card = h('div', { class:'ly-card' + (on ? ' on' : ''), 'data-l':l.id }, head);
-    if (open) card.append(h('div', { class:'ly-body' }, ...(l.kind === 'pic' ? picLayerBody(b, l) : ptLayerBody(b, l))));
-    if (on && l.kind === 'pic' && picErr.get(l.imageId)) card.append(h('p', { class:'pic-err', role:'alert', text:picErr.get(l.imageId) }));
-    list.append(card);
-  });
-  el.innerHTML = ''; el.append(...kids);
+  if (l && l.kind === 'pic' && picErr.get(l.imageId)) kids.push(h('p', { class:'pic-err', role:'alert', text:picErr.get(l.imageId) }));
+  if (!L.length && b.mode !== 'upload' && (b.layers || []).length) kids.push(uBar(uBtn('Вернуть картинку', 'Показать на слайде то, что было на нём раньше', () => uSet(b, () => { b.mode = 'upload'; }))));   // до 11.9 картинку прятал переключатель «Попросить редактора»
+  if (l && !ro) kids.push(h('div', { class:'ub-card ly-body', 'data-l':sel }, ...(l.kind === 'pic' ? picLayerBody(b, l) : ptLayerBody(b, l))));
+  el.replaceChildren(...kids);
 }
+/* Файлы, брошенные на слайд «Картинка» */
+function picDrop(zone, id){
+  zone.addEventListener('dragover', e => { if (readOnly() || ![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); zone.classList.add('over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+  zone.addEventListener('drop', e => { zone.classList.remove('over'); const f = e.dataTransfer.files; if (readOnly() || !f || !f.length) return; e.preventDefault(); picUpload(blockById(id), f); });
+  return zone;
+}
+/* Пустой слайд «Картинка»: место под картинку, в правке — «+» */
+const picEmpty = b => h('div', { class:'im-empty' }, h('span', { class:'im-land', html:'<svg viewBox="0 0 60 34" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30 17 14l11 11 9-8 23 15"/><circle cx="44" cy="9" r="3.200"/></svg>' }),
+  readOnly() ? null : h('button', { type:'button', class:'im-plus', 'aria-label':'Добавить картинку', title:'Добавить картинку', onclick:() => picPick(b, false) }, ic('plus')));
 const prow = (label, ...x) => h('div', { class:'ph-row' }, h('span', { class:'ph-lbl', text:label }), ...x);
 /* Настройки картинки (этап 10.9.6.5, вариант B2): четыре вкладки — «Кадр» (обрезать, отразить слева направо и сверху вниз, углы; открыта сразу),
    «Фильтр» (9 миниатюр самой картинки), «Обводка» (толщина и цвет), «Тень». Открыта одна вкладка; какая — помнит браузер. «Заменить» нет: удалить и добавить новую.

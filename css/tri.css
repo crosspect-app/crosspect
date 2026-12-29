@@ -1,0 +1,104 @@
+/* Три колонки (этап 11.9; js/texttab.js, slides.js, under.js): слева лента слайдов, посередине лист, справа выбранный слайд и его меню.
+   Образец — docs/mockups/11/three. Ширину колонок ставит layout.js (--grid). Вкладка «Слайды» узкого окна — прежние правила css/style.css */
+.cols.tri :is(.film,.sv){--bg:var(--desk);--surface:var(--card);--surface-2:var(--card);--surface-3:var(--soft);--line-2:var(--line);--text:var(--ink);--muted:var(--mut);--c-scripture:var(--ring)}
+.cols.tri>.scr{grid-area:1/2!important}
+.cols.tri>.film{grid-area:1/1}.cols.tri>.sv{grid-area:1/3}
+
+/* ----- лента ----- */
+.cols.tri>.film{height:100%;padding:20px 8px 40px 12px;border:0;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.film-top{display:flex;align-items:center;gap:2px;width:100%;height:36px;text-transform:none;letter-spacing:0;font-size:14px}
+.film-t{flex:1;min-width:0;padding-left:4px;overflow:hidden;text-overflow:ellipsis}
+.film-top .tb{flex:none;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:8px;background:none;color:var(--muted)}
+.film-top .tb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.film-top .tb[aria-pressed=true]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(60,50,30,.16)}
+@media (hover:hover){.film-top .tb:hover{color:var(--text);background:var(--hov)}.film-top .tb[aria-pressed=true]:hover{background:var(--surface)}}
+.film-count{display:flex;flex-wrap:wrap;gap:2px 8px;width:100%}
+.cols.tri .film-head{padding:0 0 6px;font-size:12px;font-weight:500;letter-spacing:0;text-transform:none}
+.cols.tri .film-count{padding:0 4px}
+.sv:not(.cols .sv) .film-top{display:none}
+.cols.tri .st:hover{background:var(--hov)}
+.cols.tri .st.on{background:var(--pl);box-shadow:none}body.ro .cols.tri .st.on{background:var(--card);box-shadow:none}   /* жёлтый — «можно править», как и на листе */
+.cols.tri .st.on .st-n{color:var(--text)}
+.cols.tri .st-thumb{box-shadow:0 1px 5px rgba(50,40,20,.2)}
+.cols.tri .st-cap{font-size:13.5px;line-height:18px}
+.st-ic{display:none}
+.cols.tri .st-ic{display:block;flex:none;width:16px;height:16px;color:var(--muted)}.st-ic svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cols.tri .st-acts .icon-btn{color:var(--muted)}
+.cols.tri .ph-thumb{background:#1b1a18;color:#a39a8e;border-color:#3a3631}
+.cols.tri .film-end .film-ins.film-plate{color:var(--muted);border-color:var(--sep)}
+/* списком */
+.film.list .st-thumb,.film.list .film-plate .ic+*{display:none}
+.film.list .st{padding:0 8px}.film.list .st-cap{height:38px}
+.film.list .st-cap .st-n{flex-basis:20px}
+.film.list .st-acts{bottom:7px;right:4px}
+.film.list .film-gap{height:4px}.film.list .film-gap .film-ins{z-index:4}
+.film.list .film-end .film-ins.film-plate{aspect-ratio:auto;height:38px}
+.film.list .st.todo .st-n{color:var(--todo)}
+.film.list .st.t-note .st-cap .st-name{font-style:normal}
+/* скрыта */
+.film.hid{padding-inline:10px}.film.hid>:not(.film-head),.film.hid .film-count,.film.hid .film-top>:not([data-nav=hide]){display:none}
+
+/* ----- слайд справа ----- */
+.cols.tri>.sv{display:flex;flex-direction:column;gap:14px;height:100%;min-height:0;min-width:0;padding:20px 14px 40px 4px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable;scrollbar-color:var(--line) transparent;color:var(--ink)}
+.cols.tri .stage{flex:none;gap:12px;padding:0;overflow:visible;scrollbar-gutter:auto}
+@media (min-height:700px){.cols.tri>.sv{padding-top:0}.cols.tri .stage{position:sticky;top:0;z-index:3;padding:20px 0 8px;background:var(--desk)}}   /* меню длинное — листается под слайдом: видно, что меняешь */
+.cols.tri .stage-bar{flex-wrap:nowrap;gap:2px;min-height:36px}
+.cols.tri .stage-bar .cap{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 14px/20px Inter,sans-serif;letter-spacing:0;text-transform:none}
+.cols.tri .stage-bar .btn{flex:none;height:34px;padding:0 9px;border:0;border-radius:8px;background:none;box-shadow:none;font:500 14px/1 Inter,sans-serif;color:var(--mut)}
+.cols.tri .stage-bar .btn.nm-btn{width:34px;padding:0;justify-content:center;font-size:0;gap:0}
+.cols.tri .stage-bar .btn.todo.on{background:var(--pl);color:var(--ink)}
+@media (hover:hover){.cols.tri .stage-bar :is(.btn,.icon-btn):not(:disabled):hover{background:var(--hov);color:var(--ink)}}
+.cols.tri .stepper{margin-left:0;font-variant-numeric:tabular-nums;white-space:nowrap}.cols.tri .stepper .icon-btn{width:32px;height:32px;border:0;background:none}
+.cols.tri :is(.stage-slide,.note-plate,.ph-big){width:min(100%, max(300px, (100vh - 300px) * 16 / 9));border-radius:12px}
+.cols.tri .stage-slide{box-shadow:0 6px 24px rgba(50,40,20,.18)}.cols.tri .stage-slide>.sl{border-radius:12px}
+.cols.tri .ph-big{border-color:var(--sep)}.cols.tri .ph-name{font-size:22px}.cols.tri .ph-title,.cols.tri .ph-line{font-size:15px}.cols.tri .ph-big>.ic{width:48px;height:48px}
+.cols.tri .side{border:0;padding:0;overflow:visible;gap:18px;scrollbar-gutter:auto}
+/* пустая «Картинка» */
+.stage-slide.im-on{position:relative}
+.im-empty{position:absolute;inset:15% 20%;display:grid;place-items:center;border:2px dashed rgba(239,228,214,.42);border-radius:12px;color:rgba(239,228,214,.55);overflow:hidden}
+.im-land{position:absolute;inset:0}.im-land svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:.35;opacity:.55}
+.im-plus{position:relative;display:grid;place-items:center;width:64px;height:64px;padding:0;border:0;border-radius:50%;background:#ffde59;color:#1d1c1a;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+.im-plus .ic{width:28px;height:28px}
+.stage-slide.over .im-empty,.stage-slide.over{outline:2px solid #ffde59}
+/* выбранная часть слайда */
+.stage-slide.pk-on{position:relative;cursor:pointer}
+.pk{position:absolute;z-index:3;border:1.5px solid #ffcf33;border-radius:4px;pointer-events:none}
+
+/* ----- меню под слайдом ----- */
+.under{display:flex;flex-direction:column;align-items:center;gap:8px}
+.under .pic-panel,.under .own-splash{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}
+.ub{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px;max-width:100%;min-height:44px;padding:5px;border-radius:12px;background:var(--surface);box-shadow:0 1px 2px rgba(60,50,30,.1),0 6px 20px rgba(60,50,30,.12);color:var(--text)}
+html[data-theme=dark] .ub,html[data-theme=dark] .ub-card{box-shadow:0 0 0 1px var(--line-2)}
+.ub-b{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:32px;height:34px;padding:0 9px;border:0;border-radius:8px;background:none;color:inherit;font:500 14px/1 Inter,sans-serif;white-space:nowrap}
+.ub-b:disabled{opacity:.35;cursor:default}
+@media (hover:hover){.ub-b:not(:disabled):hover{background:var(--surface-3)}}
+.ub-b.on,.ub-b.on:hover{background:#ffe183;color:#1d1c1a}
+.ub-ic{width:34px;padding:0}.ub-g,.ub-st,.pic-add{display:inline-flex;align-items:center}
+.ub-i{display:grid;place-items:center;width:26px;color:var(--muted)}.ub-i svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ub-v{min-width:46px;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}.ub-per .ub-v{min-width:24px}
+.ub-sep{width:1px;height:20px;margin:0 4px;background:var(--line-2)}
+.ub-card{width:min(100%,520px);padding:12px 14px;border-radius:12px;background:var(--surface);box-shadow:0 1px 2px rgba(60,50,30,.1),0 6px 20px rgba(60,50,30,.12)}
+.spl-row{display:inline-flex;align-items:center}.spl-row.off .ub-st{opacity:.4;pointer-events:none}
+.ub .half-w{display:flex;align-items:center;gap:8px;padding:0 6px}.ub .half-w .lbl-row{gap:6px}.ub .half-w .lbl{margin:0;font-size:13px;letter-spacing:0;text-transform:none}.ub .half-w input{width:110px}
+.ub .q-places{gap:4px}
+.ub .ly-list{display:inline-flex;flex-wrap:wrap;gap:2px}.ub .ly-name{max-width:120px;overflow:hidden;text-overflow:ellipsis}.ub .ly-card{padding:0 8px;border:0;margin:0}
+.under .spic-panel{width:min(100%,520px);padding:12px 14px;border-radius:12px;background:var(--surface);box-shadow:0 1px 2px rgba(60,50,30,.1)}.under .spic-panel[hidden]{display:none}
+.chk-card{margin-top:4px}
+/* границы колонок */
+.cols .sv-resize{z-index:5}.cols .sv-resize::after{background:none}.cols .sv-resize:hover::after,.cols.resizing .sv-resize:hover::after{width:2px;background:var(--ring);opacity:.8}
+.cols.resizing{cursor:col-resize;user-select:none}
+/* поля под меню */
+.cols.tri .side .bbody :is(.input,.rich,.dfield){background:var(--surface);border-color:var(--line-2)}
+.cols.tri .side .bbody[inert] :is(.input,.rich,.dfield){background:var(--surface-3);color:var(--muted)}
+.cols.tri .side .bbody>.item{background:none}
+.cols.tri :is(.grp-head,.half-tag){color:var(--muted)}
+.cols.tri .pg-cap{font-size:12px}
+/* заготовка, пока конспект открывается */
+.sk-tri{display:grid;grid-template-columns:200px minmax(0,1fr) minmax(0,1.1fr);gap:28px;padding:32px 24px}.sk-tri>div{display:flex;flex-direction:column;gap:16px}.sk-tri .sk-img{aspect-ratio:16/9;border-radius:10px}
+
+/* ----- вкладка «Слайды» узкого окна в светлой теме: лента там внутри .sv ----- */
+body.light .sv .film{--c-scripture:#a87f00}
+body.light .sv .st.on{background:#fff0b3;box-shadow:0 0 0 2px #d9a800}body.light .sv .st.on .st-n{color:var(--text)}
+body.light.ro .sv .st.on{background:var(--surface-2);box-shadow:0 0 0 2px #8f8a80}
+body.light .sv .st-pn{color:#ffde59}
+body.light :is(.pic-tab,.ph-tab).on{color:var(--text);background:#fff0b3}

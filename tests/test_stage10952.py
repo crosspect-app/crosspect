@@ -47,15 +47,15 @@ def test_background_click_and_escape_clear_selection(page, sermon):
     assert sel(page) is None
     assert page.locator(".side .ly-card.on").count() == 0 and page.locator(".side .ly-body").count() == 0
     assert page.locator(".stage .pic-hit.sel").count() == 0
-    # щелчок по картинке — снова выбрана; настройки скрыты, пока их не раскроют
+    # щелчок по картинке — снова выбрана, и её настройки под слайдом
     page.locator(".stage .pic-hit[data-l='b']").click()
     page.wait_for_function("picSelId(blockById('i1')) === 'b'")
-    assert page.locator(".side .ly-card.on").get_attribute("data-l") == "b" and page.locator(".side .ly-body").count() == 0
+    assert page.locator(".side .ly-card.on").get_attribute("data-l") == "b" and page.locator(".side .ly-body").get_attribute("data-l") == "b"
     # Esc — тоже снимает
     page.keyboard.press("Escape")
     assert sel(page) is None and page.locator(".side .ly-card.on").count() == 0 and page.locator(".stage .pic-hit.sel").count() == 0
-    # щелчок по карточке слоя слева раскрывает её
-    page.locator(".side .ly-card[data-l='a'] .ly-head").click()
+    # щелчок по кнопке слоя под слайдом выбирает его
+    page.locator(".side .ly-card[data-l='a']").click()
     assert sel(page) == "a" and page.locator(".side .ly-card.on").count() == 1 and page.locator(".side .ly-body").count() == 1
     assert not page.errors, page.errors
 
@@ -72,7 +72,7 @@ def test_only_one_layer_selected_at_a_time(page, sermon):
 
 def test_text_italic_spacing_on_slide_and_jpeg(page, sermon):
     text_page(page, sermon)
-    page.locator(".side .ly-card[data-l='t1'] .ly-head").click()
+    page.locator(".side .ly-card[data-l='t1']").click()
     page.wait_for_selector(".side .pt-italic")
     assert page.locator(".side .pt-bold").count() == 1 and page.locator(".side .pt-track").count() == 1 and page.locator(".side .pt-lead").count() == 1
     assert page.evaluate("getComputedStyle(document.querySelector('.stage .sl-ptext')).fontStyle") == "normal"
@@ -107,7 +107,8 @@ def test_text_spacing_changes_rendered_height(page, sermon):
 
 def test_order_buttons_are_arrows(page, sermon):
     two_pics(page, sermon)
-    up, down = page.locator(".side .ly-card[data-l='b'] .ly-up"), page.locator(".side .ly-card[data-l='b'] .ly-down")
+    up, down = page.locator(".side .ly-up"), page.locator(".side .ly-down")   # действуют на выбранный — верхний, «b»
+    assert page.locator(".side .ly-card.on").get_attribute("data-l") == "b"
     assert up.get_attribute("aria-label") == "Выше" and down.get_attribute("aria-label") == "Ниже"
     assert up.get_attribute("title") == "Выше" and down.get_attribute("title") == "Ниже"
     assert up.inner_text().strip() == "" and up.locator("svg").count() == 1 and down.locator("svg").count() == 1   # значки, не слова

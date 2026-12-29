@@ -1,4 +1,5 @@
-"""Этап 11.5, пункты 7 и 8: на компьютере — лист на сером фоне, «Мои конспекты» и «Слайды» по бокам; автор цитаты под текстом, вид в цитате и вне её один."""
+"""Этап 11.5, пункты 7 и 8 (расклад — этап 11.9): на компьютере — лист на сером фоне, слева лента слайдов, справа слайд, «Мои конспекты» — поверх ленты;
+автор цитаты под текстом, вид в цитате и вне её один."""
 import pytest
 
 from test_bible import built  # noqa: F401  (тексты переводов: data/bible)
@@ -13,7 +14,7 @@ Q = {"type": "quote", "text": "Быть незваным и всё же прин
 SLIDES = [P, {"type": "scripture", "lang": "ru", "book": 41, "chapter": 4, "sel": [3, 4], "verses": [{"num": "3", "text": "вот, вышел сеятель"}, {"num": "4", "text": "и, когда сеял"}]}, P,
           {"type": "thesis", "text": "Бог сеет щедро,\nне выбирая почву"}, P, Q, {"type": "note", "text": "Музыка"}, P, {"type": "image", "text": "Поле"}, P, {"type": "video", "text": "", "url": "https://youtu.be/x"}, P,
           {"type": "free", "text": ""}, {"type": "splash"}]
-NAMES = ["Заставка", "Марка 4:3–4", "Бог сеет щедро, не выбирая почву", "Быть незваным и всё же принятым", "Поле", "Видео", "Другое", "Заставка"]
+NAMES = ["Заставка Милосердие", "МК. 4_3-4", "Бог сеет щедро, не выбирая", "цитата Иван ПЕТРОВ", "Поле", "Видео", "Свободный слайд", "Заставка Милосердие"]   # подписи в ленте
 
 
 def book(n=3, **kw):
@@ -29,7 +30,20 @@ def desk(browser, base_url, size, outs=None, **kw):
 box = lambda pg, sel: pg.locator(sel).first.bounding_box()
 rgb = lambda pg, sel: pg.evaluate("s => getComputedStyle(document.querySelector(s)).backgroundColor", sel)
 lum = lambda c: sum(int(x) for x in c[4:-1].split(","))
-opened = lambda pg: pg.wait_for_function("document.querySelector('.tgl').getAttribute('aria-expanded') === 'true'")
+FILM = ".film .st:not(.t-note) "   # слайды в ленте, без заметок
+
+
+def across(pg):
+    """Где лист по горизонтали (высота меняется, пока грузятся шрифты)."""
+    b = box(pg, ".paper")
+    return b["x"], b["width"]
+
+
+def mine(pg):
+    """«⋯ → Мои конспекты»: список поверх ленты."""
+    pg.locator(".topbar .hd-more").click()
+    pg.locator("#menu button", has_text="Мои конспекты").click()
+    pg.locator(".mine").wait_for()
 
 
 # ----- Расположение -----
@@ -38,30 +52,36 @@ opened = lambda pg: pg.wait_for_function("document.querySelector('.tgl').getAttr
 @THEME
 def test_sheet_on_desk(browser, base_url, size, theme):
     ctx, pg = desk(browser, base_url, size, color_scheme=theme)
-    w = size["viewport"]["width"]
     neat(pg, False)
     s, scr = box(pg, ".paper"), box(pg, ".scr")
-    assert s["width"] <= 900.01 and box(pg, ".rows")["width"] >= 540 and s["x"] >= scr["x"] and s["x"] + s["width"] <= scr["x"] + scr["width"]
+    assert 380 <= s["width"] <= 900.01 and s["x"] >= scr["x"] and s["x"] + s["width"] <= scr["x"] + scr["width"]
     desk_c, sheet_c = rgb(pg, ".cols"), rgb(pg, ".paper")
     assert desk_c != sheet_c and lum(sheet_c) > lum(desk_c) and rgb(pg, ".topbar") == sheet_c
-    assert texts(pg, ".toc .go .lb") == NAMES and texts(pg, ".toc .go i") == [str(i + 1) for i in range(len(NAMES))]   # у второй заставки обычный номер
-    assert box(pg, ".toc")["x"] >= s["x"] + s["width"]
-    if w >= 1280:
-        assert texts(pg, ".mine b") == ["Милосердие", "Конспект 1", "Конспект 2"] and texts(pg, ".mine .on b") == ["Милосердие"]
-        assert texts(pg, ".mine .submitted") == ["Готов"] and box(pg, ".mine")["x"] + box(pg, ".mine")["width"] <= s["x"]
-        assert pg.evaluate("getComputedStyle(document.querySelector('.mine .submitted')).color !== getComputedStyle(document.querySelector('.mine .draft')).color")
-    else:
-        assert pg.locator(".mine b").first.is_hidden() and pg.locator(".tgl").is_visible()
+    assert texts(pg, FILM + ".st-name") == NAMES and texts(pg, FILM + ".st-n") == [str(i + 1) for i in range(len(NAMES))]   # у второй заставки обычный номер
+    film, sv = box(pg, ".cols > .film"), box(pg, ".cols > .sv")
+    assert film["x"] + film["width"] <= scr["x"] + 1 and scr["x"] + scr["width"] <= sv["x"] + 1 and sv["x"] + sv["width"] <= size["viewport"]["width"] + 1
+    slide = box(pg, ".stage .stage-slide")
+    assert slide["x"] >= sv["x"] and slide["x"] + slide["width"] <= sv["x"] + sv["width"]
+    assert pg.locator(".mine").is_hidden()
+    mine(pg)
+    assert texts(pg, ".mine b") == ["Милосердие", "Конспект 1", "Конспект 2"] and texts(pg, ".mine .on b") == ["Милосердие"]
+    assert texts(pg, ".mine .submitted") == ["Готов"]
+    assert pg.evaluate("getComputedStyle(document.querySelector('.mine .submitted')).color !== getComputedStyle(document.querySelector('.mine .draft')).color")
+    assert across(pg) == (s["x"], s["width"])   # список — поверх, колонки не двигаются
     done(ctx, pg)
 
 
-@pytest.mark.parametrize("w", [1920, 1536, 1440, 1400, 1399, 1366, 1280, 1279, 1152, 1100, 1096, 1095, 1024, 890, 889, 880, 819])
+@pytest.mark.parametrize("w", [1920, 1536, 1440, 1400, 1399, 1366, 1280, 1279, 1152, 1100, 1096, 1095, 1024, 1000, 999, 890, 889, 880, 819])
 def test_no_horizontal_scroll(browser, base_url, w):
     """Ширины окна, в том числе при масштабе 125 % (1920 → 1536, 1440 → 1152, 1100 → 880, 1024 → 819)."""
     ctx, pg = desk(browser, base_url, W(w, 760))
     neat(pg, False)
-    assert pg.evaluate("[...document.querySelectorAll('.scr,.lst')].filter(n => getComputedStyle(n).visibility === 'visible').every(n => n.scrollWidth <= n.clientWidth)")
-    assert pg.locator(".mine b").first.is_visible() == (w >= 1280) and pg.locator(".toc").is_visible() == (w >= 1096) and pg.locator(".tgl").is_visible() == (w >= 890)
+    assert pg.evaluate("[...document.querySelectorAll('.scr,.lst,.film,.sv')].filter(n => getComputedStyle(n).visibility === 'visible').every(n => n.scrollWidth <= n.clientWidth)")
+    assert pg.evaluate("document.documentElement.dataset.cols") == ("3" if w >= 1000 else "1" if w >= 890 else "0")
+    assert pg.locator(".cols > .film").is_visible() == pg.locator(".cols > .sv").is_visible() == (w >= 1000)
+    assert pg.locator(".mine").is_hidden()
+    s = box(pg, ".paper")
+    assert s["x"] >= 0 and s["x"] + s["width"] <= w
     done(ctx, pg)
 
 
@@ -69,83 +89,58 @@ def test_no_horizontal_scroll(browser, base_url, w):
                          ids=["iphone", "android", "боком", "ipad", "ipad-pro"])
 def test_phone_and_upright_tablet_as_before(browser, base_url, size):
     ctx, pg = desk(browser, base_url, size)
-    assert pg.locator(".pan").first.is_hidden() and pg.locator(".toc").is_hidden()
+    assert pg.locator(".pan").first.is_hidden() and pg.locator(".film").count() == 0
     assert rgb(pg, ".paper") == "rgba(0, 0, 0, 0)" and box(pg, ".doc")["width"] <= 760 and box(pg, ".scr")["x"] == 0
     neat(pg, size in (IPHONE, ANDROID))
     done(ctx, pg)
 
 
 @BIG
-def test_hide_mine(browser, base_url, size):
+def test_mine_over_sheet(browser, base_url, size):
+    """Список поверх ленты: открывается из «⋯», закрывается Esc, щелчком мимо и крестиком; лист и курсор на месте."""
     ctx, pg = desk(browser, base_url, size)
     put(pg, 1, 5)
-    s, b, text, pw = box(pg, ".paper"), box(pg, ".tgl"), pg.locator(".tgl"), box(pg, ".toc")["width"]
-    wide = size["viewport"]["width"] >= 1280
-    assert text.get_attribute("aria-label") == ("Скрыть конспекты" if wide else "Показать конспекты")
-    text.click()
-    pg.wait_for_timeout(500)
-    assert box(pg, ".tgl") == b
-    if wide:   # список скрыт, а лист и «Слайды» на месте (решение 27 декабря)
-        n, q = box(pg, ".paper"), box(pg, ".toc")
-        assert n == s and q["width"] == pw and n["x"] + n["width"] <= q["x"]
-        assert abs(q["x"] + q["width"] - size["viewport"]["width"]) < 1
-        neat(pg, False)
-    else:
-        assert box(pg, ".paper") == s
-    assert pg.locator(".mine b").first.is_visible() != wide
-    assert text.get_attribute("aria-label") == ("Показать конспекты" if wide else "Скрыть конспекты")
-    assert caret(pg) == [1, 5] and pg.evaluate("document.activeElement.className") == "rows"
-    if wide:   # выбор помнит браузер
-        pg.reload()
-        ready(pg)
-        assert pg.locator(".mine b").first.is_hidden() and pg.locator(".mine .add").is_hidden() and box(pg, ".paper") == n
-        text.click()
-        pg.wait_for_timeout(500)
-        assert pg.locator(".mine b").first.is_visible() and box(pg, ".paper") == s
-    else:      # поверх листа; касание мимо закрывает, курсор на месте
-        neat(pg, False)
-        pg.mouse.click(s["x"] + s["width"] - 60, s["y"] + 300)
-        pg.wait_for_timeout(300)
-        assert pg.locator(".mine b").first.is_hidden() and caret(pg) == [1, 5]
-        text.click()
-        opened(pg)
-        pg.keyboard.press("Escape")
-        assert text.get_attribute("aria-expanded") == "false"
-        text.click()
-        pg.locator(".mine a").nth(1).click()
-        pg.wait_for_function("OL_EDITOR.doc() && OL_EDITOR.doc().title === 'Конспект 1'")
-        assert text.get_attribute("aria-expanded") == "false"
+    s = box(pg, ".paper")
+    shut = lambda: pg.locator(".mine").wait_for(state="hidden")
+    for how in ("Escape", "мимо", "крестик"):
+        mine(pg)
+        assert across(pg) == (s["x"], s["width"]) and pg.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        if how == "Escape":
+            pg.keyboard.press("Escape")
+        elif how == "мимо":
+            pg.mouse.click(s["x"] + s["width"] - 60, s["y"] + 300)
+        else:
+            pg.locator(".mine .off").click()
+        shut()
+        assert caret(pg) == [1, 5], how
+    mine(pg)
+    pg.locator(".mine a").nth(1).click()
+    pg.wait_for_function("OL_EDITOR.doc() && OL_EDITOR.doc().title === 'Конспект 1'")
+    shut()
     done(ctx, pg)
-
-
-def test_hide_mine_without_storage(browser, base_url):
-    ctx, pg = desk(browser, base_url, W(1440))
-    pg.evaluate("() => { Storage.prototype.setItem = () => { throw new Error('нет'); }; }")
-    pg.locator(".tgl").click()
-    assert pg.evaluate("document.documentElement.classList.contains('mine-off')")
-    ctx.close()
 
 
 # ----- Мои конспекты -----
 
 def test_switch_keeps_edits_and_panel(browser, base_url):
+    """Перешли в другой конспект из списка — набранное в этом сохраняется."""
     ctx, pg = desk(browser, base_url, W(1440, 700), outs=book(28))
     put(pg, 1, 0)
     pg.keyboard.type("Новое ")
-    pg.evaluate("""() => { const l = document.querySelector('.mine .lst'); l.scrollTop = 500; window.__l = l; window.__top = l.scrollTop; window.__gone = 0;
-      new MutationObserver(m => m.forEach(x => { window.__gone += x.removedNodes.length; })).observe(l, { childList:true });
-      const look = () => { if (!l.isConnected || l.scrollTop !== window.__top || !l.offsetHeight) window.__gone += 100; if (!window.__stop) requestAnimationFrame(look); }; look(); }""")
-    assert pg.evaluate("__top") > 300
+    mine(pg)
     pg.locator(".mine a", has_text="Конспект 12").click()   # облако записать не успело
     pg.wait_for_function("OL_EDITOR.doc() && OL_EDITOR.doc().title === 'Конспект 12'")
-    assert texts(pg, ".mine .on b") == ["Конспект 12"] and lines(pg) == ["Текст 12"] and texts(pg, ".toc .go .lb") == ["Заставка", "Быть незваным и всё же принятым"]
-    pg.wait_for_timeout(300)
-    pg.evaluate("window.__stop = true")
-    assert pg.evaluate("[__gone, __l === document.querySelector('.mine .lst')]") == [0, True]
+    pg.wait_for_function("document.querySelectorAll('.film .st').length === 2")
+    assert lines(pg) == ["Текст 12"] and texts(pg, FILM + ".st-name") == ["Заставка Конспект 12", "цитата Иван ПЕТРОВ"]
+    mine(pg)
+    assert texts(pg, ".mine .on b") == ["Конспект 12"]
+    pg.keyboard.press("Escape")
     pg.wait_for_function("fakeCloud.db().sermons.a.blocks[0].speech.startsWith('Новое ')")
     pg.go_back()
     pg.wait_for_function("OL_EDITOR.doc() && OL_EDITOR.doc().title === 'Милосердие'")
-    assert lines(pg)[0].startswith("Новое ") and texts(pg, ".mine .on b") == ["Милосердие"]
+    assert lines(pg)[0].startswith("Новое ")
+    mine(pg)
+    assert texts(pg, ".mine .on b") == ["Милосердие"]
     done(ctx, pg)
 
 
@@ -172,6 +167,7 @@ def test_panel_follows_title_date_status(browser, base_url):
 
 def test_new_outline_from_panel(browser, base_url):
     ctx, pg = desk(browser, base_url, W(1440))
+    mine(pg)
     b = pg.locator(".mine .add")
     assert b.get_attribute("aria-label") == "Новый конспект"
     b.click()
@@ -180,6 +176,7 @@ def test_new_outline_from_panel(browser, base_url):
     pg.locator(".meta-sheet input").first.fill("Свежий")
     pg.locator(".meta-sheet .btn.primary").click()
     pg.wait_for_function("OL_EDITOR.doc() && OL_EDITOR.doc().title === 'Свежий'")
+    mine(pg)
     pg.wait_for_function("document.querySelector('.mine .on b').textContent === 'Свежий'")
     assert pg.locator(".mine a").count() == 4
     done(ctx, pg)
@@ -189,13 +186,15 @@ def test_new_outline_from_panel(browser, base_url):
 def test_foreign_outline_same_sheet(browser, base_url, theme):
     outs = book() + [outline("e1", "Свой", owner="e@x.pl")]
     ctx, pg = start(browser, base_url, W(1440), user={"email": "e@x.pl", "name": "Е"}, members={"e@x.pl": {"role": "editor"}}, outlines=[dict(outs[0], status="ready")] + outs[1:], open=OPEN, edit=False, color_scheme=theme)
-    assert texts(pg, ".mine b") == ["Свой"] and pg.locator(".mine .on").count() == 0 and texts(pg, ".toc .go .lb") == NAMES
+    assert texts(pg, FILM + ".st-name") == NAMES
     assert pg.locator(".au, .rows [data-f]").count() == 0 and texts(pg, ".sig") == ["Иван ПЕТРОВ"]
     s, x = pg.evaluate("() => { const g = document.createRange(); g.selectNodeContents(document.querySelector('.sig')); return [g.getBoundingClientRect().left, document.querySelector('.qu .x').getBoundingClientRect().left]; }")
     assert abs(s - x) < 1
-    pg.locator(".toc .go").nth(3).click()
+    pg.locator(FILM).last.click()
     pg.wait_for_function("document.querySelector('.scr').scrollTop > 100")
     neat(pg, False)
+    mine(pg)
+    assert texts(pg, ".mine b") == ["Свой"] and pg.locator(".mine .on").count() == 0
     pg.locator(".mine a").click()
     pg.wait_for_function("OL_EDITOR.doc() && OL_EDITOR.doc().title === 'Свой'")
     ctx.close()
@@ -205,27 +204,27 @@ def test_foreign_outline_same_sheet(browser, base_url, theme):
 
 def test_slides_follow_edits(browser, base_url):
     ctx, pg = desk(browser, base_url, W(1440), outs=[outline("a", rows=T("Текст", {"type": "quote", "text": "Слова"}, ""))])
-    assert texts(pg, ".toc .go .lb") == ["Заставка", "Слова"]
+    pg.wait_for_function("document.querySelectorAll('.film .st').length === 2")
     put(pg, 3, 0)
     add(pg, "thesis")
-    pg.wait_for_function("document.querySelectorAll('.toc .go').length === 3")
-    assert texts(pg, ".toc .go .lb")[-1] == "Тезис"
+    pg.wait_for_function("document.querySelectorAll('.film .st').length === 3")
     pg.keyboard.type("Бог <b>щедр")
-    pg.wait_for_function("[...document.querySelectorAll('.toc .lb')].pop().textContent === 'Бог <b>щедр'")
+    pg.wait_for_function("[...document.querySelectorAll('.film .st')].pop().querySelector('.sl').textContent.replace(/\\u00a0/g, ' ').includes('Бог <b>щедр')")
     pg.locator(".hist-undo").click()
     pg.locator(".hist-undo").click()
-    pg.wait_for_function("document.querySelectorAll('.toc .go').length === 2")
+    pg.wait_for_function("document.querySelectorAll('.film .st').length === 2")
     done(ctx, pg)
 
 
 def test_typing_is_fast_on_300_lines(browser, base_url):
     many = [x for i in range(150) for x in (f"Абзац {i}. " + P[:120], {"type": "thesis", "text": f"Тезис {i}"})]
     ctx, pg = desk(browser, base_url, W(1440), outs=[outline("a", rows=T(*many))] + book(30)[1:])
-    assert pg.locator(".toc .go").count() == 151
+    pg.wait_for_function("document.querySelectorAll('.film .st').length === 151")
     put(pg, 1, 0)
     ms = pg.evaluate("""() => { let paint = 0, max = 0; const t0 = performance.now();
       for (let i = 0; i < 40; i++){ const t = performance.now(); document.execCommand('insertText', false, 'а'); max = Math.max(max, performance.now() - t); }
       const all = performance.now() - t0, p = performance.now(); OL_PANELS.paint(); return [all / 40, performance.now() - p]; }""")
+    print("набор на 300 строк, мс: на знак %.1f, перерисовка колонок %.1f" % tuple(ms))
     assert ms[0] < 50 and ms[1] < 120, ms
     pg.wait_for_timeout(300)
     assert lines(pg)[0].startswith("а" * 40)
@@ -242,8 +241,9 @@ def test_click_below_text_and_on_desk(browser, base_url, size):
     s, scr = box(pg, ".paper"), box(pg, ".scr")
     pg.mouse.click(scr["x"] + 1, s["y"] + 200)            # серый фон слева от листа
     pg.mouse.click(s["x"] + 200, s["y"] - 10)              # над листом
-    pl = box(pg, ".toc")
-    pg.mouse.click(pl["x"] + 40, pl["y"] + pl["height"] - 20)
+    for side in (".cols > .film", ".cols > .sv"):          # пустое место в ленте и под слайдом
+        pl = box(pg, side)
+        pg.mouse.click(pl["x"] + 20, pl["y"] + pl["height"] - 12)
     assert caret(pg) == [1, 2] and pg.evaluate("document.activeElement.className") == "rows"
     pg.mouse.click(s["x"] + 200, s["y"] + s["height"] - 40)   # лист ниже текста
     assert caret(pg) == [2, 9]
@@ -264,7 +264,7 @@ def test_options_bar_and_date_stay_on_sheet(browser, base_url, size):
     add(pg, "scripture")
     pg.wait_for_selector(".stp button")
     assert inside(box(pg, ".box.op"))
-    assert texts(pg, ".toc .go .lb") == ["Заставка"]   # место ещё не выбрано — слайда нет
+    assert pg.locator(".film .st").count() == 1   # место ещё не выбрано — слайда нет
     pg.keyboard.press("Escape")
     pg.locator(".dt").click()
     c, d = box(pg, ".cal"), box(pg, ".dt")

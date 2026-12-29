@@ -33,11 +33,11 @@ def test_settings_window_for_editor_only(browser, base_url):
     page.evaluate("openSlidesCfg()")
     sheet = page.locator(".sheet.scfg")
     text = sheet.inner_text()
-    for gone in ("config.json", "Общие (по умолчанию)", "Плотность шрифта", "только в этом браузере", "обязательно"):
+    for gone in ("config.json", "Общие (по умолчанию)", "Плотность шрифта", "только в этом браузере", "обязательно", "Расположение панелей"):
         assert gone not in text, gone
-    # открывается на «Общем»: шрифты, поля, фон, панели; пример — четыре мини-слайда
+    # открывается на «Общем»: шрифты, поля, фон; пример — четыре мини-слайда
     assert sheet.locator(".scfg-tabs button.on").inner_text() == "Общее"
-    for there in ("Шрифты", "Шрифт для греческого", "Поля и название слайда", "Фон", "Расположение панелей", "Общие настройки действуют на все виды слайдов"):
+    for there in ("Шрифты", "Шрифт для греческого", "Поля и название слайда", "Фон", "Общие настройки действуют на все виды слайдов"):
         assert there in text, there
     for gone in ("Название проповеди", "Как стоят стихи", "Размер 100 %"):
         assert gone not in text, gone

@@ -405,7 +405,6 @@ function scriptureEditor(block, it, pi){
     grid.title = it.lang === 'own' ? 'Выберите номера стихов, а текст каждого стиха вставьте ниже. Shift + щелчок — выделить диапазон'
       : 'Нажимайте на номера стихов. Shift + щелчок — выделить диапазон. Текст можно поправить ниже: выделить слово, сделать жирным';
   }
-  if (block.items.findIndex(x => x.kind === 'scripture') === pi) wrap.append(splitSection(block, it));   // «Слайды отрывка» (этап 10.4) — под выбором стихов
   if (it.verses.length){
     const vs = h('div', { class:'verses fmt-zone' }, fmtBar());
     const manual = splitItem(block) === it && block.split && block.split.mode === 'manual' && it.verses.length > 1 && !readOnly();
@@ -424,34 +423,6 @@ function scriptureEditor(block, it, pi){
     wrap.append(vs);
   }
   return wrap;
-}
-/* «Слайды отрывка» (этап 10.4): весь отрывок на одном слайде, по N стихов или вручную — линиями между стихами */
-function splitSection(block, it){
-  const ok = splitItem(block) === it && (it.verses || []).length > 1;
-  const sp = block.split || {}, mode = ok ? sp.mode || 'whole' : 'whole';
-  const set = (m, per) => { setSplitMode(block, m, per); change(); rerender(block); };
-  const sec = h('div', { class:'split-sec' + (ok ? '' : ' off') },
-    h('span', { class:'lbl', text:'Слайды отрывка' }),
-    toggle([['whole', 'Целиком'], ['verses', 'По стихам'], ['manual', 'Вручную']], mode, v => set(v, v === 'verses' && !sp.per ? suggestPer(block, SQUEEZE[block.id]) : 0)));
-  if (!ok){
-    sec.inert = true;
-    sec.title = (it.verses || []).length > 1 || block.items.length > 1 ? SPLIT_OFF_TIP : 'Выберите несколько стихов, и отрывок можно будет разбить на слайды';
-    return sec;
-  }
-  if (mode === 'verses'){
-    const per = Math.max(1, sp.per || 2), max = it.verses.length;
-    const minus = h('button', { type:'button', title:'Меньше стихов на слайде', 'aria-label':'Меньше стихов на слайде', disabled:per <= 1, onclick:e => { e.preventDefault(); set('verses', per - 1); } }, '−');
-    const plus = h('button', { type:'button', title:'Больше стихов на слайде', 'aria-label':'Больше стихов на слайде', disabled:per >= max, onclick:e => { e.preventDefault(); set('verses', per + 1); } }, '+');
-    sec.append(h('div', { class:'opt-row' }, h('div', { class:'step', style:'margin:0' }, minus, h('span', { text:String(per) }), plus),
-      h('span', { class:'hint', style:'margin:0', text:plural(per, 'стих', 'стиха', 'стихов') + ' на слайде' })));
-  } else if (mode === 'manual') sec.append(h('p', { class:'hint', text:'Нажмите на линию между стихами, чтобы начать с этого стиха новый слайд. Ещё раз — убрать разрыв.' }));
-  const ps = passageParts(block);
-  if (ps){
-    const nums = slideNums(), us = unitsOf(block);
-    sec.append(h('div', { class:'parts' }, us.map(u => h('button', { type:'button', class:'part-row' + (u.id === selId ? ' on' : ''), onclick:() => selectBlock(u.id) },
-      h('span', { class:'pr-n', text:String(nums[u.id]) }), ' — ' + u.items[0].ref + ' · ' + versesWord(u._part.count)))));
-  }
-  return sec;
 }
 function autoVerseRow(block, it, pi, vi){
   const v = it.verses[vi];
@@ -472,9 +443,6 @@ function itemHead(block, it, i){
   const n = block.items.length;
   const moveItem = d => { const j = i + d; if (j < 0 || j >= n) return; block.items.splice(i, 1); block.items.splice(j, 0, it); change(); rerender(block); };
   const tools = h('div', { class:'itools' });
-  if (it.kind === 'text' && block.type === 'scripture') tools.append(partStepper(block, it, 'scrText'));   // размер блока «Текст» (этап 10.5.6)
-  if (it.kind === 'text') [['left', 'alignl', 'По левому краю'], ['center', 'alignc', 'По центру'], ['right', 'alignr', 'По правому краю']].forEach(([a, icn, t]) =>
-    tools.append(iconBtn(icn, t, () => { it.align = a; change(); rerender(block); }, it.align === a ? 'on' : '')));
   if (n > 1){
     tools.append(iconBtn('up', 'Выше на слайде', () => moveItem(-1)), iconBtn('down', 'Ниже на слайде', () => moveItem(1)),
       iconBtn('close', 'Убрать со слайда', () => { block.items.splice(i, 1); change(); rerender(block); }, 'danger'));
@@ -485,71 +453,12 @@ function itemHead(block, it, i){
 /* Размер текста: цитата — от 100% (= на 10% крупнее имени автора) до 85%, тезис — от 100% до 70%, шаг 1% */
 const scaleRange = t => { const z = slidesCfg().kinds[t]; return z && z.max ? { min:z.min, max:z.max } : null; };   // диапазон из общих настроек слайдов
 const blkScale = b => { const R = scaleRange(b.type); return R ? Math.min(R.max, Math.max(R.min, Math.round(+b.scale || 100))) : 100; };
-function scaleStepper(b){
-  const R = scaleRange(b.type);
-  const val = h('span'), minus = h('button', { type:'button', title:'Мельче на 1%', 'aria-label':'Мельче на 1%' }, '−'),
-    plus = h('button', { type:'button', title:'Крупнее на 1%', 'aria-label':'Крупнее на 1%' }, '+');
-  const show = () => { const v = blkScale(b); val.textContent = v + '%'; minus.disabled = v <= R.min; plus.disabled = v >= R.max; };
-  const step = d => { b.scale = blkScale(b) + d; show(); change(); updateCounter(b); };
-  minus.addEventListener('click', e => { e.preventDefault(); step(-1); });
-  plus.addEventListener('click', e => { e.preventDefault(); step(1); });
-  show();
-  return h('div', { class:'step', title:'Размер текста' }, minus, val, plus);
-}
 /* Ширина области текста у цитаты «слева / справа» (этап 9.5): ползунок 30–80 %, число рядом */
 function halfWidthRow(b){
   const v0 = clampHalfW(b.halfW), val = h('span', { class:'half-w-val', text:v0 + '%' });
   const inp = h('input', { type:'range', min:String(HALF_W.min), max:String(HALF_W.max), step:String(HALF_W.step), value:String(v0), 'aria-label':'Ширина текста, % ширины слайда',
     oninput:e => { b.halfW = clampHalfW(e.target.value); val.textContent = b.halfW + '%'; change(); updateCounter(b); } });
   return h('div', { class:'half-w' }, h('div', { class:'lbl-row' }, h('span', { class:'lbl', text:'Ширина текста' }), val), inp);
-}
-/* «− 100 % +» у части тезиса и у блока «Текст» на слайде Писания: размер хранится в o.scale, предел — из настроек слайдов (вид kind), шаг 1% */
-function partStepper(b, o, kind){
-  const R = scaleRange(kind || 'thesis'), cur = () => Math.min(R.max, Math.max(R.min, Math.round(+o.scale || 100)));
-  const val = h('span'), minus = h('button', { type:'button', title:'Мельче на 1%', 'aria-label':'Мельче на 1%' }, '−'),
-    plus = h('button', { type:'button', title:'Крупнее на 1%', 'aria-label':'Крупнее на 1%' }, '+');
-  const show = () => { const v = cur(); val.textContent = v + '%'; minus.disabled = v <= R.min; plus.disabled = v >= R.max; };
-  const step = d => { o.scale = cur() + d; show(); change(); updateCounter(b); };
-  minus.addEventListener('click', e => { e.preventDefault(); step(-1); });
-  plus.addEventListener('click', e => { e.preventDefault(); step(1); });
-  show();
-  return h('div', { class:'step', style:'margin:0', title:'Размер этого текста' }, minus, val, plus);
-}
-/* Размер названия на заставке: один на всю проповедь — меняется на всех её заставках сразу (state.settings.splash) */
-function splashStepper(){
-  const R = scaleRange('splash');
-  const val = h('span'), minus = h('button', { type:'button', title:'Мельче на 1%', 'aria-label':'Мельче на 1%' }, '−'),
-    plus = h('button', { type:'button', title:'Крупнее на 1%', 'aria-label':'Крупнее на 1%' }, '+');
-  const show = () => { const v = splashScale(); val.textContent = v + '%'; minus.disabled = v <= R.min; plus.disabled = v >= R.max; };
-  const step = d => { state.settings.splash = splashScale() + d; show(); change(); refreshSplash(); state.blocks.forEach(x => { if (x.type === 'splash') refreshThumb(x); }); };
-  minus.addEventListener('click', e => { e.preventDefault(); step(-1); });
-  plus.addEventListener('click', e => { e.preventDefault(); step(1); });
-  show();
-  return h('div', { class:'step', title:'Размер названия на всех заставках этой проповеди. Длинное название форма уменьшит сама, чтобы оно поместилось' }, minus, val, plus);
-}
-/* 26.11: размер нижней строки заставки (имя и дата), один на всю проповедь — state.settings.splashFootSize, % от размера из настроек слайдов */
-function splashFootStepper(){
-  const val = h('span'), minus = h('button', { type:'button', title:'Мельче на 5%', 'aria-label':'Мельче' }, '−'),
-    plus = h('button', { type:'button', title:'Крупнее на 5%', 'aria-label':'Крупнее' }, '+');
-  const show = () => { const v = splashFootScale(); val.textContent = v + '%'; minus.disabled = readOnly() || v <= SPLASH_FOOT_MIN; plus.disabled = readOnly() || v >= SPLASH_FOOT_MAX; };
-  const step = d => { const v = Math.min(SPLASH_FOOT_MAX, Math.max(SPLASH_FOOT_MIN, splashFootScale() + d)); if (v === 100) delete state.settings.splashFootSize; else state.settings.splashFootSize = v;
-    show(); change(); refreshSplash(); state.blocks.forEach(x => { if (x.type === 'splash') refreshThumb(x); }); };
-  minus.addEventListener('click', e => { e.preventDefault(); step(-5); });
-  plus.addEventListener('click', e => { e.preventDefault(); step(5); });
-  show();
-  return h('div', { class:'step spl-foot-step', title:'Размер имени и даты на всех заставках этой проповеди' }, minus, val, plus);
-}
-function alignTools(b){
-  const cur = b.align || 'center';
-  return h('div', { class:'itools', title:'Выравнивание текста' },
-    [['left', 'alignl', 'По левому краю'], ['center', 'alignc', 'По центру'], ['right', 'alignr', 'По правому краю']].map(([a, icn, t]) =>
-      iconBtn(icn, t, () => { b.align = a; change(); rerender(b); }, cur === a ? 'on' : '')));
-}
-function valignTools(b){
-  const cur = b.valign || 'center';
-  return h('div', { class:'itools', title:'Выравнивание по вертикали' },
-    [['top', 'vtop', 'Прижать к верху'], ['center', 'vmid', 'По центру по вертикали'], ['bottom', 'vbot', 'Прижать к низу']].map(([a, icn, t]) =>
-      iconBtn(icn, t, () => { b.valign = a; change(); rerender(b); }, cur === a ? 'on' : '')));
 }
 /* Название тезиса по умолчанию: первые слова текста (до 5), сколько целиком влезет в лимит длины.
    Пока название не правили руками, оно меняется вместе с текстом */
@@ -683,63 +592,23 @@ const BODY = {
         const part = partEditor(b, it, i);
         part.append(h('div', { class:'chips' }, chip('plus', 'Стих', () => addVerse(b, it, i))));
         box.append(part);
-        if (b.items.findIndex(x => x.kind === 'scripture') === i) box.append(splitSection(b, it));   // введённое вручную место не разбивается: раздел неактивен
       }
       else box.append(scriptureEditor(b, it, i));
       body.append(box);
     });
-    const hasScr = b.items.some(it => it.kind === 'scripture');
     if (!isSplit(b)) body.append(h('div', { class:'chips' },   // отрывок разбит на слайды — добавлять нечего (passage.js, isSplit)
       chip('plus', 'Место Писания', () => addItem(b, newScripture())),
       chip('plus', 'Текст', () => addItem(b, newTextItem())),
-      chip('plus', 'Линия', () => addItem(b, newLineItem())),
-      hasScr && chip('arrow', 'Продолжить на новом слайде', () => continueScripture(b), 'accent')));
+      chip('plus', 'Линия', () => addItem(b, newLineItem()))));
     // вид стихов (в строку / с новой строки, рамка, заглавные, перевод, выравнивание) — общий для всех слайдов, в «Настройках слайдов»;
     // подсказка об этом — всплывающая у заголовка панели (slides.js, renderSide)
   },
-  splash(b, body, n){
-    // этап 9.5: только настройки, все — общие на заставки проповеди. Название, дату и автора меняют в «О проповеди» (шапка)
-    const all = () => {
-      refreshSplash(); state.blocks.forEach(x => { if (x.type === 'splash') refreshThumb(x); });
-      const bar = stageEl && stageEl.querySelector('.stage-bar'); if (bar) bar.replaceWith(stageBar(b, slideNums()[b.id]));   // кнопка «JPEG» у своей заставки неактивна
-      splashPanelRefresh();   // строка «на фоне серии» (этап 10.9.3) появляется и пропадает
-    };
-    // 26.11: наверху — «Создать заставку» / «Загрузить заставку». В «Создать» — сначала «Текст» (название и нижняя строка: включить и размер),
-    // ниже «Фон» (текущий / свой) — текст стоит выше, чтобы панель не прыгала при смене фона
-    const fill = () => {
-      const mode = splashOwnMode(), make = mode !== 'full';
-      if (make) splashMakeMode = mode;   // вернуться из «Загрузить» к тому же фону
-      const seg = (cls, items, cur, set) => h('div', { class:'toggle ' + cls, role:'group' }, items.map(([k, t]) =>
-        h('button', { type:'button', class:'sm-' + k + (k === cur ? ' on' : ''), 'aria-pressed':String(k === cur), disabled:readOnly() ? true : null, onclick:() => set(k) }, t)));
-      const setMode = m => { if (m === splashOwnMode()) return; if (m !== 'full') splashMakeMode = m; splashModeSet(m, all); fill(); };
-      const kids = [seg('splash-kind', [['make', 'Создать заставку'], ['full', 'Загрузить заставку']], make ? 'make' : 'full',
-        k => setMode(k === 'full' ? 'full' : splashMakeMode))];
-      if (make){
-        const row = (cls, label, on, set, stepper) => {
-          const box = h('div', { class:'spl-row ' + cls + (on ? '' : ' off') });
-          box.append(h('label', { class:'switch' }, h('input', { type:'checkbox', checked:on, disabled:readOnly() ? true : null,
-            onchange:e => { set(e.target.checked); box.classList.toggle('off', !e.target.checked); change(); all(); } }), h('span', { class:'sw' }), label), stepper);
-          return box;
-        };
-        kids.push(h('div', { class:'spl-sec' }, h('div', { class:'lbl', text:'Текст' }),
-          row('spl-title', 'Название проповеди', splashTitleOn(b), v => { if (v) delete state.settings.splashTitle; else state.settings.splashTitle = false; }, splashStepper()),
-          row('spl-foot', 'Имя и дата внизу', splashFootOn(b), v => { state.settings.splashFoot = v; }, splashFootStepper())));
-        kids.push(h('div', { class:'spl-sec' }, h('div', { class:'lbl', text:'Фон' }),
-          seg('splash-mode', [['normal', 'Текущий фон'], ['bg', 'Свой фон']], mode, setMode)));
-      }
-      kids.push(splashPanel(all));   // картинка: «Загрузить · Заменить · Удалить», затемнение (этап 9.6, 10.9.1.1, 10.9.2.1)
-      body.querySelectorAll(':scope > .own-splash').forEach(x => x.remove());
-      body.append(h('div', { class:'own-splash' }, ...kids));
-    };
-    fill();
-  },
+  splash(){},   // вид — в меню (under.js, underSplash); название, дату и автора меняют на листе
   thesis(b, body, n){
     const parts = b.parts, cnt = parts.length;
     parts.forEach((p, i) => {
       const moveP = d => { const j = i + d; if (j < 0 || j >= cnt) return; parts.splice(i, 1); parts.splice(j, 0, p); syncThesisText(b); syncAutoName(b); change(); rerender(b); };
       const tools = h('div', { class:'itools' });
-      if (p.kind === 'text') [['left', 'alignl', 'По левому краю'], ['center', 'alignc', 'По центру'], ['right', 'alignr', 'По правому краю']].forEach(([a, icn, t]) =>
-        tools.append(iconBtn(icn, t, () => { p.align = a; change(); rerender(b); }, p.align === a ? 'on' : '')));
       if (cnt > 1) tools.append(iconBtn('up', 'Выше', () => moveP(-1)), iconBtn('down', 'Ниже', () => moveP(1)),
         iconBtn('close', 'Убрать', () => { parts.splice(i, 1); syncThesisText(b); syncAutoName(b); change(); rerender(b); }, 'danger'));
       const box = h('div', { class:'item k-' + p.kind + (p.kind === 'text' ? ' fmt-zone' : '') },
@@ -748,8 +617,6 @@ const BODY = {
       else {
         box.append(fmtBar(true), rich(p.html, { key:b.id + ':p' + i, lists:true, ph:i ? 'Ещё текст на этом слайде' : 'Мысль, пункт плана или пояснение слова',
           onInput:v => { p.html = v; syncThesisText(b); syncAutoName(b); change(); updateCounter(b); }, onEnter:listEnter }));
-        box.append(h('div', { class:'opt-row' }, partStepper(b, p),
-          sw('Рамка пунктиром', p.frame, v => { p.frame = v; change(); updateCounter(b); })));
       }
       if (i) body.append(h('div', { class:'divider', text:'на этом же слайде' }));
       body.append(box);
@@ -757,34 +624,13 @@ const BODY = {
     body.append(h('div', { class:'chips' },
       chip('plus', 'Текст', () => { parts.push(newThesisPart()); change(); rerender(b); focusRich(b.id + ':p' + (parts.length - 1), 0); }),
       chip('plus', 'Линия', () => { parts.push(newLineItem()); change(); rerender(b); })));
-    body.append(h('div', { class:'opt-row' }, h('span', { class:'lbl', style:'margin:0' , text:'Весь текст по вертикали' }), valignTools(b)));
   },
   quote(b, body){
     // 26.11: три блока — «Текст» (строка кнопок как у текста на слайде, поле, «Расположение»), «Автор», «Фото»
     const outer = body, grp = (title, cls) => { const g = h('section', { class:'grp ' + cls }, h('div', { class:'grp-head', text:title })); outer.append(g); return g; };
-    const ro = readOnly(), half = b.half === 'left' || b.half === 'right', tb = b.textBox || { ha:'center', va:'center' };
-    const flag = (cls, label, text, on, set) => h('button', { type:'button', class:'pt-flag ' + cls + (on ? ' on' : ''), title:label, 'aria-label':label, 'aria-pressed':String(on), disabled:ro ? true : null,
-      onclick:e => { const v = !e.currentTarget.classList.contains('on'); e.currentTarget.classList.toggle('on', v); e.currentTarget.setAttribute('aria-pressed', String(v)); set(v); change(); updateCounter(b); } }, text);
-    // выравнивание в рамке — только у «Текст слева / справа» (у «Во всю ширину» рамки нет)
-    const al = (key, list) => h('div', { class:'pt-seg q-' + key }, list.map(([v, icn, t]) => h('button', { type:'button', class:'pt-al' + (tb[key] === v ? ' on' : ''), 'data-a':v, title:t, 'aria-label':t,
-      'aria-pressed':String(tb[key] === v), disabled:ro ? true : null, onclick:() => tbSet(b, x => { x[key] = v; }) }, ic(icn))));
     body = grp('Текст', 'grp-text');
-    body.append(h('div', { class:'pt-bar q-bar' }, scaleStepper(b),
-      half ? al('ha', [['left', 'alignl', 'По левому краю'], ['center', 'alignc', 'По центру'], ['right', 'alignr', 'По правому краю']]) : null,
-      half ? al('va', [['top', 'vtop', 'Прижать к верху'], ['center', 'vmid', 'По центру по вертикали'], ['bottom', 'vbot', 'Прижать к низу']]) : null,
-      h('div', { class:'pt-seg pt-frame-seg' }, flag('pt-frame q-frame', 'Рамка пунктиром', ic('dashframe'), !!b.frame, v => { b.frame = v; }))));
     body.classList.add('fmt-zone');
     body.append(fmtBar(), rich(b.text, { key:b.id + ':t', ph:'Текст цитаты, без кавычек. Enter — новая строка', onInput:v => { b.text = v; change(); updateCounter(b); } }));
-    // «Расположение»: три мини-слайда (где текст, где фото), справа — «Выровнять по свободному месту» и «Сбросить» значками
-    const place = h('div', { class:'q-places', role:'group', 'aria-label':'Место текста' }, [['left', 'Текст слева'], ['full', 'Во всю ширину'], ['right', 'Текст справа']].map(([v, t]) =>
-      h('button', { type:'button', class:'q-place q-place-' + v + ((b.half || 'full') === v ? ' on' : ''), 'data-v':v, title:t, 'aria-label':t, 'aria-pressed':String((b.half || 'full') === v), disabled:ro ? true : null,
-        onclick:() => { if ((b.half || 'full') === v) return; photoHalfSwitch(b, v); textBoxHalfSwitch(b, v); b.half = v; change(); rerender(b); } },
-        h('span', { class:'q-mini-t' }), v !== 'full' ? h('span', { class:'q-mini-p' }) : null)));
-    const tools = half ? h('div', { class:'pt-seg q-fit' },
-      h('button', { type:'button', class:'pt-al tb-fit', title:'Выровнять по свободному месту', 'aria-label':'Выровнять по свободному месту', disabled:ro ? true : null, onclick:() => tbFitFree(b) }, ic('fit')),
-      b.textBox ? h('button', { type:'button', class:'pt-al tb-reset', title:'Сбросить: текст на место по «Месту текста»', 'aria-label':'Сбросить', disabled:ro ? true : null, onclick:() => tbReset(b) }, ic('undo')) : null) : null;
-    body.append(h('div', { class:'q-place-sec' }, h('div', { class:'lbl', text:'Расположение' }), h('div', { class:'q-place-row' }, place, tools)));
-    if (half && !b.textBox) body.append(halfWidthRow(b));   // этап 10.5.5: своя рамка текста заменяет «Ширину текста»
     // этап 10.5: имя и фамилия отдельно (на слайде фамилия жирным); пока печатают — подсказки из фотобанка (photos.js)
     const who = () => { change(); updateCounter(b); };
     const fi = input(b, 'first', 'Корри', { autocomplete:'off', oninput:e => { b.first = e.target.value; who(); } });
@@ -793,26 +639,13 @@ const BODY = {
     authorSuggest(b, fi, sugg); authorSuggest(b, la, sugg);
     // этап 10.5.2: «Из фотобанка» — окно выбора человека и фото (photopick.js), есть всегда, даже без фото
     body = grp('Автор', 'grp-author');
-    // 26.11: «Из фотобанка» — в заголовке блока; подписи полей мелко внутри полей
-    body.querySelector('.grp-head').append(h('button', { type:'button', class:'btn small au-bank', disabled:readOnly() ? true : null, onclick:() => openPhotoPick(b, false) }, 'Из фотобанка'));
     const inField = (label, inp) => h('label', { class:'q-in' }, h('span', { class:'q-in-lbl', text:label }), inp);
     body.append(h('div', { class:'au-wrap' }, h('div', { class:'grid-2' }, inField('Имя', fi), inField('Фамилия', la)), sugg));
     body.append(inField('Подпись под именем', input(b, 'caption', 'Книга, год, откуда цитата', { oninput:e => { b.caption = e.target.value; change(); updateCounter(b); } })));
-    if ((b.half === 'left' || b.half === 'right') && b.photo){   // «Во всю ширину» — фото нет, блока нет
-      const g = grp('Фото', 'grp-photo'); g.querySelector('.grp-head').append(photoHideSwitch(b)); g.append(photoPanel(b));
-    }
   },
   image(b, body, n){
     body.append(nameField(b, n));
-    // этап 10.9.2: «Попросить редактора» (вместо «Найди сам» и «Пришлю отдельно») и «Загрузить» — картинки и текст (slideimages.js)
-    body.append(toggle([['ask', 'Попросить редактора'], ['upload', 'Загрузить']], b.mode, v => { b.mode = v; change(); rerender(b); updateCounter(b); }));
-    if (b.mode === 'upload'){
-      body.append(picPanel(b));
-      if (String(b.desc || '').trim()) body.append(field('Описание', descArea(b, '')));   // этап 11.4: описание проповедника к файлу не прячем
-    }
-    else {
-      body.append(field('Требования к картинке', descArea(b, 'Опишите картинку или отправьте её редактору в\u00a0Телеграм.')));
-    }
+    body.append(field('Требования к картинке', descArea(b, 'Опишите картинку или отправьте её редактору в\u00a0Телеграм.')));
   },
   video(b, body, n){
     body.append(nameField(b, n));
@@ -856,6 +689,7 @@ function addBlock(type, at){
   state.blocks.splice(at, 0, nb);
   closeSheet(); selId = nb.id;
   motionFilm(() => { change(); renderMain(); }, { add:nb.id, done:() => flash(nb.id) });   // новая миниатюра вырастает, соседи раздвигаются (motion.js)
+  if (txOn()){ if (matchMedia('(pointer:fine)').matches) OL_EDITOR.edit(nb.id); return; }   // рядом лист: пишут на нём
   // тезис и цитата: курсор сразу в текст (название тезиса сформируется из него само)
   const f = (type === 'thesis' || type === 'quote') ? sideEl.querySelector('.bbody .rich') : type === 'splash' ? stageEl.querySelector('.speech .rich') : sideEl.querySelector('.bbody input, .bbody textarea, .bbody .rich');
   if (f && window.matchMedia('(pointer:fine)').matches) f.focus({ preventScroll:true });

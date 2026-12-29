@@ -1010,13 +1010,14 @@ const OL_EDITOR = (() => {
   function update(doc, c){
     if (!R) return;
     if (comp){ later = doc; return; }
-    const a = document.activeElement, here = !!c || D.contains(a); c = c || car;
+    const a = document.activeElement, here = !!c || D.contains(a), wide = !c && a === R && !getSelection().isCollapsed; if (!c && a === R) caretSync(); c = c || car;   // выделено несколько букв — выделение не трогаем
     const wip = bar.ed && row(bar.ed), p = c && spot(c.id), q = W.getBoundingClientRect(), near = !p || (p.bottom > q.top && p.top < q.bottom);   // отлистнули — лист остаётся где был
     o = doc; hist = []; redoS = []; c = live(c);
     if (wip && olNoPlace(wip)) setRows(rows().map(r => r.id === wip.id && r.type === 'text' && !r.text ? wip : r));   // здесь как раз выбирают место: в облаке это пока пустая строка
     grp = null; saved = null;
     if (bar.ed && !(row(bar.ed) && row(bar.ed).type === 'scripture')) bar.stop();
     draw(true); if (mine && !ctx.bible) bar.fillAll(); tellHist(); paintWho();
+    if (wide && document.activeElement === R && !getSelection().isCollapsed) return;
     if (mine && here && c && !bar.ed && (c.id === 't' || row(c.id))) focus(c.id, posOf(c), !near);
   }
   function close(){
@@ -1030,5 +1031,5 @@ const OL_EDITOR = (() => {
     W = D = T = R = O = F = C0 = C1 = FILE = ctx = o = null; mine = false;
     ['--vh', '--vt'].forEach(k => document.documentElement.style.removeProperty(k));
   }
-  return { ICO, open, update, close, undo, redo, drop(id){ bar.stop(); E.blank(id); draw(true); changed(); }, focus, select, commit(){ if (o && mine) rows().forEach(r => link(r.id)); }, doc:() => o, car:() => car, node:el, on:() => !!R };
+  return { ICO, open, update, close, undo, redo, drop(id){ bar.stop(); E.blank(id); draw(true); changed(); }, focus, select, edit(id){ const r = row(id); if (!mine || !r) return; if (r.type === 'scripture' && r.cx === undefined) bar.open(id); else focus(id, 0); }, commit(){ if (o && mine) rows().forEach(r => link(r.id)); }, doc:() => o, car:() => car, node:el, on:() => !!R };
 })();

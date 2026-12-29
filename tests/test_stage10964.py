@@ -1,5 +1,5 @@
 """Этап 10.9.6.4 (25 ноября 2026): без чёрной полосы внизу экрана, карточка картинки компактнее (отражение, углы, ровные ползунки,
-без «Сбросить правки» и пояснения), блок «Элементы слайда» с перетаскиванием, настройки фото цитаты — у выделенного фото."""
+без «Сбросить правки» и пояснения), элементы слайда (этап 11.9: под слайдом, порядок — кнопками «Выше» и «Ниже»), настройки фото цитаты — у выделенного фото."""
 from test_stage1091 import put_image, open_img
 from test_stage1092 import two_pics, layers, jpeg_px
 from test_stage105 import open_quote, select_photo
@@ -12,7 +12,6 @@ def pic(page, sermon, **extra):
     open_img(page, sermon, todo=False, layers=[L])
     page.wait_for_function("document.querySelectorAll('.stage .sl-pic img[src]').length === 1")
     page.locator(".stage .pic-hit").click()
-    page.locator(".side .ly-card.on .ly-more").click()   # настройки скрыты, пока их не раскроют (25 декабря 2026)
 
 
 def test_no_black_strip_with_long_settings(page, sermon):
@@ -28,24 +27,24 @@ def test_picture_card_compact(page, sermon):
     pic(page, sermon)
     assert page.locator(".side .pic-move-hint").count() == 0 and page.locator(".side .pic-reset").count() == 0
     assert page.locator(".side .pic-left, .side .pic-right").count() == 0
-    page.locator(".side .ly-card.on .pic-tab[data-tab='frame']").click()
-    row = page.locator(".side .ly-card.on .pic-frame-row")   # этап 10.9.6.5: обрезка и отражение — одной строкой
+    page.locator(".side .ly-body .pic-tab[data-tab='frame']").click()
+    row = page.locator(".side .ly-body .pic-frame-row")   # этап 10.9.6.5: обрезка и отражение — одной строкой
     assert row.locator(".pic-crop").count() == 1 and row.locator(".pic-flip svg").count() == 1 and row.locator(".pic-flipv svg").count() == 1
     ys = {round(row.locator(s).bounding_box()["y"] + row.locator(s).bounding_box()["height"] / 2) for s in (".pic-crop", ".pic-flip", ".pic-flipv")}
     assert max(ys) - min(ys) <= 2, ys
-    assert page.locator(".side .ly-card.on .pic-flip").get_attribute("aria-label") == "Отразить слева направо"
+    assert page.locator(".side .ly-body .pic-flip").get_attribute("aria-label") == "Отразить слева направо"
     # ползунки на разных вкладках начинаются и кончаются ровно
     xs = []
     for t in ("frame", "out", "shadow"):
-        page.locator(f".side .ly-card.on .pic-tab[data-tab='{t}']").click()
-        xs += page.evaluate("[...document.querySelectorAll('.side .ly-card.on .pic-pane:not([hidden]) .ph-range')].map(r => { const b = r.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; })")
+        page.locator(f".side .ly-body .pic-tab[data-tab='{t}']").click()
+        xs += page.evaluate("[...document.querySelectorAll('.side .ly-body .pic-pane:not([hidden]) .ph-range')].map(r => { const b = r.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; })")
     assert len(xs) == 3 and len({x[0] for x in xs}) == 1 and len({x[1] for x in xs}) == 1, xs
     assert not page.errors, page.errors
 
 
 def test_picture_flip_and_round(page, sermon):
     pic(page, sermon)
-    page.locator(".side .ly-card.on .pic-tab[data-tab='frame']").click()
+    page.locator(".side .ly-body .pic-tab[data-tab='frame']").click()
     page.locator(".side .pic-flip").click()
     page.locator(".side .pic-flipv").click()
     page.evaluate("(() => { const r = document.querySelector('.side .pic-rd'); r.value = 30; r.dispatchEvent(new Event('input', { bubbles:true })); })()")
@@ -73,23 +72,15 @@ def test_flip_mirrors_pixels(page, sermon):
     assert not page.errors, page.errors
 
 
-def test_layers_group_and_drag_reorder(page, sermon):
+def test_layers_list_and_reorder(page, sermon):
     two_pics(page, sermon)
-    g = page.locator(".side .grp-layers")
-    assert g.count() == 1 and g.locator(".grp-head").inner_text().strip().lower() == "элементы слайда"
-    assert g.locator(".pic-add").count() == 1 and g.locator(".ly-card").count() == 2
-    assert [l["id"] for l in layers(page)] == ["a", "b"]   # сверху в списке — b
-    top = g.locator(".ly-card").nth(0)
-    assert top.get_attribute("data-l") == "b"
-    grip = top.locator(".ly-grip").bounding_box()
-    low = g.locator(".ly-card").nth(1).bounding_box()
-    page.mouse.move(grip["x"] + grip["width"] / 2, grip["y"] + grip["height"] / 2)
-    page.mouse.down()
-    page.mouse.move(grip["x"] + 5, low["y"] + low["height"] * 0.6 + 4, steps=8)
-    assert "translateY" in top.evaluate("e => e.style.transform")   # едет за мышью
-    page.mouse.up()
+    cards = page.locator(".side .ly-card")
+    assert page.locator(".side .pic-add").count() == 1 and cards.count() == 2
+    assert [l["id"] for l in layers(page)] == ["a", "b"]   # в списке первым — верхний, b
+    assert cards.nth(0).get_attribute("data-l") == "b"
+    page.locator(".side .ly-down").click()
     assert [l["id"] for l in layers(page)] == ["b", "a"]
-    assert page.locator(".side .grp-layers .ly-card").nth(0).get_attribute("data-l") == "a"
+    assert cards.nth(0).get_attribute("data-l") == "a"
     page.evaluate("undo()")
     assert [l["id"] for l in layers(page)] == ["a", "b"]
     assert not page.errors, page.errors

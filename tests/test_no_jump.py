@@ -10,15 +10,15 @@ SERMON = {
     "app": "swp-sermon", "v": 2, "id": "nj", "meta": {"title": "Проверочная проповедь", "date": "2026-12-27", "firstName": "Андрей", "lastName": "Матвиенко"},
     "settings": {"lang": "ru"},
     "blocks": [
-        {"id": "th", "type": "thesis", "parts": [{"kind": "text", "html": "", "caps": True}, {"kind": "text", "html": ""}]},
-        {"id": "qt", "type": "quote", "text": "", "first": "Корри", "last": "тен Бум"},
-        {"id": "sc", "type": "scripture", "items": [
+        {"id": "th", "type": "thesis", "speech": "Раз", "parts": [{"kind": "text", "html": "", "caps": True}, {"kind": "text", "html": ""}]},
+        {"id": "qt", "type": "quote", "speech": "Два", "text": "", "first": "Корри", "last": "тен Бум"},
+        {"id": "sc", "type": "scripture", "speech": "Три", "items": [
             {"kind": "scripture", "manual": True, "mBook": "Иакова", "mChapter": "1", "mVerses": "1-12", "translation": "свой", "verses": [V(n) for n in range(1, 13)]},
             {"kind": "text", "html": ""}]},
     ],
 }
 # места всех видимых элементов: шапка, правая панель, сцена (в «Тексте» — все строки листа). Само поле и слайд не считаем: в них меняется текст
-RECTS = """() => [...document.querySelectorAll('.topbar *, .side *, .stage-bar *, .speech, .speech *, .cols .rows > *, .cols .toc *')]
+RECTS = """() => [...document.querySelectorAll('.topbar *, .side *, .stage-bar *, .cols .rows > *, .cols > .film *')]
   .filter(e => !e.closest('.sl') && !e.closest('.rich *') && !e.closest('.count') && !e.closest('svg') && !e.closest('.prose-box > .fmtbar') && e.id !== 'hd-sub')
   .map(e => { const r = e.getBoundingClientRect(); return [e.tagName + '.' + e.className, r.x, r.y, r.width, r.height].map(v => typeof v === 'number' ? Math.round(v * 2) / 2 : v.replace(/ (on|off)\\b/g, '')); })"""
 
@@ -57,15 +57,17 @@ def test_nothing_moves_while_typing(browser, base_url, size):
         page.wait_for_timeout(300)
         for i in range(n):
             press_steps(page, page.locator(".side .bbody .rich").nth(i if bid != "sc" else (0, 11, 12)[i]), "%s, поле %d" % (bid, i + 1))
-        press_steps(page, page.locator(".speech .rich"), bid + ", «Текст к слайду»")
-    page.evaluate("setView('text')")
-    page.wait_for_selector(".paper .rows")
+    page.wait_for_selector(".paper .rows")   # три колонки (этап 11.9): текст к слайду набирают на листе, поля справа нет
     page.wait_for_timeout(300)
     lines = page.locator(".paper .ln.t .x")
     assert lines.count() == 3   # под каждым из трёх слайдов — свой текст
     for i in range(3):
-        press_steps(page, lines.nth(i), "«Текст», абзац %d" % (i + 1))
-    press_steps(page, page.locator(".paper .ln[data-id=qt] .x"), "«Текст», цитата")
+        page.evaluate("id => selectBlock(id)", ("th", "qt", "sc")[i])   # слайд выбран заранее: щелчок по строке не меняет меню справа
+        page.wait_for_timeout(300)
+        press_steps(page, lines.nth(i), "лист, абзац %d" % (i + 1))
+    page.evaluate("selectBlock('qt')")
+    page.wait_for_timeout(300)
+    press_steps(page, page.locator(".paper .ln[data-id=qt] .x"), "лист, цитата")
     assert not page.errors, page.errors
     ctx.close()
 
@@ -83,7 +85,7 @@ def test_bar_dim_without_caret_and_works_from_idle(page):
     assert page.locator(".fmtbar.on").count() == 1
     page.keyboard.type("Вера")
     assert "<b>Вера</b>" in page.evaluate("state.blocks.find(b => b.id === 'th').parts[0].html")
-    page.locator(".stage-bar .cap").click()
+    page.evaluate("document.activeElement.blur()")   # щелчок по серому фону колонок курсор не забирает (ol-panels.js, cols)
     page.wait_for_timeout(100)
     assert page.locator(".fmtbar.on, .fbtn.on").count() == 0 and bar.is_visible()
     assert not page.errors, page.errors

@@ -1,141 +1,15 @@
-"""Этап 7.4: «Расположение панелей» в настройках слайдов (общий порядок пространства), серые поля заставки,
-«Дублировать» и «Удалить» значками на миниатюре, логотип и анимация сохранения. Облако подменено: tests/fixtures/fake_cloud.js."""
+"""Этап 7.4: меню заставки, «Дублировать» и «Удалить» значками на миниатюре, логотип и анимация сохранения. Облако подменено: tests/fixtures/fake_cloud.js."""
 from conftest import cloud_page
 from test_cloud import ADMIN, MEMBERS
 from test_lock import open_sermon, start_edit
 from test_ui71 import ED, MEMBERS_ED, three_slides, order
 
-PANELS = "[...document.querySelectorAll('.scfg-panel')].map(t => t.dataset.k)"
-ON_SCREEN = "[...document.querySelectorAll('.sv > .film, .sv > .stage, .sv > .side')].sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left).map(el => el.classList.contains('film') ? 'film' : el.classList.contains('stage') ? 'stage' : 'side')"
-
-
 def editor_page(browser, base_url, **kw):
     ctx, page = cloud_page(browser, base_url, user=ED, members=MEMBERS_ED, sermons={"s1": three_slides()}, **kw)
     page.wait_for_selector(".scard")
     open_sermon(page, "s1")
-    page.wait_for_selector(".sv.lay")
+    page.wait_for_selector(".sv")
     return ctx, page
-
-
-# ---------- расположение панелей ----------
-
-def test_panels_section_in_settings_window(browser, base_url):
-    ctx, page = editor_page(browser, base_url)
-    page.evaluate("openSlidesCfg()")
-    sheet = page.locator(".sheet.scfg")
-    assert "Расположение панелей" in sheet.inner_text()
-    assert page.evaluate(PANELS) == ["film", "stage", "side"]
-    assert [t.inner_text().strip() for t in sheet.locator(".scfg-panel").all()] == ["Миниатюры", "Слайд", "Редактор"]
-    assert sheet.locator(".scfg-panel .hint").count() == 0 and sheet.locator(".hint").count() == 0   # подсказки — только всплывающие
-    assert page.locator(".scfg-panels").get_attribute("title")
-    apply = sheet.get_by_role("button", name="Применить")
-    assert apply.is_disabled()
-    # стрелка: «Миниатюры» правее — порядок Слайд, Миниатюры, Редактор
-    sheet.get_by_role("button", name="Миниатюры: правее").click()
-    assert page.evaluate(PANELS) == ["stage", "film", "side"]
-    assert apply.is_enabled()
-    # первой плашке нельзя левее, последней — правее
-    assert sheet.get_by_role("button", name="Слайд: левее").is_disabled()
-    assert sheet.get_by_role("button", name="Редактор: правее").is_disabled()
-    # вернули как было — «Применить» снова серая
-    sheet.get_by_role("button", name="Миниатюры: левее").click()
-    assert page.evaluate(PANELS) == ["film", "stage", "side"]
-    assert apply.is_disabled()
-    assert not page.errors, page.errors
-    ctx.close()
-
-
-def test_panels_keyboard_and_drag(browser, base_url):
-    ctx, page = editor_page(browser, base_url)
-    page.evaluate("openSlidesCfg()")
-    tile = page.locator(".scfg-panel[data-k='side']")
-    tile.focus()
-    page.keyboard.press("ArrowLeft")
-    assert page.evaluate(PANELS) == ["film", "side", "stage"]
-    assert page.evaluate("document.activeElement.dataset.k") == "side"   # фокус остался на той же плашке
-    page.keyboard.press("ArrowLeft")
-    assert page.evaluate(PANELS) == ["side", "film", "stage"]
-    # мышью: «Слайд» — на место первой
-    a = page.locator(".scfg-panel[data-k='stage']").bounding_box()
-    b = page.locator(".scfg-panel[data-k='side']").bounding_box()
-    page.mouse.move(a["x"] + a["width"] / 2, a["y"] + a["height"] / 2)
-    page.mouse.down()
-    page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2, steps=8)
-    page.mouse.up()
-    assert page.evaluate(PANELS) == ["stage", "side", "film"]
-    assert not page.errors, page.errors
-    ctx.close()
-
-
-def test_panels_apply_changes_order_for_those_without_own_layout(browser, base_url):
-    ctx, page = editor_page(browser, base_url)
-    assert page.evaluate(ON_SCREEN) == ["film", "stage", "side"]
-    page.evaluate("openSlidesCfg()")
-    sheet = page.locator(".sheet.scfg")
-    sheet.get_by_role("button", name="Редактор: левее").click()
-    sheet.get_by_role("button", name="Редактор: левее").click()   # Редактор, Миниатюры, Слайд
-    assert page.evaluate(ON_SCREEN) == ["film", "stage", "side"]   # пока не применили — не меняется
-    sheet.get_by_role("button", name="Применить").click()
-    page.wait_for_function("fakeCloud.db().slides && fakeCloud.db().slides.panels && fakeCloud.db().slides.panels[0] === 'side'")
-    assert page.evaluate("fakeCloud.db().slides.panels") == ["side", "film", "stage"]
-    page.wait_for_function("(" + ON_SCREEN + ")[0] === 'side'")
-    assert page.evaluate(ON_SCREEN) == ["side", "film", "stage"]
-    assert page.evaluate("layout.order") is None   # своего порядка не появилось
-    # после перезагрузки — тот же порядок
-    page.reload()   # адрес #s=s1 открывает ту же проповедь
-    page.wait_for_selector(".sv.lay")
-    assert page.evaluate(ON_SCREEN) == ["side", "film", "stage"]
-    assert not page.errors, page.errors
-    ctx.close()
-
-
-def test_own_layout_beats_space_order_until_reset(browser, base_url):
-    ctx, page = editor_page(browser, base_url)
-    # человек сам переставил панели
-    page.evaluate("swapPanels('film', 'side')")
-    assert page.evaluate(ON_SCREEN) == ["side", "stage", "film"]
-    assert page.evaluate("layout.order") == ["side", "stage", "film"]
-    # редактор меняет порядок пространства — у него своя раскладка, она не меняется
-    page.evaluate("openSlidesCfg()")
-    sheet = page.locator(".sheet.scfg")
-    sheet.get_by_role("button", name="Слайд: левее").click()   # Слайд, Миниатюры, Редактор
-    sheet.get_by_role("button", name="Применить").click()
-    page.wait_for_function("fakeCloud.db().slides && fakeCloud.db().slides.panels && fakeCloud.db().slides.panels[0] === 'stage'")
-    page.evaluate("closeSettings()")
-    assert page.evaluate(ON_SCREEN) == ["side", "stage", "film"]
-    # «Сбросить настройки экрана» — порядок пространства
-    page.evaluate("resetLayout()")
-    assert page.evaluate("layout.order") is None
-    assert page.evaluate(ON_SCREEN) == ["stage", "film", "side"]
-    page.wait_for_function("JSON.stringify(fakeCloud.db().prefs['ed@x.pl']) === '{}'")
-    assert not page.errors, page.errors
-    ctx.close()
-
-
-def test_old_default_order_in_browser_is_not_own(browser, base_url):
-    """До 7.4 порядок по умолчанию всегда лежал в браузере: он не должен считаться своим выбором"""
-    ctx, page = editor_page(browser, base_url)
-    page.evaluate("localStorage.setItem('swp-layout', JSON.stringify({ order:['film', 'stage', 'side'], film:240, side:400 }))")
-    page.evaluate("fakeCloud.db().slides")
-    assert page.evaluate("normLayout({ order:['film', 'stage', 'side'], film:240, side:400 }).order") is None
-    assert page.evaluate("normLayout({ v:2, order:['film', 'stage', 'side'], film:240, side:400 }).order") == ["film", "stage", "side"]
-    assert page.evaluate("normLayout({ order:['stage', 'film', 'side'] }).order") == ["stage", "film", "side"]
-    assert page.evaluate("normPanels(['film', 'film', 'side'])") == ["film", "stage", "side"]   # неправильный порядок — по умолчанию
-    assert page.evaluate("mergeSlides(SLIDES_DEFAULT, { panels:['side', 'stage', 'film'] }).panels") == ["side", "stage", "film"]
-    ctx.close()
-
-
-def test_panels_section_only_in_editor_window(browser, base_url):
-    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": three_slides()})
-    page.wait_for_selector(".scard")
-    page.evaluate("openSlidesCfg()")   # админ — видит
-    assert "Расположение панелей" in page.locator(".sheet.scfg").inner_text()
-    ctx.close()
-    ctx, page = cloud_page(browser, base_url, user={"email": "ivan@x.pl", "name": "Иван"}, members=dict(MEMBERS_ED, **{"ivan@x.pl": {"role": "preacher", "firstName": "Иван", "lastName": "Иванов"}}))
-    page.wait_for_selector(".home-top")
-    page.evaluate("openSlidesCfg()")   # автор — окна нет
-    assert page.locator(".sheet.scfg").count() == 0
-    ctx.close()
 
 
 # ---------- поля заставки ----------
@@ -147,8 +21,8 @@ def test_splash_panel_has_only_settings(browser, base_url):
     assert page.locator(".side .info-row").count() == 0
     assert side.get_by_role("button", name="Изменить название, дату, автора").count() == 0
     assert "Holyrics" not in side.inner_text()
-    assert side.locator(".step").count() == 2   # 26.11: размер названия и размер имени и даты
-    assert [t.strip() for t in side.locator(".switch").all_inner_texts()] == ["Название проповеди", "Имя и дата внизу"]
+    assert side.locator(".spl-row .ub-st").count() == 2   # 26.11: размер названия и размер имени и даты
+    assert [t.strip() for t in side.locator(".spl-row > .ub-b").all_inner_texts()] == ["Название", "Имя и дата"]
     assert side.locator(".own-splash .hint").count() == 0   # пояснений под переключателем нет (этап 10.9.1.1)
     assert [t.strip() for t in side.locator(".splash-mode button").all_inner_texts()] == ["Текущий фон", "Свой фон"]   # этап 10.9.2.1
     assert not page.errors, page.errors
@@ -161,10 +35,10 @@ def test_splash_foot_switch_applies_to_all_splashes(browser, base_url):
     page.evaluate("state.blocks.splice(2, 0, newBlock('splash')); renderMain()")
     sp = "state.blocks.filter(b => b.type === 'splash')"
     assert page.evaluate(sp + ".length") >= 2
-    page.locator(".side .switch", has_text="Имя и дата внизу").click()
+    page.locator(".side .spl-foot > .ub-b").click()
     assert page.evaluate("state.settings.splashFoot") is False
     page.wait_for_function("[...document.querySelectorAll('.st.t-splash .sl-sp-foot')].length >= 2 && [...document.querySelectorAll('.st.t-splash .sl-sp-foot')].every(f => getComputedStyle(f).display === 'none')")
-    page.locator(".side .switch", has_text="Имя и дата внизу").click()
+    page.locator(".side .spl-foot > .ub-b").click()
     assert page.evaluate("state.settings.splashFoot") is True
     ctx.close()
 
@@ -174,7 +48,7 @@ def test_splash_foot_default_comes_from_space_settings(browser, base_url):
     assert page.evaluate("splashFootOn(state.blocks.find(b => b.type === 'splash'))") is True
     page.evaluate("""() => { const db = fakeCloud.db(); db.slides = { kinds:{ splash:{ titleOnly:true } } }; fakeCloud.put(db); }""")
     page.wait_for_function("splashFootOn(state.blocks.find(b => b.type === 'splash')) === false", timeout=5000)
-    assert not page.locator(".side .switch", has_text="Имя и дата внизу").locator("input").is_checked()
+    page.wait_for_function("document.querySelector('.side .spl-foot > .ub-b').getAttribute('aria-pressed') === 'false'")
     # у проповеди своё значение важнее настроек пространства
     assert page.evaluate("(() => { state.settings.splashFoot = true; return splashFootOn(state.blocks.find(b => b.type === 'splash')); })()") is True
     ctx.close()

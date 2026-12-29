@@ -357,6 +357,7 @@ def test_caret_is_kept_above_keyboard_and_below_header(browser, base_url, sermon
     open_sermon(page, sermon, edit=True)
     last = page.locator(".speech .rich")
     page.evaluate("document.querySelector('.speech').style.marginTop = '700px'")   # поле внизу страницы
+    page.evaluate("document.body.style.paddingBottom = '424px'")     # на телефоне окно с клавиатурой ниже (844 − 420) — прокрутить есть куда
     last.scroll_into_view_if_needed()
     page.evaluate("window.scrollTo(0, 0)")
     last.click()

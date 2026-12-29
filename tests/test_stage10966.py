@@ -3,9 +3,9 @@ from test_stage10952 import text_page, layers
 
 
 def card(page):
-    page.locator(".side .ly-card[data-l='t1'] .ly-head").click()
+    page.locator(".side .ly-card[data-l='t1']").click()
     page.wait_for_selector(".side .pt-bar")
-    return ".side .ly-card[data-l='t1'] "
+    return ".side .ly-body[data-l='t1'] "
 
 
 def test_toolbar_row_and_controls(page, sermon):
@@ -47,5 +47,5 @@ def test_spacing_folded_and_remembered(page, sermon):
     assert page.locator(c + ".pt-track").is_visible() and page.locator(c + ".pt-lead").is_visible()
     page.wait_for_function("localStorage.getItem('crosspect.ptAdv') === '1'")
     page.evaluate("picPanelRefresh('i1')")
-    assert page.locator(".side .ly-card[data-l='t1'] details.pt-adv").get_attribute("open") is not None
+    assert page.locator(".side .ly-body[data-l='t1'] details.pt-adv").get_attribute("open") is not None
     assert not page.errors, page.errors

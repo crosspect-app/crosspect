@@ -68,6 +68,15 @@ def browser(_pw):
     b.close()
 
 
+@pytest.fixture(autouse=True)
+def _close_contexts(request):
+    """Тест упал, не дойдя до ctx.close(), — его вкладки закрываем сами: иначе копят память и тормозят остальные."""
+    yield
+    if "browser" in request.fixturenames:
+        for c in request.getfixturevalue("browser").contexts:
+            c.close()
+
+
 @pytest.fixture
 def sermon():
     return json.loads((FIXTURES / "sermon.json").read_text(encoding="utf-8"))
@@ -99,6 +108,8 @@ def cloud_page(browser, base_url, *, user=None, members=None, sermons=None, sett
         # Firefox — 15 с: зависший тест не съедает весь прогон. WebKit без видеокарты (CI) рисует стену главной
         # десятки секунд — ему 60 с, и в CI идут не все тесты, а основные пути (browsers.yml)
         ctx.set_default_timeout(60000 if ENGINE == "webkit" else 15000)
+    elif os.environ.get("CROSSPECT_TIMEOUT"):
+        ctx.set_default_timeout(int(os.environ["CROSSPECT_TIMEOUT"]))   # мс: на своей машине упавший тест не ждёт полминуты
     db = {"members": members or {}, "space": {"id": "sp1", "name": "Слово веры · тест", "settings": settings or {}}, "sermons": sermons or {}, "clock": 1000,
           "admins": list(admins or []), "spaces": spaces or {}, "shares": shares or {}, "series": series or {}}
     if no_spaces:
@@ -160,7 +171,7 @@ def start_blank(page):
     page.evaluate("newSermon()")
     page.wait_for_selector(".sheet[aria-label='О проповеди']")
     page.evaluate("closeSettings(true); setView('slides')")   # новая открывается на «Тексте» (этап 11.6)
-    page.wait_for_function("screen === 'sermon' && view === 'slides' && !document.querySelector('.paper')")
+    page.wait_for_function("screen === 'sermon' && view === 'slides' && (triOn() || !document.querySelector('.paper'))")
 
 
 def cfg_tab(page, name):

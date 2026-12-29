@@ -145,6 +145,12 @@ def test_round_and_outline_on_background_photo(page, sermon):
 
 # ---------- Панель над фото ----------
 
+def click_past_photo(page):
+    """Щелчок по слайду мимо фото: у правого верхнего угла."""
+    sl = page.locator(".stage .sl")
+    sl.click(position={"x": sl.bounding_box()["width"] - 30, "y": 25})
+
+
 def test_click_selects_photo_and_highlights_side_block(page, sermon):
     open_quote(page, sermon, photo={"id": "lewis-cs", "x": 0.25, "y": 0.9, "h": 0.5})
     page.wait_for_selector(".stage .ph-hit")
@@ -156,7 +162,7 @@ def test_click_selects_photo_and_highlights_side_block(page, sermon):
     select_photo(page)
     ph_tab(page, "filter")
     assert page.locator(".side .ph-panel.sel").count() == 1
-    page.locator(".stage .sl").click(position={"x": 700, "y": 40})
+    click_past_photo(page)
     assert page.locator(".side .ph-panel.sel").count() == 0 and "sel" not in photo_el(page).get_attribute("class")
     assert not page.errors, page.errors
 
@@ -258,7 +264,7 @@ def test_crop_ends_on_click_elsewhere_and_done_button(page, sermon):
     page.locator(".side .ph-crop-btn").click()   # «Готово» в блоке «Фото»
     assert page.locator(".ph-crop").count() == 0
     page.locator(".side .ph-crop-btn").click()
-    page.locator(".stage .sl").click(position={"x": 700, "y": 40})
+    click_past_photo(page)
     assert page.locator(".ph-crop").count() == 0 and page.evaluate("photoUI.crop") is None
     assert not page.errors, page.errors
 

@@ -17,11 +17,11 @@ OVER = """() => {
 
 
 def test_quote_panel_fits_in_1280_window(browser, base_url, sermon):
-    """Три кнопки «Место текста» и всё остальное в правой панели цитаты помещаются при окне 1280 px (панель 300 px)"""
+    """Три кнопки «Место текста» и всё остальное в меню цитаты под слайдом помещаются в правую колонку при окне 1280 px"""
     ctx, page = cloud_page(browser, base_url, user=ME, members={"admin@x.pl": {"role": "editor"}}, viewport={"width": 1280, "height": 900})
     page.wait_for_selector(".home-top")
     open_quote(page, sermon, half="right")
-    assert page.evaluate("document.querySelector('.side').clientWidth") <= 320
+    assert page.evaluate("document.querySelector('.cols>.sv').getBoundingClientRect().right <= innerWidth + 0.5")
     r = page.evaluate(OVER)
     assert r["scroll"] <= 0 and not r["out"], r
     assert page.locator(".side .q-place[data-v='right']").is_visible()
