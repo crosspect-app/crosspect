@@ -134,7 +134,7 @@ def test_logo_in_headers_gate_and_favicon(browser, base_url):
     assert not page.locator(".topbar").is_visible()   # экран входа — без шапки (с 14.11)
     assert page.locator("link[rel=icon][type='image/svg+xml']").get_attribute("href") == "favicon.svg"
     ctx.close()
-    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": three_slides()})
+    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": three_slides()}, color_scheme="dark")
     page.wait_for_selector(".scard")
     assert page.locator(".topbar .logo .logo-mark svg path").count() == 3   # три части
     assert page.locator(".topbar .logo .logo-t").text_content() == "Crosspect"
@@ -147,7 +147,7 @@ def test_logo_in_headers_gate_and_favicon(browser, base_url):
 
 
 def home_page(browser, base_url):
-    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": three_slides()})
+    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": three_slides()}, color_scheme="dark")
     page.wait_for_selector(".scard")
     return ctx, page
 

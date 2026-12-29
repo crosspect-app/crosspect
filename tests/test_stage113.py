@@ -366,17 +366,16 @@ def test_selected_text_becomes_slide(browser, base_url, size):
     done(ctx, pg)
 
 
-def test_rows_removed_by_button_and_first_splash_stays(browser, base_url):
+def test_rows_removed_by_button_first_splash_too(browser, base_url):
     ctx, pg = sheet(browser, base_url, WEB, {"type": "thesis", "text": "Тезис"}, {"type": "splash"}, {"type": "note", "text": "Свет"})
-    assert pg.locator(".rm").count() == 3 and pg.locator(".ln").first.locator("button.rm").count() == 0
+    assert pg.locator(".rm").count() == 4
     pg.locator(".ln.sp .fix").first.click()
     pg.keyboard.press("Backspace")
-    pg.keyboard.press("Delete")
-    assert kinds(pg) == ["splash", "thesis", "splash", "note"]
+    assert [k for k in kinds(pg) if k != "text"] == ["thesis", "splash", "note"]
     for _ in range(3):
         pg.locator("button.rm").first.click()
-    assert kinds(pg) == ["splash", "text"]
-    for _ in range(3):
+    assert set(kinds(pg)) == {"text"}
+    for _ in range(4):
         pg.keyboard.press("Control+z")
     assert [k for k in kinds(pg) if k != "text"] == ["splash", "thesis", "splash", "note"]   # пустая строка могла остаться: в документе её нет
     done(ctx, pg)
@@ -693,7 +692,7 @@ def test_new_outline(browser, base_url, size):
     pg.locator(".rows .ln.t").first.click(position={"x": 4, "y": 12})
     pg.wait_for_selector("#opts:not([hidden])")
     pg.keyboard.type("Слава Богу!")
-    pg.wait_for_function("Object.values(fakeCloud.db().sermons).some(s => s.owner === 'ivan@x.pl' && s.meta.title === 'Вера' && (s.blocks[0] || {}).speech === 'Слава Богу!')", timeout=9000)
+    pg.wait_for_function("Object.values(fakeCloud.db().sermons).some(s => s.owner === 'ivan@x.pl' && s.meta.title === 'Вера' && !s.blocks.length && s.settings.lead === 'Слава Богу!')", timeout=9000)
     back(pg)
     assert texts(pg, ".card-wrap .scard-title") == ["Вера"]
     done(ctx, pg)

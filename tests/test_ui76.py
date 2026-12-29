@@ -308,7 +308,7 @@ def test_home_skeleton_then_cards_reveal(browser, base_url):
 def test_home_background_drifts_and_text_stays_readable(browser, base_url):
     """С этапа 7.8 фон главной — стена слайдов с библейскими названиями (цвета формата по умолчанию), затемнённая, с зерном;
     тёмная дымка с «окном» медленно плывёт. Строки, фильтры — на своей подложке"""
-    ctx, page = cloud_page(browser, base_url, user=ED, members=MEMBERS_ED, sermons={"s1": three_slides()}, **MOVE)
+    ctx, page = cloud_page(browser, base_url, user=ED, members=MEMBERS_ED, sermons={"s1": three_slides()}, color_scheme="dark", **MOVE)
     page.wait_for_selector(".scard")
     page.wait_for_selector(".hb-wall.ready")
     n = page.evaluate("document.querySelectorAll('.hb-wall .sl').length")

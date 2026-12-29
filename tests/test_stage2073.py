@@ -25,7 +25,7 @@ def test_windows_after_login_and_way_to_list_and_back(browser, base_url):
     assert not pg.evaluate("document.body.classList.contains('wall-on')")
     assert "админ" in pg.locator(".topbar .who").inner_text()
     pg.locator(".topbar .actions .icon-btn").click()
-    assert pg.locator(".menu button").all_inner_texts() == ["Выйти"]
+    assert pg.locator(".menu button").all_inner_texts() == ["Как в системе", "Светлая", "Тёмная", "Выйти"]
     pg.keyboard.press("Escape")
     pg.locator(".pk-notes").click()
     pg.wait_for_selector(".home-top")

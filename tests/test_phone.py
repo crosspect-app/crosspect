@@ -102,14 +102,17 @@ def test_wall_is_picture_on_phone(browser, base_url):
     bad = page.evaluate("""[...document.querySelectorAll('.home-bg, .home-bg *')].filter(e => getComputedStyle(e).display !== 'none'
       && (getComputedStyle(e).mixBlendMode !== 'normal' || getComputedStyle(e).filter !== 'none' || getComputedStyle(e).animationName !== 'none')).map(e => e.className)""")
     assert bad == []
-    assert "wall-phone.webp" in page.evaluate("getComputedStyle(document.querySelector('.hb-img')).backgroundImage")
-    assert page.evaluate("fetch('img/wall-phone.webp').then(r => r.status)") == 200
+    for theme, name in (("dark", "wall-phone.webp"), ("light", "wall-phone-light.webp")):   # у каждой темы своя картинка
+        page.evaluate("t => THEME.set(t)", theme)
+        assert "/" + name in page.evaluate("getComputedStyle(document.querySelector('.hb-img')).backgroundImage")
+        assert page.evaluate("n => fetch('img/' + n).then(r => r.status)", name) == 200
     assert not page.locator(".hb-grain").is_visible() and not page.locator(".hb-haze").is_visible()
     ctx.close()
 
 
-def test_wall_picture_file_size():
-    f = ROOT / "img" / "wall-phone.webp"
+@pytest.mark.parametrize("name", ["wall-phone.webp", "wall-phone-light.webp"])
+def test_wall_picture_file_size(name):
+    f = ROOT / "img" / name
     assert f.exists() and f.stat().st_size <= 250 * 1024
     assert f.read_bytes()[:4] == b"RIFF" and f.read_bytes()[8:12] == b"WEBP"
 
@@ -152,10 +155,10 @@ def test_phone_turns_into_wall_and_back_on_rotation(browser, base_url):
 
 def test_phone_overlay_without_blur_and_login_grain_still(browser, base_url):
     ctx, page = phone_page(browser, base_url)
-    page.evaluate("openMeta ? 0 : 0; sheetOverlay.classList.add('open')")
-    ov = page.evaluate("(() => { const s = getComputedStyle(sheetOverlay); return [s.backdropFilter, s.backgroundColor]; })()")
+    page.evaluate("openMeta ? 0 : 0; settingsOverlay.classList.add('open')")
+    ov = page.evaluate("(() => { const s = getComputedStyle(settingsOverlay); return [s.backdropFilter, s.backgroundColor]; })()")
     assert ov[0] == "none" and ov[1] == "rgba(5, 7, 12, 0.75)"
-    page.evaluate("sheetOverlay.classList.remove('open')")
+    page.evaluate("settingsOverlay.classList.remove('open')")
     ctx.close()
     ctx, page = cloud_page(browser, base_url, **PHONE)             # экран входа: зерно стоит
     page.wait_for_selector(".gate-grain", state="attached")
@@ -164,9 +167,9 @@ def test_phone_overlay_without_blur_and_login_grain_still(browser, base_url):
 
 
 def test_overlay_blur_stays_on_desktop(page):
-    page.evaluate("sheetOverlay.classList.add('open')")
-    assert page.evaluate("getComputedStyle(sheetOverlay).backdropFilter") == "blur(4px)"
-    page.evaluate("sheetOverlay.classList.remove('open')")
+    page.evaluate("settingsOverlay.classList.add('open')")
+    assert page.evaluate("getComputedStyle(settingsOverlay).backdropFilter") == "blur(4px)"
+    page.evaluate("settingsOverlay.classList.remove('open')")
 
 
 # ---------- Конспект ----------
@@ -299,8 +302,8 @@ def test_windows_fit_and_space_tabs_reachable(browser, base_url, sermon):
 
 def test_overlay_height_follows_visible_part(browser, base_url):
     ctx, page = phone_page(browser, base_url)
-    page.evaluate("sheetOverlay.classList.add('open')")
-    h = page.evaluate("[sheetOverlay.getBoundingClientRect().height, innerHeight]")
+    page.evaluate("settingsOverlay.append(h('div', { class:'sheet' })); settingsOverlay.classList.add('open')")
+    h = page.evaluate("[settingsOverlay.getBoundingClientRect().height, innerHeight]")
     assert abs(h[0] - h[1]) <= 1
     assert page.evaluate("getComputedStyle(document.querySelector('.sheet')).maxHeight") != "none"
     ctx.close()
