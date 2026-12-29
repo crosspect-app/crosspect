@@ -195,18 +195,23 @@ def test_picture_text_is_an_even_column(browser, base_url, size):
 
 @PHONES
 def test_other_slides_have_even_text_too(browser, base_url, size):
-    ctx, pg = sheet(browser, base_url, size, *[{"type": k, "text": LONG} for k in ("video", "free", "note", "thesis", "quote")])
+    ctx, pg = sheet(browser, base_url, size, *[{"type": k, "text": LONG} for k in ("video", "note", "thesis", "quote", "image")])
     got = pg.evaluate("""() => [...document.querySelectorAll('.ln:not(.sp) .x')].map(x => { const r = x.getBoundingClientRect(), k = x.closest('.ln').querySelector('.rm').getBoundingClientRect(); return [r.left, r.width, k.left >= r.right]; })""")
-    quote = got.pop()   # у цитаты слева полоса: текст правее на 16 px
-    video, free, note, thesis = got
+    video, note, thesis, quote, image = got   # у цитаты слева полоса: текст правее на 16 px
     assert all(g[2] for g in got), got
-    assert video == thesis == free == [note[0] + 30, note[1] - 30, True]   # слева значок (этап 11.6)
+    assert thesis == [note[0] + 30, note[1] - 30, True]   # слева значок (этап 11.6)
+    assert video == [note[0] + 30, note[1] - 75, True]   # и справа «Комментарий» (этап 11.10)
+    assert image == [note[0] + 30, note[1] - 120, True]   # «Комментарий» и скрепка
     assert quote == [note[0] + 16, note[1] - 16, True]
     done(ctx, pg)
 
 
-def test_picture_on_computer_has_a_clip_too(browser, base_url):
+def test_picture_on_computer_has_a_clip_in_narrow_window(browser, base_url):
+    """Слайд рядом — скрепки у строки нет, картинку ставят под слайдом; в узком окне слайда не видно — скрепка у строки."""
     ctx, pg = sheet(browser, base_url, WEB, {"type": "image", "text": "Поле"})
+    assert pg.locator("[data-file]").count() == 0
+    pg.set_viewport_size({"width": 700, "height": 800})
+    pg.wait_for_selector("[data-file]")
     assert pg.locator("[data-file]").get_attribute("aria-label") == "Прикрепить файл" and pg.locator(".clip svg").is_visible() and pg.locator("[data-file]").inner_text() == ""   # скрепка, как на телефоне (этап 11.6)
     with pg.expect_file_chooser() as f:
         pg.locator("[data-file]").click()
@@ -281,7 +286,7 @@ def test_after_splash_at_the_end_new_line_without_options(browser, base_url, siz
 
 @SIZES
 def test_touch_opens_options_in_quiet_line(browser, base_url, size):
-    ctx, pg = sheet(browser, base_url, size, "Начало", {"type": "free", "text": "Карта"}, "")
+    ctx, pg = sheet(browser, base_url, size, "Начало", {"type": "image", "text": "Карта"}, "")
     put(pg, 2, 5)
     pg.keyboard.press("Enter")
     assert state(pg) == ([3, 0], False) and len(rows(pg)) == 4
@@ -292,7 +297,7 @@ def test_touch_opens_options_in_quiet_line(browser, base_url, size):
 
 
 @SIZES
-@pytest.mark.parametrize("kind", ["quote", "image", "video", "free", "note"])
+@pytest.mark.parametrize("kind", ["quote", "image", "video", "note"])
 def test_enter_closes_slide(browser, base_url, size, kind):
     ctx, pg = sheet(browser, base_url, size, "", "Дальше текст", {"type": "thesis", "text": "Тезис"})
     put(pg, 1, 0)
@@ -330,7 +335,11 @@ def test_enter_closes_scripture(browser, base_url, size):
     pg.wait_for_selector(".stp button")
     keys(pg, "мк 4 3")
     pg.wait_for_selector(".op .v p")
-    pg.keyboard.press("Enter")
+    pg.keyboard.press("Enter")   # после стиха — пустая строка внутри блока (этап 11.11)
+    pg.wait_for_function("!!TX_ROWS.blank && !document.querySelector('.bar')")
+    assert pg.locator("#opts").is_hidden() and kinds(pg)[:2] == ["splash", "scripture"]
+    pg.keyboard.press("Enter")   # ещё раз — в текст проповеди, без ряда
+    pg.wait_for_function("!TX_ROWS.blank")
     assert state(pg) == ([2, 0], False) and kinds(pg) == ["splash", "scripture", "text"]
     done(ctx, pg)
 

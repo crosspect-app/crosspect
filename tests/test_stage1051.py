@@ -99,12 +99,12 @@ def test_no_show_on_home_and_empty_sermon(page, sermon):
 def test_selected_note_starts_from_next_slide(sh):
     sh.evaluate("selectBlock('nt')")
     start(sh, "Shift+F5")
-    assert on_slide_id(sh) == "vd"
+    assert on_slide_id(sh) == "t2"
 
 
-def test_notes_are_not_slides(sh):
+def test_notes_and_video_are_not_slides(sh):
     start(sh)
-    assert sh.evaluate("SHOW.list.map(u => u.id)") == ["sp", "t1", "im", "vd", "t2"]
+    assert sh.evaluate("SHOW.list.map(u => u.id)") == ["sp", "t1", "im", "t2"]   # этап 11.10: видео — не слайд
 
 
 # ---------- Вид ----------
@@ -135,13 +135,10 @@ def test_slide_is_laid_out_like_in_jpeg(sh):
     assert abs(s - w / 1920) < 0.002
 
 
-def test_find_and_video_are_placeholders(sh):
+def test_find_picture_is_placeholder(sh):
     sh.evaluate("selectBlock('im')")
     start(sh, "Shift+F5")
     assert "Берег" in sh.evaluate("document.querySelector('.show-slide.on .ph-big').textContent")
-    sh.keyboard.press("ArrowRight")
-    assert on_slide_id(sh) == "vd"
-    assert "Ролик" in sh.evaluate("document.querySelector('.show-slide.on .ph-big').textContent")
     r = sh.evaluate("""() => { const a = document.querySelector('.show-slide.on').getBoundingClientRect(), b = document.querySelector('.show-slide.on .ph-big').getBoundingClientRect();
       return { dw:Math.abs(a.width - b.width), dh:Math.abs(a.height - b.height) }; }""")
     assert r["dw"] < 3 and r["dh"] < 3   # заглушка занимает весь кадр
@@ -152,8 +149,8 @@ def test_neighbours_are_prepared_in_advance(sh):
     assert sh.evaluate("[...SHOW.cache.keys()].sort()") == [0, 1]
     sh.keyboard.press("ArrowRight")
     assert sh.evaluate("[...SHOW.cache.keys()].sort()") == [0, 1, 2]
-    sh.keyboard.press("ArrowRight"); sh.keyboard.press("ArrowRight")
-    assert sh.evaluate("[...SHOW.cache.keys()].sort()") == [2, 3, 4]
+    sh.keyboard.press("ArrowRight")
+    assert sh.evaluate("[...SHOW.cache.keys()].sort()") == [1, 2, 3]
     # следующий уже разложен: у него есть размер текста, а не пустая коробка
     assert sh.evaluate("document.querySelector('.show-slide:not(.on) .sl-box .sl-inner').offsetHeight") > 0
     assert sh.evaluate("[...document.querySelectorAll('.show-slide')].filter(w => getComputedStyle(w).visibility === 'visible').length") == 1
@@ -172,15 +169,15 @@ def test_forward_keys(sh, key):
 def test_back_keys(sh, key):
     sh.evaluate("selectBlock('t2')")
     start(sh, "Shift+F5")
-    assert cur(sh) == 4
-    sh.keyboard.press(key)
     assert cur(sh) == 3
+    sh.keyboard.press(key)
+    assert cur(sh) == 2
 
 
 def test_home_end_and_click(sh):
     start(sh)
     sh.keyboard.press("End")
-    assert cur(sh) == 4
+    assert cur(sh) == 3
     sh.keyboard.press("Home")
     assert cur(sh) == 0
     sh.mouse.click(300, 300)
@@ -204,12 +201,12 @@ def test_end_screen_then_exit(sh):
     sh.evaluate("selectBlock('t2')")
     start(sh, "Shift+F5")
     sh.keyboard.press("ArrowRight")
-    assert cur(sh) == 5
+    assert cur(sh) == 4
     assert sh.evaluate("document.querySelector('.show-end').textContent") == "Конец показа"
     assert sh.evaluate("document.querySelector('.show-slide.on')") is None
     assert sh.evaluate("document.querySelector('.show-count').textContent") == ""
     sh.keyboard.press("ArrowLeft")   # назад с «Конца» — на последний слайд
-    assert cur(sh) == 4 and not sh.query_selector(".show-end")
+    assert cur(sh) == 3 and not sh.query_selector(".show-end")
     sh.keyboard.press("ArrowRight"); sh.keyboard.press("ArrowRight")
     sh.wait_for_function("!document.querySelector('.slideshow')")
     assert sh.evaluate("selId") == "t2"   # вышли с «Конца» — выбран последний слайд
@@ -218,14 +215,13 @@ def test_end_screen_then_exit(sh):
 def test_escape_selects_current_slide_in_film(sh):
     only_chromium("полный экран в Firefox и WebKit без монитора (CI) работает иначе — проверяется руками, docs/arch/browsers.md")
     start(sh)
-    for _ in range(3):
+    for _ in range(2):
         sh.keyboard.press("ArrowRight")
-    assert on_slide_id(sh) == "vd"
+    assert on_slide_id(sh) == "im"
     sh.keyboard.press("Escape")
     sh.wait_for_function("!document.querySelector('.slideshow')")
-    assert sh.evaluate("selId") == "vd"
-    assert sh.locator(".film .st.on").get_attribute("data-id") == "vd"
-    assert "Ролик" in sh.evaluate("document.querySelector('.stage .ph-big').textContent")
+    assert sh.evaluate("selId") == "im"
+    assert sh.locator(".film .st.on").get_attribute("data-id") == "im"
 
 
 def test_exit_from_text_view_keeps_text_view(sh):
@@ -259,9 +255,9 @@ def test_works_without_fullscreen(sh):
 
 def test_counter_and_idle(sh):
     start(sh)
-    assert sh.evaluate("document.querySelector('.show-count').textContent") == "1 / 5"
+    assert sh.evaluate("document.querySelector('.show-count').textContent") == "1 / 4"
     sh.keyboard.press("ArrowRight")
-    assert sh.evaluate("document.querySelector('.show-count').textContent") == "2 / 5"
+    assert sh.evaluate("document.querySelector('.show-count').textContent") == "2 / 4"
     sh.wait_for_selector(".slideshow.idle", timeout=4000)   # через 2 с счётчик и курсор прячутся
     assert sh.evaluate("getComputedStyle(document.querySelector('.slideshow')).cursor") == "none"
     assert float(sh.evaluate("getComputedStyle(document.querySelector('.show-count')).opacity")) < 0.1

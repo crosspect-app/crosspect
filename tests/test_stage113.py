@@ -26,7 +26,8 @@ def test_whole_sermon_survives_reload(browser, base_url, size):
     pg.locator(".stp button").nth(3).click()
     pg.wait_for_selector(".op .v p:nth-child(2)")
     neat(pg, tel)
-    pg.keyboard.press("Enter")
+    pg.keyboard.press("Enter")   # после стиха — пустая строка внутри блока
+    pg.keyboard.press("Enter")   # ещё раз — в текст проповеди
     pg.keyboard.type("Обратите внимание на первое слово.")
     pg.keyboard.press("Enter")
     add(pg, "thesis")
@@ -46,34 +47,37 @@ def test_whole_sermon_survives_reload(browser, base_url, size):
     add(pg, "image")
     pg.keyboard.type("Вспаханное поле")
     pic = png(browser)
+    if not tel:   # меню под слайдом догоняет только что вставленный слайд, когда курсор уйдёт из строки и вернётся
+        pg.locator(".rows .ln.t .x").first.click()
+        pg.locator(".rows .ln.im .x").click()
     with pg.expect_file_chooser() as f:
-        pg.locator("[data-file]").click()
+        pg.locator("[data-file]" if tel else ".side .pic-pick").click()   # на телефоне слайда рядом нет — скрепка у строки
     f.value.set_files(pic)
     pg.wait_for_function("OL_EDITOR.doc().rows.some(r => r.imageId)")
-    assert pg.locator("[data-file]").get_attribute("aria-label") == "Заменить файл"
-    pg.wait_for_selector(".clip.on svg")
-    assert "поле.png" not in pg.inner_text(".rows") and pg.locator("[data-file]").inner_text() == ""
+    if tel:
+        assert pg.locator("[data-file]").get_attribute("aria-label") == "Заменить файл"
+        pg.wait_for_selector(".clip.on svg")
+        assert pg.locator("[data-file]").inner_text() == ""
+    assert "поле.png" not in pg.inner_text(".rows")
+    pg.locator(".rows .ln.im .x").click()
+    pg.keyboard.press("End")
     pg.keyboard.press("Enter")
     pg.keyboard.press("Enter")   # ряд вариантов после слайда сам не открывается (этап 11.5)
     add(pg, "video")
     pg.keyboard.type("https://youtu.be/abc")
     pg.keyboard.press("Enter")
-    pg.wait_for_selector(".tile")
     pg.keyboard.press("Enter")   # ряд вариантов после слайда сам не открывается (этап 11.5)
     add(pg, "note")
     pg.keyboard.type("Приглушить свет")
     pg.keyboard.press("Enter")
     pg.keyboard.press("Enter")   # ряд вариантов после слайда сам не открывается (этап 11.5)
-    add(pg, "free")
-    pg.keyboard.type("Карта Галилеи")
-    pg.keyboard.press("Enter")
     pg.keyboard.type("Аминь.")
     status(pg, "Готов")
     neat(pg, tel)
     dom_ok(pg)
     saved(pg)
     before = rows(pg)
-    assert [r["type"] for r in before] == ["splash", "text", "text", "scripture", "text", "thesis", "quote", "image", "video", "note", "free", "text"]
+    assert [r["type"] for r in before] == ["splash", "text", "text", "scripture", "text", "thesis", "quote", "image", "video", "note", "text"]
     pg.reload()
     ready(pg)
     after = rows(pg)
@@ -82,7 +86,7 @@ def test_whole_sermon_survives_reload(browser, base_url, size):
     assert (r["scripture"]["lang"], r["scripture"]["book"], r["scripture"]["chapter"], r["scripture"]["sel"]) == ("ru", 41, 4, [3, 4])
     assert (r["scripture"]["verses"][0]["num"], r["scripture"]["verses"][0]["text"]) == ("3", "слушайте: вот, вышел сеятель сеять;")
     assert r["thesis"]["text"] == "Семя одно и то же.\nПочва разная."
-    assert (r["quote"]["first"], r["quote"]["last"], r["video"]["url"]) == ("Чарльз", "Сперджен", "https://youtu.be/abc")
+    assert (r["quote"]["first"], r["quote"]["last"], r["video"]["text"]) == ("Чарльз", "Сперджен", "https://youtu.be/abc")
     assert pg.evaluate("fakeCloud.db().slideImages.a[OL_EDITOR.doc().rows.find(r => r.imageId).imageId].w") == 900
     assert pg.locator(".rt").inner_text() == "Марка 4:3–4" and texts(pg, ".topbar .stdrop") == ["Готов"]
     neat(pg, tel)
@@ -119,7 +123,7 @@ def test_options_lie_over_the_sheet(browser, base_url, size):
     put(pg, 1, 6)
     y = lambda: [pg.locator(".rows .ln").nth(i).bounding_box()["y"] for i in range(3)]
     pg.keyboard.press("Enter")
-    assert pg.locator("#opts").is_visible() and texts(pg, "#opts button") == ["Заставка", "Писание", "Тезис", "Цитата", "Картинка", "Видео", "Другое", "Оператору"]
+    assert pg.locator("#opts").is_visible() and texts(pg, "#opts button") == ["Заставка", "Писание", "Тезис", "Цитата", "Картинка", "Видео", "Оператору"]
     pos = y()
     pg.keyboard.press("ArrowRight")
     pg.keyboard.press("ArrowRight")
@@ -347,7 +351,7 @@ def test_undo_redo(browser, base_url, size):
 def test_selected_text_becomes_slide(browser, base_url, size):
     ctx, pg = sheet(browser, base_url, size, "До. Мысль проповеди. После", "Как сказано в Мк 4:3–4, вышел сеятель", "Один", "Два")
     pick(pg, 1, 4, 1, 20)
-    assert texts(pg, "#opts button") == ["Тезис", "Цитата", "Другое", "Оператору"]
+    assert texts(pg, "#opts button") == ["Тезис", "Цитата", "Оператору"]
     add(pg, "thesis")
     assert [(r["type"], r.get("text")) for r in rows(pg)[1:4]] == [("text", "До."), ("thesis", "Мысль проповеди."), ("text", "После")]
     pick(pg, 4, 0, 4, 30)
@@ -390,6 +394,8 @@ def test_arrows_between_rows(browser, base_url, size):
     pg.keyboard.press("End")
     pg.keyboard.press("ArrowRight")
     assert f() == "last"
+    pg.keyboard.press("ArrowDown")
+    assert f() == "caption"
     pg.keyboard.press("ArrowDown")
     assert f() == "rt"
     pg.keyboard.press("ArrowDown")
@@ -440,8 +446,9 @@ def test_scripture_bar(browser, base_url, size):
     pg.locator(".pl button").nth(0).click()
     pg.locator(".stp button").nth(0).click()
     assert (last(pg)["chapter"], last(pg)["sel"]) == (1, [])
+    pg.keyboard.press("Enter")   # выбрана только глава — берётся вся, курсор в пустой строке блока
     pg.keyboard.press("Enter")
-    assert kinds(pg) == ["splash", "scripture", "text"] and pg.locator(".rt").inner_text() == "Марка 1"
+    assert kinds(pg) == ["splash", "scripture", "text"] and pg.locator(".rt").inner_text().startswith("Марка 1")
     put(pg, 2, 0)   # полоса без места — снова пустая строка
     pg.keyboard.press("Enter")
     add(pg, "scripture")
@@ -561,6 +568,8 @@ def test_all_translations(browser, base_url):
     for lang, n in (("RU", 6), ("UA", 5), ("PL", 7), ("EN", 4)):
         pg.locator(".lgs button", has_text=lang).click()
         codes = pg.evaluate("[...document.querySelectorAll('.stp button')].map(b => b.dataset.z.slice(2))")
+        assert codes[-1] == "__own"   # последняя ячейка — «Свой перевод»
+        codes = codes[:-1]
         assert len(codes) == n
         seen += codes
     assert sorted(seen) == sorted(pg.evaluate("Object.keys(OL_TR)")) and len(seen) == 22
@@ -576,7 +585,7 @@ def test_all_translations(browser, base_url):
     pg.locator(".stp button").first.click()
     pg.locator(".trb").click()
     pg.locator(".lgs button", has_text="RU").click()
-    pg.wait_for_function("document.querySelectorAll('.stp button').length === 4")
+    pg.wait_for_function("document.querySelectorAll('.stp button').length === 5")   # четыре перевода и «Свой»
     done(ctx, pg)
 
 
@@ -601,14 +610,21 @@ def test_book_file_unavailable(browser, base_url):
 
 # ----- Сохранение: без сети, закрытая вкладка, второе устройство — test_stage118.py и test_lock.py -----
 
-def test_bad_picture_is_told(browser, base_url):
-    ctx, pg = sheet(browser, base_url, WEB, "Начало", {"type": "image", "text": ""})
+@TWO
+def test_bad_picture_is_told(browser, base_url, size):
+    ctx, pg = sheet(browser, base_url, size, "Начало", {"type": "image", "text": ""})
+    pick_file = "[data-file]" if size is not WEB else ".side .pic-pick"
+    if size is WEB:
+        pg.locator(".rows .ln.im .x").click()
     with pg.expect_file_chooser() as f:
-        pg.locator("[data-file]").click()
+        pg.locator(pick_file).click()
     f.value.set_files({"name": "x.png", "mimeType": "image/png", "buffer": b"not a picture"})
     pg.wait_for_selector(".toast")
     assert not rows(pg)[2].get("imageId")
-    pg.wait_for_function("document.querySelector('[data-file]').getAttribute('aria-label') === 'Прикрепить файл'")
+    if size is WEB:
+        pg.wait_for_selector(".side .pic-pick")
+    else:
+        pg.wait_for_function("document.querySelector('[data-file]').getAttribute('aria-label') === 'Прикрепить файл'")
     done(ctx, pg)
 
 
@@ -656,7 +672,7 @@ def test_reading_does_not_change(browser, base_url):
     ctx, pg = start(browser, base_url, WEB, outlines=[outline("a", status="ready", rows=T("Текст", {"type": "quote", "text": "Мысль", "first": "Чарльз", "last": "Сперджен"},
                     {"type": "image", "text": "Поле"}, {"type": "video", "text": "", "url": "https://youtu.be/abc"}, {"type": "новое", "text": "Что-то"}))], open=OPEN, edit=False)
     assert pg.locator(".doc [contenteditable=true], .rows button").count() == 0
-    assert pg.locator(".tile").get_attribute("href") == "https://youtu.be/abc" and "СПЕРДЖЕН" in pg.locator(".rows").inner_text() and "Что-то" in pg.locator(".rows").inner_text()
+    assert pg.locator(".rows a.vl").get_attribute("href") == "https://youtu.be/abc" and "СПЕРДЖЕН" in pg.locator(".rows").inner_text() and "Что-то" in pg.locator(".rows").inner_text()
     pg.locator(".rows .x").first.click()
     pg.keyboard.type("а")
     pg.wait_for_timeout(600)

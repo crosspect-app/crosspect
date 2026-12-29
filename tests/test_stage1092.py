@@ -65,7 +65,7 @@ def test_ask_slide_has_no_mode_switch(page, sermon):
     page.wait_for_selector(".side .pic-panel")
     assert page.locator(".side .toggle").count() == 0
     assert page.locator(".side .pic-pick").is_enabled() and page.locator(".side .pt-add").is_enabled()
-    assert page.locator(".side textarea").first.is_visible()
+    assert page.locator(".paper .ln[data-id='i1'] .cmb").is_visible()   # описать — комментарием на листе (этап 11.10)
     assert not page.errors, page.errors
 
 

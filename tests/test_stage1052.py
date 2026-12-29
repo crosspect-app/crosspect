@@ -47,12 +47,12 @@ def test_person_has_photos_in_order_and_hint_puts_first(page, sermon):
     r = page.evaluate("bankPerson('lewis-cs').photos.map(p => [p.id, p.kind, p.faces, !!p.preset, p.last])")
     assert r == [["lewis-cs", "cut", "right", False, "Льюис"], ["lewis-bg", "bg", None, True, "Льюис"]]
     assert page.evaluate("photoBank.list.map(p => p.last)") == ["Иванов", "Льюис", "тен Бум"]   # по алфавиту фамилии
-    page.locator(".side input[placeholder='тен Бум']").fill("льюис")
+    page.locator(".paper .ln[data-id='q1'] [data-f=last]").fill("льюис")
     sugg(page).first.click()
     b = q(page)
     assert b["photo"]["id"] == "lewis-cs" and b["first"] == "Клайв" and b["caption"] == "писатель · 1898–1963"
     # человек без фото: имя ставится, фото у цитаты нет
-    page.locator(".side input[placeholder='тен Бум']").fill("иванов")
+    page.locator(".paper .ln[data-id='q1'] [data-f=last]").fill("иванов")
     sugg(page).first.click()
     b = q(page)
     assert b["last"] == "Иванов" and b["photo"] is None

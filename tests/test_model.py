@@ -15,11 +15,12 @@ def test_old_file_migrates_text_to_slides(page, sermon):
     sermon["blocks"].insert(6, {"id": "t4", "type": "text", "text": "Продолжение истории", "splash": False})
     open_sermon(page, sermon)
     bs = blocks(page)
-    assert [b["type"] for b in bs] == ["splash", "scripture", "thesis", "quote", "splash", "image", "video", "free", "note"]
+    assert [b["type"] for b in bs] == ["splash", "scripture", "thesis", "quote", "splash", "image", "video", "image", "note"]
     assert bs[0]["speech"] == "Полный текст проповеди для проповедника."   # текст в начале — заставка
     assert bs[2]["speech"] == "После тезиса.<br>Вторая строка."            # текст после слайда — к нему
     assert bs[4]["speech"] == "История<br><br>Продолжение истории"          # «вывести заставку» — новая заставка
     assert not any(b["todo"] for b in bs)   # «доработать» сама не ставится (25 декабря 2026)
+    assert page.evaluate("[state.blocks[7].name, state.blocks[7].desc]") == ["Значения слова АГАПЕ", "ἀγάπη"]   # прежнее «Другое» стало «Картинкой» (этап 11.10)
     assert page.evaluate("state.v") == 2
     assert page.locator(".block.t-text").count() == 0
     assert page.errors == []
@@ -68,29 +69,24 @@ def test_cloud_roundtrip_keeps_model(page, sermon):
 
 
 def test_new_blocks_have_speech_and_no_todo(page):
-    page.set_viewport_size({"width": 940, "height": 900})   # поле «Текст к слайду» — в узком окне; на широком пишут на листе (этап 11.9)
     start_blank(page)
-    page.evaluate("['splash', 'scripture', 'image', 'video', 'free', 'note'].forEach((t, i) => addBlock(t, i))")
+    page.evaluate("['splash', 'scripture', 'image', 'video', 'note'].forEach((t, i) => addBlock(t, i))")
     bs = page.evaluate("state.blocks.map(b => [b.type, b.todo, b.speech])")
-    assert bs == [["splash", False, ""], ["scripture", False, ""], ["image", False, ""], ["video", False, ""], ["free", False, ""], ["note", None, None]]
+    assert bs == [["splash", False, ""], ["scripture", False, ""], ["image", False, ""], ["video", None, None], ["note", None, None]]
     assert page.locator(".film .st.todo").count() == 0
-    has = []
-    for i in range(6):   # «Текст к слайду» есть у каждого слайда, у заметки нет
-        page.locator(".film .st").nth(i).click()
-        has.append(page.locator(".stage .speech").count())
-    assert has == [1, 1, 1, 1, 1, 0]
+    assert page.evaluate("Object.keys(slideNums()).filter(k => k[0] !== '_').length") == 3   # видео и заметка — не слайды (этап 11.10)
     assert page.errors == []
 
 
 def test_speech_typing_counts_words(page):
-    page.set_viewport_size({"width": 940, "height": 900})   # поле со счётчиком слов — только в узком окне (этап 11.9)
     start_blank(page)
-    page.evaluate("addBlock('thesis', 0)")
-    box = page.locator(".stage .speech .rich")
-    box.click()
-    page.keyboard.type("Раз два три четыре пять")
-    assert page.evaluate("plain(state.blocks[0].speech)") == "Раз два три четыре пять"
-    assert "5 слов" in page.inner_text(".stage .speech .count")
+    page.evaluate("addBlock('thesis', 0); state.blocks[0].speech = 'Раз'; change(); renderMain()")
+    page.locator(".paper .ln.t .x", has_text="Раз").click()
+    page.keyboard.press("End")
+    page.keyboard.type(" два три четыре пять")
+    page.wait_for_function("plain(state.blocks[0].speech) === 'Раз два три четыре пять'")
+    page.evaluate("selectBlock(state.blocks[0].id)")
+    page.wait_for_function("(document.querySelector('.stage-say') || {}).textContent?.includes('5 слов')")   # под слайдом (этап 11.11)
 
 
 def test_todo_toggle(page):
