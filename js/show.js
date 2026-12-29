@@ -283,9 +283,8 @@ function showMeasure(){
 }
 function showRefit(){
   if (!showOn()) return;
-  const w = SHOW.w;
   showMeasure();
-  if (SHOW.w !== w) SHOW.cache.forEach(wr => { showSize(wr); wr._w = SHOW.w; });
+  SHOW.cache.forEach(wr => { if (wr._w !== SHOW.w){ showSize(wr); wr._w = SHOW.w; } });   // сверяем каждый слайд: размер окна могли измерить и раньше, при переходе
   showSync();
 }
 
