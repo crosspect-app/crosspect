@@ -201,28 +201,32 @@ const textItemEm = it => { const c = slidesCfg().kinds, R = scaleRange('scrText'
   return Math.round(c.scrText.size / c.scripture.size * sc) / 100; };
 function slideHTML(b){
   const out = [], V = versesCfg();
-  b.items.forEach(it => {
+  b.items.forEach((it, i) => {
+    const at = ' data-i="' + i + '"';   // какая это часть слайда (under.js)
     if (it.kind === 'text'){
       const html = sanitize(it.html);
       if (!plain(html).trim()) return;
-      out.push('<div class="sl-text" style="text-align:' + it.align + ';font-size:' + textItemEm(it) + 'em">' + paraHTML(html) + '</div>');
+      out.push('<div class="sl-text"' + at + ' style="text-align:' + it.align + ';font-size:' + textItemEm(it) + 'em">' + paraHTML(html) + '</div>');
       return;
     }
-    if (it.kind === 'line'){ out.push('<div class="sl-hr"></div>'); return; }   // линия там, где стоит в слайде: и сверху, и снизу
+    if (it.kind === 'line'){ out.push('<div class="sl-hr"' + at + '></div>'); return; }   // линия там, где стоит в слайде: и сверху, и снизу
     const vs = it.verses.filter(v => plain(v.text).trim());
     const ref = (it.ref || '').trim();
-    const hasText = out.some(x => x !== '<div class="sl-hr"></div>');
+    const hasText = out.some(x => !/^<div class="sl-hr"/.test(x)), own = [];   // own — куски этого места
     if (!ref && !vs.length && hasText) return;
-    out.push(ref ? '<div class="sl-ref">' + esc(typoText(ref)) + '</div>' : '<div class="sl-ref ph">Место Писания</div>');
-    const fr = V.frame ? ' framed' : '';
+    own.push(ref ? '<div class="sl-ref"' + at + '>' + esc(typoText(ref)) + '</div>' : '<div class="sl-ref ph"' + at + '>Место Писания</div>');
+    const fr = scrFrame(b, it) ? ' framed' : '', al = scrAlign(it);
     const sup = v => v.num ? '<sup>' + esc(v.num) + '</sup>' + NBSP : '';
-    if (vs.length && V.flow === 'lines' && V.align === 'left')   // с новой строки, номера колонкой слева
-      out.push('<div class="sl-vlist' + fr + '">' + vs.map(v => '<span class="sl-vn">' + esc(v.num) + '</span><p class="sl-verse sl-vt">' + sanitize(v.text) + '</p>').join('') + '</div>');
+    if (vs.length && V.flow === 'lines' && al === 'left')   // с новой строки, номера колонкой слева
+      own.push('<div class="sl-vlist' + fr + '"' + at + '>' + vs.map(v => '<span class="sl-vn">' + esc(v.num) + '</span><p class="sl-verse sl-vt">' + sanitize(v.text) + '</p>').join('') + '</div>');
     else if (vs.length && V.flow === 'lines')   // с новой строки по центру или справа: номер перед стихом, весь текст выровнен
-      out.push('<div class="sl-vstack' + fr + '">' + vs.map(v => '<p class="sl-verse">' + sup(v) + sanitize(v.text) + '</p>').join('') + '</div>');
+      own.push('<div class="sl-vstack' + fr + '"' + at + '>' + vs.map(v => '<p class="sl-verse">' + sup(v) + sanitize(v.text) + '</p>').join('') + '</div>');
     else if (vs.length)                          // все стихи в строку
-      out.push('<p class="sl-verse' + fr + '">' + vs.map(v => sup(v) + sanitize(v.text)).join(' ') + '</p>');
-    if (!vs.length && !hasText) out.push('<p class="sl-verse sl-empty">Здесь появится текст стихов</p>');
+      own.push('<p class="sl-verse' + fr + '"' + at + '>' + vs.map(v => sup(v) + sanitize(v.text)).join(' ') + '</p>');
+    if (!vs.length && !hasText) own.push('<p class="sl-verse sl-empty"' + at + '>Здесь появится текст стихов</p>');
+    const k = lookScale(it);   // свой размер или выравнивание места — в своей обёртке; без них разметка прежняя
+    if (k === 100 && al === V.align) out.push(...own);
+    else out.push('<div class="sl-item' + (al === 'left' ? ' al-left' : '') + '" style="' + (k === 100 ? '' : 'font-size:' + k / 100 + 'em;') + 'text-align:' + al + '">' + own.join('') + '</div>');
   });
   if (!out.length) out.push('<div class="sl-ref ph">Место Писания</div>');
   return out.join('');
@@ -230,14 +234,15 @@ function slideHTML(b){
 function boxHTML(b){
   if (b.type === 'thesis' && Array.isArray(b.parts)){
     const R = scaleRange('thesis'), out = [];
-    b.parts.forEach(p => {
-      if (p.kind === 'line'){ out.push('<div class="sl-hr"></div>'); return; }
+    b.parts.forEach((p, i) => {
+      const at = ' data-i="' + i + '"';
+      if (p.kind === 'line'){ out.push('<div class="sl-hr"' + at + '></div>'); return; }
       const html = sanitize(p.html); if (!plain(html).trim()) return;
       const sc = Math.min(R.max, Math.max(R.min, Math.round(+p.scale || 100))) / 100;
-      out.push('<div class="sl-part' + (p.frame ? ' framed' : '') + '" data-align="' + p.align + '" style="text-align:' + p.align + ';font-size:' + sc + 'em">' + paraHTML(html, true) + '</div>');
+      out.push('<div class="sl-part' + (p.frame ? ' framed' : '') + '"' + at + ' data-align="' + p.align + '" style="text-align:' + p.align + ';font-size:' + sc + 'em">' + paraHTML(html, true) + '</div>');
     });
     // линия остаётся там, где стоит, и сверху, и снизу текста; без текста — заглушка вместе с линиями
-    if (!out.some(x => x !== '<div class="sl-hr"></div>')) out.splice(out.length ? 1 : 0, 0, '<p class="sl-tp sl-empty">Текст тезиса</p>');
+    if (!out.some(x => !/^<div class="sl-hr"/.test(x))) out.splice(out.length ? 1 : 0, 0, '<p class="sl-tp sl-empty">Текст тезиса</p>');
     return out.join('');
   }
   const html = sanitize(b.text);
@@ -306,13 +311,20 @@ function slideTrName(it){
   const L = LANGS[it.lang]; return L ? (L.slide || L.tr || '') : (it.translation || '');
 }
 function trFooterText(b){
-  if (!versesCfg().showTr) return '';
+  if (!scrTr(b)) return '';
   const names = [];
   b.items.forEach(it => {
     if (it.kind !== 'scripture' || !(it.verses || []).some(v => plain(v.text).trim())) return;
     const n = slideTrName(it); if (n && !names.includes(n)) names.push(n);
   });
   return names.length ? TR_FOOTER.replace('{name}', names.join(' · ')) : '';
+}
+/* Между строками (этап 11.9): процент от расстояния из «Настроек слайдов». Не меняли — своего значения у слайда нет */
+function setLead(el, from, v){
+  v = leadOf(v);
+  if (v === 100){ el.style.removeProperty('--lead'); el.style.removeProperty('--st-lead'); return; }
+  el.style.setProperty('--lead', 'calc(var(' + from + ',1.05) * ' + v / 100 + ')');
+  if (from === '--sc-lead') el.style.setProperty('--st-lead', String(slidesCfg().kinds.scrText.lead * v / 100));
 }
 function layoutAt(sl, b, px){
   const content = sl.querySelector('.sl-content'), V = versesCfg();
@@ -322,6 +334,7 @@ function layoutAt(sl, b, px){
   content.classList.toggle('al-left', V.align === 'left');
   content.classList.toggle('al-right', V.align === 'right');
   content.classList.toggle('caps', V.caps);
+  setLead(content, '--sc-lead', b.look && b.look.lead);
   content.innerHTML = slideHTML(b);
   content.querySelectorAll('.sl-verse, .sl-tp').forEach(typoDom);
   wrapScripts(content);
@@ -354,6 +367,7 @@ function layoutBox(sl, b, px){
   const tb = textBoxOn(b);   // этап 10.5.5: своя рамка текста у цитаты с фото — вместо «Места» и «Ширины текста»
   placeTextBox(box, au, b, tb);
   inner.style.fontSize = px + 'px';
+  setLead(box, b.type === 'thesis' ? '--th-lead' : '--qt-lead', b.lead);
   const align = b.type === 'thesis' ? (b.align || 'center') : tb ? tb.ha : 'center';
   inner.style.textAlign = align; inner.dataset.align = align;
   const va = b.type === 'thesis' ? b.valign : tb ? tb.va : 'center';
@@ -390,7 +404,7 @@ function fitSlide(sl, b){
   return r;
 }
 function fitText(sl, b, fit){
-  const base = b.type === 'scripture' ? scrPx() : b.type === 'splash' ? splashBase(b) : basePx(b.type) * blkScale(b) / 100;
+  const base = b.type === 'scripture' ? scrPx() * lookScale(b) / 100 : b.type === 'splash' ? splashBase(b) : basePx(b.type) * blkScale(b) / 100;
   if (fit(sl, b, base)) return 1;
   let lo = SL.min, hi = base;
   if (!fit(sl, b, lo)) return lo / base;
@@ -427,6 +441,7 @@ function runPreview(b){
     const r = fitSlide(sl, b);
     if (r != null && (ratio == null || sl.closest('.stage'))){ ratio = r; if (sl.closest('.stage')) main = sl; }
   });
+  if (stageEl && stageEl._id === b.id) paintParts();   // рамка выбранной части (under.js)
   if (ratio == null) return;
   const pct = Math.round(ratio * 100);
   let over, msg;
@@ -449,7 +464,7 @@ function runPreview(b){
     if (over) msg += ' — многовато, лучше разбить';
   }
   // этап 9.6: «текст сжат до предела» — для значка проблемы на миниатюре (slides.js, slideProblem)
-  const base = b.type === 'scripture' ? scrPx() : b.type === 'splash' ? 0 : basePx(b.type) * blkScale(b) / 100;
+  const base = b.type === 'scripture' ? scrPx() * lookScale(b) / 100 : b.type === 'splash' ? 0 : basePx(b.type) * blkScale(b) / 100;
   SQUEEZE[b.id] = b.type === 'scripture' ? (over ? pct : 0) : (base && ratio * base <= SL.min + 0.5 ? pct : 0);
   const th = filmEl && filmEl.isConnected ? filmEl.querySelector('.st[data-id="' + b.id + '"]') : null;
   if (th){ th.classList.toggle('over', over); paintProblem(th.parentNode, b); }

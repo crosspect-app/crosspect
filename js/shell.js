@@ -27,7 +27,8 @@ function fillMenu(){
       menuItem('dup', 'Копировать в пространство…', () => openCopyToSpace(), multiSpace() ? '' : 'У вас одно пространство'));
     if (canHistory()) menuEl.append(menuItem('undo', 'История', () => openHistory()));
   }
-  if (screen === 'sermon' && view === 'slides' && state && state.blocks.length) menuEl.append(h('div', { class:'menu-sep' }), menuItem('search', 'Найти и заменить', () => findOpen()));   // этап 9.6; то же — Ctrl+F
+  if (findAvail()) menuEl.append(h('div', { class:'menu-sep' }), menuItem('search', 'Найти и заменить', () => findOpen()));   // этап 9.6; то же — Ctrl+F
+  if (txOn() && OL_PANELS.wide()) menuEl.append(menuItem('list', 'Мои конспекты', () => OL_PANELS.mine()));   // поверх листа (ol-panels.js)
   if (screen === 'sermon' && state && !isSpeaker()) menuEl.append(h('div', { class:'menu-sep' }), menuItem('play', 'Показ', () => showOpen(true)));   // F5 — с первого слайда, Shift+F5 — с выбранного
   if (screen === 'sermon' && state && !isSpeaker() && !onPhone()) menuEl.append(   // этап 10.9.5: показ на проекторе там, где браузер не выводит его на второй экран сам
     h('button', { type:'button', title:'Слайды откроются в отдельном окне, пульт — здесь. Окно перетащите на проектор и нажмите в нём F', onclick:() => { closeMenu(); showOpen(true, 'win'); } }, ic('play'), 'Показ в отдельном окне'));
@@ -35,9 +36,9 @@ function fillMenu(){
     h('div', { class:'menu-sep' }),
     isSpeaker() ? '' : menuItem('save', 'Экспорт', () => openExport()),   // проповеднику — PDF в «Поделиться»
     menuItem('share', 'Поделиться', () => openShare(), '', 'only-sm'));   // на компьютере — кнопка в шапке
-  if (screen === 'sermon' && view === 'text') menuEl.append(h('div', { class:'menu-sep' }), themeItems());   // светлая и тёмная — у вкладки «Текст» (этап 11.6)
-  const resetItem = screen === 'sermon' && view === 'slides' && wideScreen();   // «Сбросить настройки экрана» — ширина и порядок панелей; стоит сразу под «Настройки слайдов»
-  const slidesItem = canEditSlidesCfg() && !onPhone(), textItem = screen === 'sermon' && view === 'text';
+  if (screen === 'sermon') menuEl.append(h('div', { class:'menu-sep' }), themeItems());   // светлая и тёмная — у конспекта
+  const resetItem = triOn();   // «Сбросить настройки экрана» — ширина колонок; стоит сразу под «Настройки слайдов»
+  const slidesItem = canEditSlidesCfg() && !onPhone(), textItem = txOn();
   if (slidesItem || textItem) menuEl.append(h('div', { class:'menu-sep' }));
   if (slidesItem) menuEl.append(menuItem('frame', 'Настройки слайдов', () => openSlidesCfg()));   // общие для пространства: админ и редактор
   if (textItem) menuEl.append(menuItem('textset', 'Настройки текста', () => LOOK.open()));   // свои у каждого, есть у всех

@@ -1030,5 +1030,5 @@ const OL_EDITOR = (() => {
     W = D = T = R = O = F = C0 = C1 = FILE = ctx = o = null; mine = false;
     ['--vh', '--vt'].forEach(k => document.documentElement.style.removeProperty(k));
   }
-  return { ICO, open, update, close, undo, redo, drop(id){ bar.stop(); E.blank(id); draw(true); changed(); }, focus, select, commit(){ if (o && mine) rows().forEach(r => link(r.id)); }, doc:() => o, car:() => car, node:el, on:() => !!R };
+  return { ICO, open, update, close, undo, redo, drop(id){ bar.stop(); E.blank(id); draw(true); changed(); }, focus, select, edit(id){ const r = row(id); if (!mine || !r) return; if (r.type === 'scripture' && r.cx === undefined) bar.open(id); else focus(id, 0); }, commit(){ if (o && mine) rows().forEach(r => link(r.id)); }, doc:() => o, car:() => car, node:el, on:() => !!R };
 })();

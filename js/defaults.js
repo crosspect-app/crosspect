@@ -70,6 +70,7 @@ const ICONS = {
   jpg:'<rect x="3.5" y="4.5" width="17" height="13" rx="2.5"/><path d="m3.5 14 4.5-4 4 3.5 2.5-2 6 4.5"/><path d="M12 17.5v4M9.5 19.5 12 22l2.5-2.5"/>',
   zip:'<path d="M5.5 3.5h9l4 4v13h-13z"/><path d="M10.5 3.5v2h1.5v2h-1.5v2h1.5v2h-1.5v2"/><rect x="9.5" y="14.5" width="3" height="3" rx=".8"/>',
   phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M10.5 18.5h3"/>',
+  list:'<path d="M8.5 6h11M8.5 12h11M8.5 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/>',
   textset:'<path d="M4 7V5h10v2"/><path d="M9 5v13M6.5 18h5"/><path d="M15 12v-1.5h6V12M18 10.5V18"/>',
   frame:'<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><rect x="7" y="9" width="10" height="6" rx="1" stroke-dasharray="2 1.6"/>',
   up:'<path d="m6 14 6-6 6 6"/>',

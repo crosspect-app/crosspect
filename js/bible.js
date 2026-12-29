@@ -57,7 +57,7 @@ function refreshLang(lang){
   state.blocks.forEach(b => {
     if (b.type !== 'scripture' || !b.items.some(it => it.kind === 'scripture' && !it.manual && srcKey(it.lang) === lang)) return;
     b.items.forEach(it => { if (it.kind === 'scripture' && !it.manual && srcKey(it.lang) === lang) syncVerses(it); });
-    if (txOn()){ txLate(); return; }
+    if (txOn()) txLate();
     if (!inSlides()) return;
     schedulePreview(b);   // миниатюра в ленте и слайд на сцене
     if (b.id !== srcId(selId)) return;   // выбрана часть отрывка — тоже этот блок

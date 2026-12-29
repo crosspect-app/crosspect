@@ -134,11 +134,7 @@ const CFG_TIPS = {
   fmtDefDirty:'Сначала сохраните изменения в формате',
   fmtDefNew:'Сначала сохраните формат',
   sample:'Пример меняется сразу, а проповеди — только после «Применить»',
-  panels:'В каком порядке стоят панели экрана «Слайды» у тех, кто не переставлял их у себя. Каждый может переставить панели у себя, перетащив за заголовок; «⋯ → Сбросить настройки экрана» возвращает порядок, заданный здесь. На узком экране порядок не меняется',
-  panelDrag:'Перетащите плашку мышью или пальцем. Можно и стрелками ← → на клавиатуре'
 };
-const PANEL_NAMES = { film:'Миниатюры', stage:'Слайд', side:'Редактор' };
-const PANEL_TIPS = { film:'Лента слайдов с миниатюрами', stage:'Выбранный слайд и «Текст к слайду»', side:'Панель справа: настройки выбранного слайда' };
 let slidesCfgHook = null;   // окно «Настройки слайдов» открыто: что сделать, когда пришли новые настройки
 function openSlidesCfg(){
   if (!canEditSlidesCfg()){ toast('Настройки слайдов меняют админ и редактор'); return; }
@@ -217,55 +213,6 @@ function openSlidesCfg(){
       tipField('Поля сверху', num(tmp.margins, 'top', { min:0, max:400, step:2, unit:'px', label:'Поля сверху', guide:true, tip:CFG_TIPS.margins }), CFG_TIPS.margins),
       tipField('Поля снизу', num(tmp.margins, 'bottom', { min:0, max:400, step:2, unit:'px', label:'Поля снизу', guide:true, tip:CFG_TIPS.margins }), CFG_TIPS.margins),
       tipField('Название слайда, до', num(tmp.names, 'maxLength', { min:5, max:120, unit:'симв.', label:'Длина названия слайда', tip:CFG_TIPS.name }), CFG_TIPS.name)));
-
-  /* Расположение панелей по умолчанию (этап 7.4): три плашки в ряд; перетащить мышью или пальцем, а с клавиатуры — стрелки ← → */
-  const panelRow = h('div', { class:'scfg-panels', role:'list', 'aria-label':'Порядок панелей', title:CFG_TIPS.panelDrag });
-  const setPanels = (order, focusKey) => {
-    tmp.panels = order; drawPanels(); syncApply();
-    if (focusKey){ const t = panelRow.querySelector('[data-k="' + focusKey + '"]'); if (t) t.focus(); }
-  };
-  const shiftPanel = (k, d) => {
-    const o = normPanels(tmp.panels), i = o.indexOf(k), j = i + d;
-    if (j < 0 || j >= o.length) return;
-    o.splice(i, 1); o.splice(j, 0, k); setPanels(o, k);
-  };
-  function drawPanels(){
-    const order = normPanels(tmp.panels);
-    panelRow.replaceChildren(...order.map((k, i) => {
-      const tile = h('div', { class:'scfg-panel', role:'listitem', tabindex:'0', 'data-k':k, title:PANEL_TIPS[k] + '. ' + CFG_TIPS.panelDrag,
-        onkeydown:e => { if (e.target !== tile) return; if (e.key === 'ArrowLeft'){ e.preventDefault(); shiftPanel(k, -1); } else if (e.key === 'ArrowRight'){ e.preventDefault(); shiftPanel(k, 1); } },
-        onpointerdown:e => startPanelDrag(e, tile, k) },
-        h('button', { type:'button', class:'icon-btn', title:'Левее', 'aria-label':PANEL_NAMES[k] + ': левее', disabled:i === 0, onclick:() => shiftPanel(k, -1) }, ic('back')),
-        h('span', { class:'scfg-pname', text:PANEL_NAMES[k] }),
-        h('button', { type:'button', class:'icon-btn', title:'Правее', 'aria-label':PANEL_NAMES[k] + ': правее', disabled:i === order.length - 1, onclick:() => shiftPanel(k, 1) }, ic('next')));
-      return tile;
-    }));
-  }
-  function startPanelDrag(e, tile, k){
-    if (e.button > 0 || e.target.closest('button')) return;
-    const x0 = e.clientX; let on = false, to = null;
-    const move = ev => {
-      if (!on){ if (Math.abs(ev.clientX - x0) < 6) return; on = true; panelRow.classList.add('dragging'); tile.classList.add('drag'); }
-      ev.preventDefault();
-      to = null;
-      panelRow.querySelectorAll('.scfg-panel').forEach(t => {
-        t.classList.remove('drop');
-        const r = t.getBoundingClientRect();
-        if (t !== tile && ev.clientX >= r.left && ev.clientX <= r.right){ to = t.dataset.k; t.classList.add('drop'); }
-      });
-    };
-    const up = () => {
-      document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
-      panelRow.classList.remove('dragging'); tile.classList.remove('drag');
-      panelRow.querySelectorAll('.drop').forEach(t => t.classList.remove('drop'));
-      if (!on || !to) return;
-      const o = normPanels(tmp.panels), i = o.indexOf(k), j = o.indexOf(to);
-      o.splice(i, 1); o.splice(j, 0, k); setPanels(o);
-    };
-    document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
-  }
-  drawPanels();
-  const panelsSec = h('section', { class:'scfg-sec', title:CFG_TIPS.panels }, h('div', { class:'scfg-cap', text:'Расположение панелей на экране «Слайды»' }), panelRow);
 
   /* Виды слайдов: у каждого блока свои поля — размер, диапазон, расстояния, лимит символов (если он у вида есть).
      aria-label у полей — «<блок>: <поле>» */
@@ -506,7 +453,7 @@ function openSlidesCfg(){
   /* Раскладка по вкладкам: блоки собираются один раз, переключение вкладки их прячет */
   const form = h('div', { class:'scfg-form' });
   const put = (t, ...els) => els.forEach(el => { secs.push([t, el]); form.append(el); });
-  put('general', fonts, margins, background, panelsSec);
+  put('general', fonts, margins, background);
   put('splash', kindSec('Название проповеди', 'splash', 'Заставка: название', 'splash'), splashFoot);
   put('scripture', kindSec('Текст стихов', 'scripture', 'Место Писания', 'scripture'), kindSec('Блок «Текст»', 'scrText', 'Писание: текст', 'scrText'), verses);
   put('thesis', kindSec('Текст', 'thesis', 'Тезис', 'thesis'));
@@ -576,9 +523,7 @@ function refreshSlides(){
   document.querySelectorAll('.sl-stage').forEach(st => { if (!st.closest('.scfg')) Object.keys(v).forEach(k => st.style.setProperty(k, v[k])); });
   if (slidesCfgHook) slidesCfgHook();   // открыто окно «Настройки слайдов»: обновить список форматов
   if (state && screen === 'sermon') state.blocks.forEach(b => { if (PREVIEW[b.type]) schedulePreview(b); });
-  txRestyle();   // превью на вкладке «Текст»
   if (inSlides()){
-    applyLayout();   // порядок панелей пространства мог измениться (этап 7.4)
     const cur = curBlock(); if (cur && cur.type === 'splash') renderSide();   // у заставки справа видно, показывается ли низ слайда
   }
 }

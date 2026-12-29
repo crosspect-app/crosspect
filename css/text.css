@@ -1,5 +1,5 @@
 /* Вкладка «Текст» (этап 11.6; js/texttab.js). Сам лист и «Мои конспекты» — css/sheet.css.
-   Здесь — страница во всю высоту окна, шапка и слайды справа. Образец — docs/mockups/11/unified/ */
+   Здесь — страница во всю высоту окна и шапка; колонки со слайдами — css/tri.css */
 html.ed,html.ed body{height:100%;overflow:hidden}
 html.ed #app{position:fixed;left:0;right:0;top:var(--vt,0px);height:var(--vh,100vh);display:flex;flex-direction:column}
 @supports (height:100dvh){html.ed #app{height:var(--vh,100dvh)}}
@@ -38,37 +38,8 @@ html[data-theme=dark].ed .topbar.is-doc{background:#1e1c19}
 /* ----- лист и слайды ----- */
 .cols.olp{color:var(--ink);font:400 16px/1.5 'Inter','Segoe UI',Arial,sans-serif;letter-spacing:normal}
 html[data-cols="0"].ed .cols .scr{background:var(--bg)}
-/* Слева — свои, посередине — лист, справа — «Слайды»: оглавление, широкое, чтобы раскрытый слайд было видно */
-html.ed:not([data-cols="0"]) .cols.olp{--tw:clamp(340px, 27vw, 520px);--grid:60px calc(100% - 60px)}
-/* Лист и «Слайды» стоят рядом: лист — до 900 px, всё остальное — слайдам. Скрыли список слева — лист на месте */
-html.ed[data-cols="2"] .cols.olp{--grid:60px minmax(0, 960px) minmax(var(--tw), 1fr)}
-html.ed[data-cols="3"] .cols.olp,html.ed[data-cols="3"].mine-off .cols.olp{--grid:var(--side) minmax(0, 960px) minmax(var(--tw), 1fr)}
 html.ed:not([data-cols="0"]) .cols.olp .scr{padding:26px 24px 60px;scrollbar-width:thin}
 html.ed:not([data-cols="0"]) .cols.olp .paper{max-width:900px;min-height:calc(100vh - var(--hd,64px) - 86px)}
-
-/* Прокручивается вся колонка вместе с заголовком и уходит под шапку. Фон свой и непрозрачный: без него Chrome при прокрутке двоил буквы */
-html:not([data-cols="0"]) .cols .toc{display:block;padding:24px 12px 40px 0;color:var(--mut);background:var(--desk);overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none;scrollbar-width:thin;scrollbar-gutter:stable;scrollbar-color:var(--line) transparent}
-.toc>*{max-width:860px}
-.toc .pnh{padding:0 4px 0 12px}.toc .pnh span{flex:1}
-.toc svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.toc .tb{flex:none;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:8px;background:none;color:var(--mut)}
-.toc .it{position:relative;display:flow-root}
-.toc .ih{display:flex;align-items:flex-start;min-height:40px;padding-right:4px;border-radius:10px}.toc .ih .tb{margin-top:4px}
-.toc .go{flex:1;min-width:0;display:grid;grid-template-columns:20px 18px minmax(0,1fr);column-gap:9px;align-items:start;padding:9px 4px 9px 10px;border:0;border-radius:10px;background:none;color:inherit;font-size:15px;line-height:21px;text-align:left}
-.toc .go i{font-style:normal;font-size:13px;font-variant-numeric:tabular-nums}.toc .go .ti-c{height:18px;margin-top:2px}
-.toc .go .lb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.toc .it.on>.ih,.toc .it.on .tb{color:var(--ink)}.toc .it.on>.ih{background:var(--pl)}
-@media (hover:hover){.toc .it:not(.on)>.ih:hover{background:var(--hov)}.toc .tb:hover{background:var(--hov);color:var(--ink)}.toc .ih:hover .pen{opacity:1}}
-.toc .pen{opacity:0}.toc .it.on .pen,.toc .pen:focus-visible{opacity:1}
-.toc .pv svg{transition:transform .2s}.toc .pv[aria-expanded=true] svg{transform:rotate(180deg)}
-.toc .pvw{display:block;position:relative;width:min(560px, 100% - 65px);aspect-ratio:16/9;margin:4px 0 12px 57px;padding:0;border:0;border-radius:9px;overflow:hidden;background:#12110f;outline:2px solid transparent;outline-offset:2px}
-@media (hover:hover){.toc .pvw:hover{outline-color:var(--sep)}}.toc .pvw:focus-visible{outline-color:var(--ring)}
-.toc .pvw .sl{width:100%;transform:scale(1.02)}   /* чёрный край кадра — за обрезом */
-.toc .pvw .ph-thumb{height:100%;border:0;border-radius:0;color:#a39a8e}
-.toc .it.head .lb{font-weight:600}
-.toc .it.kid .ih{min-height:36px}.toc .it.kid .go{padding-block:7px}.toc .it.kid .tb{margin-top:2px}
-.toc .it.kid::before{content:"";position:absolute;left:47px;top:0;bottom:0;width:2px;background:var(--sep)}.toc .it.kid.end::before{bottom:8px;border-radius:0 0 2px 2px}
-.toc .it.todo .go i{font-weight:700;color:#c2410c}[data-theme=dark] .toc .it.todo .go i{color:#ff9d5c}   /* «доработать» */
 
 /* ----- тема в меню «⋯» ----- */
 .theme{padding:4px 6px 8px}.theme-t{padding:4px 6px 6px;font-size:12px;color:var(--muted)}
@@ -82,7 +53,6 @@ html:not([data-cols="0"]) .cols .toc{display:block;padding:24px 12px 40px 0;colo
 .look input{display:block;width:100%;height:28px;margin:4px 0 0;accent-color:var(--accent)}
 .look-b{display:flex;gap:8px;margin-top:18px}.look-b .btn{flex:1;justify-content:center}
 @media (max-width:760px){.look{left:10px;right:10px;top:auto;bottom:calc(10px + env(safe-area-inset-bottom));width:auto}}
-@media (prefers-reduced-motion:reduce){.pv svg{transition:none}}
 
 /* Заготовка, пока конспект открывается дольше 300 мс */
 .sk-text.sk-sv{display:grid;align-content:start;gap:18px;width:min(760px, 100% - 40px);height:auto;margin:60px auto}

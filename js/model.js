@@ -274,7 +274,7 @@ function normItem(it){
       .map(v => ({ num:String((v && v.num) || ''), text:sanitize(v && v.text) }));
     if (it.mBook == null) splitManualRef(r);
     if (!String(r.ref || '').trim()) r.ref = manualRef(r);
-    return r;
+    return setLook(r, it.look);
   }
   if (!LANGS[it.lang]){   // такого перевода больше нет в списке — сохраняем текст как ручной ввод
     const r = Object.assign(newPart(), { ref:it.ref || '', translation:it.translation || it.trName || '' });
@@ -286,10 +286,20 @@ function normItem(it){
   r.book = +r.book || 0; r.chapter = +r.chapter || 0;
   r.sel = (Array.isArray(r.sel) ? r.sel : []).map(Number).filter(n => n > 0);
   r.verses = (Array.isArray(r.verses) ? r.verses : []).map(v => ({ num:String(v.num || ''), text:sanitize(v.text), orig:String(v.orig || '') }));
-  return r;
+  return setLook(r, it.look);
 }
 /* Обычный текст (старые блоки «Текст проповеди») → HTML с переносами строк */
 const textToHTML = t => sanitize(esc(String(t || '').replace(/\r\n?/g, '\n').trim()).replace(/\n/g, '<br>'));
+/* Свой вид слайда Писания и места на нём (этап 11.9, under.js): только то, что отличается от «Настроек слайдов» */
+function normLook(o){
+  if (!o || typeof o !== 'object') return undefined;
+  const out = {}, pct = (k, a, z) => { const v = Math.round(+o[k]); if (v >= a && v <= z && v !== 100) out[k] = v; };
+  pct('scale', 50, 150); pct('lead', 70, 150);
+  ['frame', 'tr'].forEach(k => { if (typeof o[k] === 'boolean') out[k] = o[k]; });
+  if (['left', 'center', 'right'].includes(o.align)) out.align = o.align;
+  return Object.keys(out).length ? out : undefined;
+}
+const setLook = (o, l) => { l = normLook(l); if (l) o.look = l; else delete o.look; return o; };
 const joinSpeech = (a, b) => a && b ? a + '<br><br>' + b : (a || b || '');
 const oneOf = (v, list, d) => list.includes(v) ? v : d;
 /* Любой файл проповеди (старые версии тоже) → нынешняя модель.
@@ -364,12 +374,14 @@ function normalize(d){
       }
       nb.items = items.map(normItem).filter(Boolean);
       if (!nb.items.length) nb.items = [newScripture('ru')];
+      setLook(nb, b.look);
       const sp = normSplit(b.split); if (sp) nb.split = sp; else delete nb.split;   // отрывок по слайдам (этап 10.4, passage.js)
       // вид стихов (в строку / с новой строки, рамка, заглавные, перевод, выравнивание) с 7.1 общий для всех слайдов:
       // собственные значения старых слайдов не используются
       ['parts', 'note', 'showNote', 'ref', 'translation', 'verses', 'autoFirst', 'caps', 'flow', 'frame', 'align', 'valign', 'showTr'].forEach(k => delete nb[k]);
     }
-    if (b.type === 'thesis' || b.type === 'quote'){ nb.text = capsHTML(nb.text, b.type === 'quote' && !!b.caps); delete nb.caps; }
+    if (b.type === 'thesis' || b.type === 'quote'){ const ld = Math.round(+b.lead); if (ld >= 70 && ld <= 150 && ld !== 100) nb.lead = ld; else delete nb.lead;   // между строками, % (этап 11.9)
+      nb.text = capsHTML(nb.text, b.type === 'quote' && !!b.caps); delete nb.caps; }
     if (b.type === 'thesis'){
       // старые тезисы: один текстовый блок с прежними настройками
       if (!Array.isArray(b.parts) || !b.parts.length)
@@ -523,7 +535,7 @@ function checkNames(){
   const nums = slideNums();
   selId = miss[0].id;
   if (!slidesOn()){ txGo(selId); toast('Напишите, что на слайдах: ' + miss.map(b => nums[b.id]).join(', ')); return false; }
-  if (screen === 'sermon' && view === 'slides') renderMain(); else navigate(sermonHash(state.id, 'slides'));
+  if (inSlides()) renderMain(); else navigate(sermonHash(state.id, 'slides'));
   setTimeout(() => {   // после перерисовки ставим курсор в пустое название
     const f = sideEl && sideEl.querySelector('.namebox input');
     if (f) f.focus({ preventScroll:true });

@@ -2,7 +2,7 @@
 
 /* ========= Состояние ========= */
 let state, sheetAt = 0, draftTimer = null;
-/* Экран: главная со списком проповедей или сама проповедь (вид «Слайды» или «Текст»). Адрес: #s=<id> — «Текст», &v=slides — «Слайды» */
+/* Экран: главная со списком проповедей или сама проповедь. view — вкладка, когда три колонки не помещаются: #s=<id> — «Текст», &v=slides — «Слайды» */
 let screen = 'home', view = 'text';
 let selId = null, speechOpen = false;   // выбранный слайд в ленте; «Текст к слайду» развёрнут во всю высоту
 
@@ -28,6 +28,7 @@ function change(){
   histRecord();   // отмена и возврат (history.js): запомнить, как было до правки
   if (!draftTimer) draftTimer = setTimeout(persistDraft, 250);   // не «после паузы», а раз в 0,25 с: при наборе без остановки черновик тоже свежий
   updateStatus();
+  txSoon();   // правка не с листа: лист обновится следом (texttab.js)
   onEdit();   // облако: автосохранение через несколько секунд
 }
 const isDirty = () => state.updatedAt > (state.savedAt || 0) && (state.blocks.length > 0 || !!state.meta.title);

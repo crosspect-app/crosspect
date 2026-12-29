@@ -23,7 +23,7 @@ const FORM_ROLES = ['admin', 'editor', 'preacher', 'speaker'];
 const isWriter = () => cloud.role === 'preacher' || cloud.role === 'speaker';
 const isSpeaker = () => cloud.role === 'speaker';
 /* Есть ли вкладка «Слайды»: у проповедника и на телефоне — нет */
-const slidesOn = () => !isSpeaker() && !onPhone();
+const slidesOn = () => !onPhone();
 const cloudOn = () => cloud.mode === 'in';
 /* Что показывать вместо главной и проповеди: null — ничего, можно работать */
 const cloudGate = () => cloudOn() || cloud.mode === 'nonotes' ? (introHold() ? 'wait' : cloudOn() ? null : 'nonotes') : cloud.mode;   // при открытии формы заставка держится ~1,5 с (motion.js)

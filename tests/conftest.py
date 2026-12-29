@@ -99,6 +99,8 @@ def cloud_page(browser, base_url, *, user=None, members=None, sermons=None, sett
         # Firefox — 15 с: зависший тест не съедает весь прогон. WebKit без видеокарты (CI) рисует стену главной
         # десятки секунд — ему 60 с, и в CI идут не все тесты, а основные пути (browsers.yml)
         ctx.set_default_timeout(60000 if ENGINE == "webkit" else 15000)
+    elif os.environ.get("CROSSPECT_TIMEOUT"):
+        ctx.set_default_timeout(int(os.environ["CROSSPECT_TIMEOUT"]))   # мс: на своей машине упавший тест не ждёт полминуты
     db = {"members": members or {}, "space": {"id": "sp1", "name": "Слово веры · тест", "settings": settings or {}}, "sermons": sermons or {}, "clock": 1000,
           "admins": list(admins or []), "spaces": spaces or {}, "shares": shares or {}, "series": series or {}}
     if no_spaces:

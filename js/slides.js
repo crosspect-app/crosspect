@@ -1,43 +1,51 @@
 'use strict';
 
-/* ========= Вид «Слайды» =========
-   Слева лента слайдов, в центре выбранный слайд и «Текст к слайду», справа настройки выбранного слайда.
-   Поля настроек — те же `BODY[type]` из render.js. */
+/* ========= Слайды: лента, выбранный слайд, его меню =========
+   Три колонки (этап 11.9, texttab.js): лента — слева от листа, выбранный слайд — справа, меню — под ним (BODY[type] из render.js, кнопки — under.js).
+   Во вкладке «Слайды» (узкое окно, планшет) — то же без листа, под слайдом ещё «Текст к слайду». */
 let filmEl = null, stageEl = null, sideEl = null;
 let filmOnlyTodo = false;   // в ленте только слайды с отметкой «доработать» (для редактора)
 let svFor = null;           // для какой проповеди построен экран «Слайды»: пока она та же, экран обновляется точечно (syncSlides)
 /* Выбранный слайд — «единица»: обычный блок или часть отрывка (passage.js). Части больше нет — последняя часть того же блока */
 const curBlock = () => { const u = unitById(selId); if (u && u.id !== selId) selId = u.id; return u; };
 const blockById = id => (state && state.blocks.find(b => b.id === srcId(id))) || null;   // блок в данных (у части — весь отрывок)
-const inSlides = () => screen === 'sermon' && view === 'slides' && !!filmEl && filmEl.isConnected;
+const inSlides = () => screen === 'sermon' && !!filmEl && filmEl.isConnected;
 
 /* Экран «Слайды» с нуля: открыли проповедь, пришли из «Текста», появился первый слайд.
    Дальше (правка, сохранение, отмена, перестановка, обновление из облака) — syncSlides: живые узлы, без пустых кадров (этап 7.7) */
-function renderSlides(o){
-  o = o || {};
-  if (!state.blocks.length){ filmEl = stageEl = sideEl = null; svFor = null; mainEl.append(emptyState()); return; }
-  if (!curBlock()) selId = state.blocks[0].id;
+function slidesMake(){
   filmEl = h('nav', { class:'film', 'aria-label':'Слайды проповеди' });
   stageEl = h('section', { class:'stage' });
   sideEl = h('aside', { class:'side', 'aria-label':'Настройки слайда' });
-  mainEl.append(h('div', { class:'sv' + (speechOpen ? ' speech-open' : '') }, filmEl, stageEl, sideEl));
   svFor = state.id;
-  applyLayout();   // ширина и порядок панелей (layout.js) — до раскладки слайдов: от ширины зависит масштаб
+}
+function slidesFill(o){
+  if (!curBlock()) selId = state.blocks.length ? state.blocks[0].id : null;
   renderFilm(); renderStage(); renderSide();
-  applyLayout();
-  filmReveal(selId, { instant:true, center:!!o.center });   // выбранный слайд виден в ленте (из «Текста» — ближе к середине)
+  filmReveal(selId, { instant:true, center:!!(o && o.center) });   // выбранный слайд виден в ленте (из «Текста» — ближе к середине)
   if (state.blocks.some(b => b.type === 'scripture')) loadBible(curLang());
+}
+function renderSlides(o){
+  if (!state.blocks.length){ filmEl = stageEl = sideEl = null; svFor = null; mainEl.append(emptyState()); return; }
+  slidesMake();
+  mainEl.append(h('div', { class:'sv' + (speechOpen ? ' speech-open' : '') }, filmEl, stageEl, sideEl));
+  slidesFill(o);
 }
 /* Та же проповедь уже на экране: обновить только то, что изменилось. false — экрана нет, нужен renderSlides */
 function syncSlides(){
-  if (!filmEl || !filmEl.isConnected || svFor !== state.id || !state.blocks.length) return false;
-  if (!curBlock()) selId = state.blocks[0].id;
-  const sv = filmEl.closest('.sv'); if (sv) sv.classList.toggle('speech-open', speechOpen);
+  if (!filmEl || !filmEl.isConnected || svFor !== state.id || (!state.blocks.length && !triOn())) return false;
+  if (!curBlock()) selId = state.blocks.length ? state.blocks[0].id : null;
+  const sv = stageEl.closest('.sv'); if (sv) sv.classList.toggle('speech-open', speechOpen && !triOn());
   syncFilm(); syncStage(); syncSide();
-  applyLayout();
   if (state.blocks.some(b => b.type === 'scripture')) loadBible(curLang());
   return true;
 }
+/* Слайд выбрали на листе: лента, слайд справа и меню — за ним */
+function slidesPick(){
+  if (!inSlides()) return;
+  markFilm(); filmReveal(selId); closeTrPanel(); renderStage(); renderSide();
+}
+function markFilm(){ filmEl.querySelectorAll('.st').forEach(x => x.classList.toggle('on', x.dataset.id === selId)); }
 
 function emptyState(){
   return h('div', { class:'home' }, h('div', { class:'empty' },
@@ -106,6 +114,7 @@ function filmItem(b, n){
     h('div', { class:'st-thumb' }, thumbBody(b, n), h('span', { class:'fl', text:'доработать' }), part ? h('span', { class:'st-pn', text:(b._part.k + 1) + '/' + b._part.n }) : null),
     h('div', { class:'st-cap' },
       TYPES[b.type].slide ? h('span', { class:'st-n' }) : h('span', { class:'st-n' }, ic('note')),
+      TYPES[b.type].slide ? h('span', { class:'st-ic', html:FILM_SVG(OL_EDITOR.ICO[b.type] || '') }) : null,
       h('span', { class:'st-name' })));
   // «Дублировать» и «Удалить» (этап 7.4): значки на миниатюре — при наведении и при фокусе; на телефоне и планшете у выбранной видны всегда. Не вложены в кнопку слайда
   const box = part ? h('div', { class:'st-box ppart', 'data-unit':id }, btn) : h('div', { class:'st-box', 'data-box':id, 'data-unit':id }, btn);
@@ -190,15 +199,38 @@ function syncGroup(box, b, nums){
 }
 /* Узел миниатюры слайда или части по id */
 const unitBox = id => filmEl && filmEl.querySelector('.st-box[data-unit="' + id + '"]');
+/* Верх ленты: скрыть, «Слайды», список или миниатюры; под ним — сколько слайдов и времени (updateStatus) */
+const FILM_SVG = p => '<svg viewBox="0 0 24 24" aria-hidden="true">' + p + '</svg>';
+const FILM_ICO = { hide:FILM_SVG('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.500v15"/>'), list:FILM_SVG('<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'),
+  thumb:FILM_SVG('<rect x="4" y="4" width="16" height="7" rx="1.500"/><rect x="4" y="14" width="16" height="6" rx="1.500"/>') };
+function filmHead(){
+  let hd = filmEl.querySelector(':scope > .film-head');
+  if (!hd){
+    const b = (k, fn) => h('button', { type:'button', class:'tb', 'data-nav':k, html:FILM_ICO[k], onclick:fn });
+    hd = h('div', { class:'film-head' }, h('div', { class:'film-top' },
+      b('hide', () => setNav(layout.nav === 'hide' ? layout.last || 'thumb' : 'hide')), h('span', { class:'film-t', text:'Слайды' }), b('list', () => setNav('list')), b('thumb', () => setNav('thumb'))),
+      h('div', { class:'film-count', id:'film-count' }));
+    filmEl.prepend(hd);
+  }
+  const nav = triOn() ? layout.nav : 'thumb', set = (k, label, on) => { const x = hd.querySelector('[data-nav=' + k + ']'); x.setAttribute('aria-label', label); x.title = label; if (on !== undefined) x.setAttribute('aria-pressed', String(on)); };
+  set('hide', nav === 'hide' ? 'Показать слайды' : 'Скрыть слайды'); set('list', 'Списком', nav === 'list'); set('thumb', 'Миниатюрами', nav === 'thumb');
+  filmEl.classList.toggle('list', nav === 'list'); filmEl.classList.toggle('hid', nav === 'hide');
+}
+function setNav(v){
+  if (v === layout.nav) return;
+  if (v !== 'hide') layout.last = v;
+  layout.nav = v; saveLayout(); filmHead(); applyLayout();
+  units().forEach(b => { const box = unitBox(b.id); if (box) box._fp = null; }); syncFilm(); filmReveal(selId, { instant:true });
+}
 function renderFilm(){
   filmEl.innerHTML = '';
   syncFilm();
 }
 function syncFilm(){
+  filmHead();
   const nums = slideNums();
   if (filmOnlyTodo && !units().some(todoOn)) filmOnlyTodo = false;   // отмеченных не осталось: показываем всё
-  let head = filmEl.querySelector(':scope > .film-head');
-  if (!head){ head = h('div', { class:'film-head', id:'film-count' }); filmEl.prepend(head); }
+  const head = filmEl.querySelector(':scope > .film-head');
   const arrange = canArrange(), ro = readOnly();
   filmEl.classList.toggle('arrange', arrange);
   const old = new Map();
@@ -392,12 +424,8 @@ function refreshThumb(b){
 function selectBlock(id){
   if (id === selId || !unitById(id)) return;
   selId = id; histSel(id);
-  filmEl.querySelectorAll('.st.on').forEach(x => x.classList.remove('on'));
-  const it = filmEl.querySelector('.st[data-id="' + id + '"]');
-  if (it) it.classList.add('on');
-  filmReveal(id);   // стрелки у сцены, щелчок у края: миниатюра докручивается в видимую часть
-  closeTrPanel();
-  renderStage(); renderSide();
+  slidesPick();   // стрелки у сцены, щелчок у края: миниатюра докручивается в видимую часть
+  txGo(id);       // и лист — к этому слайду
 }
 function stepSel(d){
   const us = units(), i = us.indexOf(curBlock()), j = i + d;
@@ -409,13 +437,14 @@ function stepSel(d){
    Тот же слайд (правка, сохранение, вход в правку и выход) — syncStage: панель над слайдом, раскладка на месте, «Текст к слайду» — если изменился */
 function renderStage(){
   const b = curBlock(), prev = stageEl.querySelector('.stage-hold') || stageEl.querySelector('.stage-slide > .sl');
+  partPick = -1;   // выбранная часть слайда (under.js) — у прежнего слайда
   stageEl.innerHTML = ''; stageEl._id = null; if (!b) return;
   const n = slideNums()[b.id];
   stageEl.className = 'stage t-' + b.type;
   stageEl.style.setProperty('--tc', 'var(--c-' + b.type + ')');
   put(stageEl, stageBar(b, n),
     h('div', { class:'stage-view' }, stageVisual(b, n), h('div', { class:'stage-info' })),
-    TYPES[b.type].slide ? speechBox(b) : null);
+    TYPES[b.type].slide && !triOn() ? speechBox(b) : null);   // рядом с листом поле не нужно: текст — на листе
   stageEl._id = b.id; stageEl._fp = thumbFp(b);
   if (slideDrawn(b)){ clearTimeout(previewTimers[b.id]); runPreview(b); }   // и картинка — сразу, а не через 90 мс после ResizeObserver (этап 10.9.6.8)
   stageHold(b, prev);
@@ -440,13 +469,15 @@ function stageHold(b, prev){
 }
 function syncStage(){
   const b = curBlock();
-  if (!b || stageEl._id !== b.id){ renderStage(); return; }
+  if (!b){ if (stageEl._id != null || stageEl.firstChild) renderStage(); return; }
+  if (stageEl._id !== b.id){ renderStage(); return; }
   const n = slideNums()[b.id];
   const bar = stageEl.querySelector('.stage-bar'); if (bar) bar.replaceWith(stageBar(b, n));
   const fp = thumbFp(b);
   if (stageEl._fp !== fp){
     stageEl._fp = fp;
-    if (PREVIEW[b.type]){ clearTimeout(previewTimers[b.id]); runPreview(b); }
+    if (b.type === 'image') imageStage(b, n);
+    else if (PREVIEW[b.type]){ clearTimeout(previewTimers[b.id]); runPreview(b); }
     else { const v = stageEl.querySelector('.ph-big, .note-plate'); if (v) v.replaceWith(stageVisual(b, n)); }
   }
   const sp = stageEl.querySelector('.speech');
@@ -459,7 +490,7 @@ function stageBar(b, n){
   return h('div', { class:'stage-bar' },
     h('span', { class:'cap strong', text:(T.slide ? n + ' · ' : '') + T.label + (P ? ' · отрывок, слайд ' + (P.k + 1) + ' из ' + P.n : '') }),
     h('div', { class:'grow' }),
-    T.slide && h('button', { type:'button', class:'btn', title:'Скопировать название слайда для Holyrics', onclick:() => copyText(slideName(b, n), 'Скопировано: ') }, ic('tag'), 'Название'),
+    T.slide && h('button', { type:'button', class:'btn nm-btn', title:'Скопировать название слайда для Holyrics', 'aria-label':'Скопировать название слайда', onclick:() => copyText(slideName(b, n), 'Скопировано: ') }, ic('tag'), 'Название'),
     (PREVIEW[b.type] || BLANK_JPEG[b.type]) && h('button', { type:'button', class:'btn jpg-btn', disabled:isCustomSplash(b) && !picOn(b), title:isCustomSplash(b) && !picOn(b) ? 'Заставку не загрузили — JPEG не собирается' : BLANK_JPEG[b.type] && !picOn(b) ? 'Скачать пустой слайд в JPEG: рамка и фон без текста, основа для Canva' : 'Скачать слайд в JPEG', onclick:() => exportOne(b) }, ic('jpg'), 'JPEG'),
     T.slide && canFlag() && h('button', { type:'button', class:'btn todo' + (b.todo ? ' on' : ''), 'aria-pressed':String(!!b.todo),
       title:b.todo ? 'Снять отметку «доработать»' : 'Отметить «доработать»: слайд нужно сделать или поправить вручную.' + (cloudOn() ? ' Автор тоже её увидит.' : ''), onclick:() => toggleTodo(b) }, ic('flag'), 'Доработать'),
@@ -468,16 +499,23 @@ function stageBar(b, n){
       h('span', { text:(i + 1) + ' / ' + total }),
       h('button', { type:'button', class:'icon-btn', 'aria-label':'Следующий слайд', title:'Следующий', disabled:i >= total - 1, onclick:() => stepSel(1) }, ic('next'))));
 }
-function stageVisual(b, n){
-  if (slideDrawn(b)){ const sl = slideEl(b); if (previewRO) previewRO.observe(sl); return h('div', { class:'stage-slide' }, sl); }
+function stageVisual(b, n, show){
+  if (slideDrawn(b)){ const sl = slideEl(b), box = h('div', { class:'stage-slide' }, sl); if (previewRO) previewRO.observe(sl); return b.type === 'image' ? picDrop(box, b.id) : box; }
   if (b.type === 'note') return h('div', { class:'note-plate' },
     h('div', { class:'note-tag' }, ic('note'), 'Оператору'),
     h('div', { class:'note-text' + ((b.text || '').trim() ? '' : ' empty'), text:(b.text || '').trim() || 'Текст заметки' }));
+  if (b.type === 'image' && !show){ const sl = slideEl(b); if (previewRO) previewRO.observe(sl); return picDrop(h('div', { class:'stage-slide im-on' }, sl, picEmpty(b)), b.id); }   // картинки ещё нет: рамка и фон, место под неё
   const M = mediaInfo(b, n);
   return h('div', { class:'ph-big' }, ic(M.icon),
     h('div', null, h('div', { class:'ph-name' + (M.name ? '' : ' empty'), text:M.name || 'Без названия' }),
       h('div', { class:'ph-title', text:M.title }),
       M.lines.filter(Boolean).map(t => h('div', { class:'ph-line', text:t }))));
+}
+/* «Картинка»: появилась первая картинка или убрали последнюю — слайд и место под картинку меняются местами; слайд уже стоит — картинку перерисовал picRepaintAll */
+function imageStage(b, n){
+  const v = stageEl.querySelector('.stage-slide'); if (!v) return;
+  if (picOn(b) === !!v.querySelector('.im-empty')){ v.replaceWith(stageVisual(b, n)); }
+  clearTimeout(previewTimers[b.id]); runPreview(b);
 }
 /* «Текст к слайду»: что проповедник говорит, пока слайд на экране. На экран не идёт; оператор видит его в виде «Текст» и в PDF */
 function speechBox(b){
@@ -500,29 +538,27 @@ function speechBox(b){
   return sec;
 }
 
-/* ----- Настройки слайда справа -----
+/* ----- Меню и поля слайда -----
    Пересобираются, когда выбран другой слайд, поменялись его номер, объект (отмена, облако), режим правки или права;
    иначе syncSide их не трогает (прокрутка панели сохраняется) */
-function sideKey(b){ return [b.id, slideNums()[b.id], readOnly(), canFlag(), canEditSlidesCfg(), authorWaits(), canEditCloud()].join('|'); }
+function sideKey(b){ return [underKey(b), b.id, slideNums()[b.id], readOnly(), canFlag(), canEditSlidesCfg(), authorWaits(), canEditCloud()].join('|'); }
 function renderSide(){
-  const b = curBlock(); sideEl.innerHTML = ''; sideEl._key = null; if (!b) return;
-  const n = slideNums()[b.id], T = TYPES[b.type];
+  const b = curBlock(); sideEl.innerHTML = ''; sideEl._key = null; sideEl._b = null; if (!b) return;
+  const n = slideNums()[b.id];
   sideEl.className = 'side t-' + b.type;
   sideEl.style.setProperty('--tc', 'var(--c-' + b.type + ')');
   const body = h('div', { class:'bbody' });
   BODY[b.type](srcOf(b), body, n);   // у части отрывка правится весь отрывок
   if (readOnly()) body.inert = true;   // просмотр: поля серые (CSS по [inert]), щелчок подсвечивает «Редактировать» (lock.js); плашки «Только просмотр» нет с этапа 9.8
-  const capTip = b.type !== 'scripture' ? '' : canEditSlidesCfg()
-    ? 'Как выглядят стихи (в строку или с новой строки, рамка, выравнивание), задано для всех слайдов: меню «⋯» → «Настройки слайдов»'
-    : 'Как выглядят стихи, одинаково для всех слайдов: это задаёт редактор';
-  sideEl.append(h('div', { class:'cap side-head', text:'Настройки · ' + T.label.toLowerCase(), title:capTip }), body, checksCard());
+  const rows = underRows(b);
+  put(sideEl, rows.length ? h('div', { class:'under' }, rows) : null, body.firstChild ? body : null, checksCard());
   // «доработать» — кнопкой над слайдом (stageBar); переставляют, дублируют и удаляют слайды в ленте слева
   growAll(sideEl);   // «Дублировать» и «Удалить» — значками на миниатюре в ленте (этап 7.4)
   sideEl._key = sideKey(b); sideEl._b = b;
 }
 function syncSide(){
   const b = curBlock();
-  if (b && sideEl._b === b && sideEl._key === sideKey(b)) return;
+  if (b ? sideEl._b === b && sideEl._key === sideKey(b) : !sideEl.firstChild) return;
   const top = sideEl.scrollTop, same = b && sideEl._b && sideEl._b.id === b.id;
   renderSide();
   if (same) sideEl.scrollTop = top;
@@ -593,8 +629,7 @@ function updateCounter(b){
   refreshThumb(b);
   if (!PREVIEW[b.type] && b.id === selId){
     // картинка (этап 10.9.1): загрузили или сменили режим — заглушка и слайд меняются местами
-    const v = stageEl.querySelector(b.type === 'image' ? '.ph-big, .stage-slide' : '.ph-big, .note-plate');
-    if (v && b.type === 'image' && v.classList.contains('stage-slide') && picOn(b)) return;   // слайд уже стоит: картинку перерисовал picRepaintAll
-    if (v) v.replaceWith(stageVisual(b, slideNums()[b.id]));
+    if (b.type === 'image'){ imageStage(b, slideNums()[b.id]); return; }
+    const v = stageEl.querySelector('.ph-big, .note-plate'); if (v) v.replaceWith(stageVisual(b, slideNums()[b.id]));
   }
 }

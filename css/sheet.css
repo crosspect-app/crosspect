@@ -159,21 +159,16 @@
 @keyframes vin{from{opacity:0;transform:translateY(-5px)}}
 :where(.cols) .tr .s{display:none}
 
-/* ----- компьютер: лист на сером фоне, слева «Мои конспекты», справа «Слайды» (ol-panels.js; образец — docs/mockups/11/layout, вариант 4).
-   html[data-cols]: 0 — только лист во всю ширину, как на телефоне; 1 — лист, 2 — лист и «Слайды», 3 — всё ----- */
+/* ----- компьютер: лист на сером фоне (ol-panels.js); колонки со слайдами — css/tri.css.
+   html[data-cols]: 0 — только лист во всю ширину, как на телефоне; 1 — лист на сером фоне, 3 — три колонки ----- */
 .cols{display:contents}
 :where(.cols) .pan,:where(.cols) .veil{display:none}
 html.ed:not([data-cols="0"]) :where(.cols) .hd{background:var(--paper)}
-html.ed:not([data-cols="0"]) .cols{--side:210px;--px:40px;--py:4px;position:relative;flex:1;min-height:0;overflow:hidden;display:grid;grid-template:minmax(0,1fr)/var(--grid);background:var(--desk);--grid:60px minmax(0,1fr)}
+html.ed:not([data-cols="0"]) .cols{--px:40px;--py:4px;position:relative;flex:1;min-height:0;overflow:hidden;display:grid;grid-template:minmax(0,1fr)/var(--grid);background:var(--desk);--grid:minmax(0,1fr)}
 html.ed[data-cols="1"] .cols{--py:clamp(4px, 50vw - 460px, 24px)}
-/* «Мои конспекты» свёрнуты: лист сдвигается влево, «Слайды» чуть шире. Все колонки — длины, иначе переход не плавный */
-html.ed[data-cols="2"] .cols{--grid:60px calc(100% - 60px - var(--side)) var(--side)}
-html.ed[data-cols="3"].mine-off .cols{--wide:min(340px, 100% - 885px);--grid:60px calc(100% - 60px - var(--wide)) var(--wide)}
-html.ed[data-cols="3"]:not(.mine-off) .cols{--grid:var(--side) calc(100% - 2*var(--side)) var(--side)}
-html.ed .cols.mv{transition:grid-template-columns .26s cubic-bezier(.3,.7,.3,1)}
-@media (min-width:1400px){html.ed[data-cols] .cols{--side:240px;--px:52px;--py:24px}}
-@media (min-width:1500px){html.ed[data-cols] .cols{--side:270px;--px:70px}}
-html:not([data-cols="0"]) .cols .scr{grid-area:1/2;height:100%;padding:28px var(--py) 60px;cursor:default;scrollbar-color:var(--line) transparent}
+@media (min-width:1400px){html.ed[data-cols] .cols{--px:52px;--py:24px}}
+@media (min-width:1500px){html.ed[data-cols] .cols{--px:70px}}
+html:not([data-cols="0"]) .cols .scr{grid-area:1/1;height:100%;padding:28px var(--py) 60px;cursor:default;scrollbar-color:var(--line) transparent}
 html:not([data-cols="0"]) .cols .paper{display:flex;flex-direction:column;max-width:860px;min-height:100%;margin:0 auto;border-radius:14px;background:var(--paper);box-shadow:var(--lift);cursor:text}
 html:not([data-cols="0"]) .cols .ro .paper{cursor:auto}
 html:not([data-cols="0"]) .cols .doc{flex:1 0 auto;width:100%;max-width:none;padding:56px var(--px) max(100px,30vh)}
@@ -181,13 +176,11 @@ html:not([data-cols="0"]) .cols .msg{width:100%;padding:60px var(--px);animation
 @keyframes late{from{opacity:0}}
 html:not([data-cols="0"]) :where(.cols) #opts{left:calc(var(--px) + 10px)}
 html:not([data-cols="0"]) :where(.cols) .pan{grid-row:1;display:flex;flex-direction:column;min-height:0;padding:28px 0 0;font-size:15px;line-height:1.4}
-html:not([data-cols="0"]) :where(.cols) .mine{grid-column:1}html:not([data-cols="0"]) :where(.cols) .plan{grid-column:3}
-html[data-cols="1"] :where(.cols) .plan{display:none!important}
 :where(.cols) .pan .lst{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none;padding:0 14px 28px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 :where(.cols) .pnh{flex:none;display:flex;align-items:center;min-height:40px;margin-bottom:6px;padding:0 14px 0 26px;font-weight:600;font-size:14px;color:var(--mut)}
-:where(.cols) .mine .pnh{padding-left:14px}:where(.cols) .mine{overflow:hidden}:where(.cols) .mine>*{width:var(--side)}
+:where(.cols) .mine .pnh{padding-right:10px}
 :where(.cols) .pnh span{white-space:nowrap}
-:where(.cols) .pnh .tgl{margin-right:6px}:where(.cols) .pnh .add{margin-left:auto}
+:where(.cols) .pnh .add{margin-left:auto}
 :where(.cols) .pnh svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 :where(.cols) .pan .lst>*{width:100%;border:0;border-radius:10px;background:none;text-align:left;text-decoration:none;color:var(--mut);overflow-wrap:anywhere}
 :where(.cols) .pan .lst>:focus-visible{outline-offset:-2px}
@@ -195,13 +188,10 @@ html[data-cols="1"] :where(.cols) .plan{display:none!important}
 :where(.cols) .mine b{display:block;font-weight:600;color:var(--ink)}:where(.cols) .mine .lst span{font-size:14px}:where(.cols) .mine .lst span+span{white-space:nowrap}:where(.cols) .mine .lst .ready{color:var(--ok);font-weight:600}
 :where(.cols) .pan .lst>.on{background:var(--pl);color:var(--ink)}
 @media (hover:hover){:where(.cols) .pan .lst>:hover:not(.on),:where(.cols) .pnh .icon:hover{background:var(--hov)}}
-:where(.cols) .mine .lst,:where(.cols) .mine .pnh span,:where(.cols) .mine .pnh .add{transition:opacity .2s,visibility .2s}
-html[data-cols="3"].mine-off :where(.cols) .mine .lst,html[data-cols="3"].mine-off :where(.cols) .mine .pnh :is(span,.add),html:is([data-cols="1"],[data-cols="2"]):not(.mine-over) :where(.cols) .mine :is(.lst,.pnh>span,.add){opacity:0;visibility:hidden}
-@media (max-width:1399px){html[data-cols="3"] :where(.cols) :is(.lst,.mine .pnh){padding-left:6px;padding-right:6px}html[data-cols="3"] :where(.cols) .mine .lst>*{padding-inline:12px}html[data-cols="3"] :where(.cols) .tgl{margin-right:0}html[data-cols="3"] :where(.cols) .plan .pnh{padding-left:18px}}
-/* Узкое окно: «Мои конспекты» — поверх листа, кнопка на том же месте */
-html:is([data-cols="1"],[data-cols="2"]) :where(.cols) .mine{position:absolute;z-index:7;left:0;top:0;bottom:0;width:60px}html:is([data-cols="1"],[data-cols="2"]) :where(.cols) .mine>*{width:290px}
-html:is([data-cols="1"],[data-cols="2"]).mine-over :where(.cols) .mine{width:290px;background:var(--desk);box-shadow:0 0 40px var(--shade)}
-html:is([data-cols="1"],[data-cols="2"]).mine-over :where(.cols) .veil{display:block;position:absolute;inset:0;z-index:6}
+/* «Мои конспекты» — поверх колонок, открываются из «⋯» */
+html:not([data-cols="0"]) :where(.cols) .mine{position:absolute;z-index:7;left:0;top:0;bottom:0;width:290px;background:var(--desk);box-shadow:0 0 40px var(--shade)}
+html:not(.mine-over) :where(.cols) .mine{display:none!important}
+html.mine-over:not([data-cols="0"]) :where(.cols) .veil{display:block;position:absolute;inset:0;z-index:6}
 :where(.cols) .ln.hit .box{animation:hit 1s ease-out}
 @keyframes hit{0%,40%{box-shadow:0 0 0 3px var(--ring)}}
 
@@ -224,8 +214,7 @@ html:not([data-cols="0"]) :where(.cols) #opts:not(.pick){max-width:calc(100% - 2
 }
 @media (prefers-reduced-motion:reduce){:where(.cols) .v p.new,:where(.cols) .clip .r{animation:none!important}
   :where(.cols) .ln.hit .box{animation:none;box-shadow:0 0 0 3px var(--ring)}
-  html.ed .cols.mv{transition:none}
-  :where(.cols) :is(.au,.nm input,.mine .lst,.mine .pnh span,.mine .pnh .add),:where(.cols) .nm::before,:where(.cols) .nm input::placeholder{transition:none}}
+  :where(.cols) :is(.au,.nm input),:where(.cols) .nm::before,:where(.cols) .nm input::placeholder{transition:none}}
 
 /* ----- только во вкладке «Текст» (этап 11.6): оформление, части отрывка, слайды, которых текстом не показать ----- */
 :where(.cols) .by{padding:0;border:0;background:none;color:inherit}:where(.cols) button.by:hover{color:var(--ink)}
