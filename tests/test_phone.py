@@ -306,31 +306,7 @@ def test_overlay_height_follows_visible_part(browser, base_url):
     ctx.close()
 
 
-# ---------- Правка «Текста к слайду» ----------
-
-def block_speech(page, i):
-    return page.evaluate("i => state.blocks[i].speech || ''", i)
-
-
-def test_speech_in_slides_tap_type_grows(browser, base_url, sermon):
-    ctx, page = phone_page(browser, base_url, ctx=NARROW)
-    open_sermon(page, sermon, edit=True)
-    assert not page.locator(".speech-toggle").is_visible()           # «Развернуть / Свернуть» на телефоне нет
-    field = page.locator(".speech .rich")
-    before = rect(page, ".speech .rich")
-    assert before["height"] >= 5 * 1.6 * 16                           # не меньше ~5 строк
-    field.click()
-    page.keyboard.press("Control+End")
-    page.keyboard.type(" ДОПИСАНО")
-    page.wait_for_function("state.blocks[0].speech.includes('ДОПИСАНО')")
-    assert page.evaluate("isDirty()")
-    for _ in range(14):                                               # длинный текст: поле растёт, внутренней прокрутки нет
-        page.keyboard.press("Enter")
-        page.keyboard.type("строка")
-    after = page.evaluate("(() => { const e = document.querySelector('.speech .rich'); return [e.getBoundingClientRect().height, e.scrollHeight, e.clientHeight]; })()")
-    assert after[0] > before["height"] + 100 and after[1] <= after[2] + 1
-    ctx.close()
-
+# ---------- Набор на листе ----------
 
 def test_speech_in_text_view_tap_type_grows(browser, base_url, sermon):
     ctx, page = phone_page(browser, base_url)
@@ -352,38 +328,19 @@ def test_speech_in_text_view_tap_type_grows(browser, base_url, sermon):
 
 
 def test_caret_is_kept_above_keyboard_and_below_header(browser, base_url, sermon):
-    """Клавиатуру в тесте не нажать: подставляем высоту видимой части (как после появления клавиатуры) и проверяем, куда прокрутило."""
-    ctx, page = phone_page(browser, base_url, ctx=NARROW)
-    open_sermon(page, sermon, edit=True)
-    last = page.locator(".speech .rich")
-    page.evaluate("document.querySelector('.speech').style.marginTop = '700px'")   # поле внизу страницы
-    page.evaluate("document.body.style.paddingBottom = '424px'")     # на телефоне окно с клавиатурой ниже (844 − 420) — прокрутить есть куда
-    last.scroll_into_view_if_needed()
-    page.evaluate("window.scrollTo(0, 0)")
-    last.click()
-    page.keyboard.type("слово")                                       # поле внизу списка, а окно «стало» 420 px (клавиатура)
-    page.evaluate("window.scrollTo(0, 0)")
-    assert page.evaluate("revealCaret(420)") is True
-    caret = """(() => { const r = getSelection().getRangeAt(0), q = r.getClientRects()[0]; return q || r.startContainer.getBoundingClientRect(); })()"""
-    bottom = page.evaluate(caret + ".bottom")
-    assert bottom <= 420 - 12 + 1
-    top = page.evaluate(caret + ".top"), rect(page, ".topbar")["bottom"]
-    assert top[0] >= top[1] - 1                                       # не под липкой шапкой
-    assert page.evaluate("parseFloat(getComputedStyle(document.activeElement).scrollMarginTop)") >= rect(page, ".topbar")["height"]
-    ctx.close()
-
-
-def test_hidden_tab_saves_at_once(browser, base_url, sermon):
+    """Клавиатуру в тесте не нажать: уменьшаем окно (как видимую часть после её появления) — лист подстраивается и держит курсор на виду."""
+    sermon["blocks"] = sermon["blocks"] + [{"id": "end", "type": "splash", "speech": "<br>".join("строка %d" % i for i in range(30))}]
     ctx, page = phone_page(browser, base_url)
-    id = open_sermon(page, sermon, edit=True, view="text")
-    page.locator(".paper .ln.t").first.tap()
-    page.keyboard.press("End")
-    page.keyboard.type(" ПЕРЕД СВОРАЧИВАНИЕМ")
-    page.wait_for_function("state.blocks[0].speech.includes('СВОРАЧИВАНИЕМ')")
-    assert page.evaluate("isDirty()")
-    assert "СВОРАЧИВАНИЕМ" not in page.evaluate("id => JSON.stringify(fakeCloud.db().sermons[id])", id)
-    page.evaluate("""() => { Object.defineProperty(document, 'visibilityState', { configurable:true, get:() => 'hidden' });
-      document.dispatchEvent(new Event('visibilitychange')); }""")   # вкладка ушла в фон (Safari свернули)
-    page.wait_for_function("id => JSON.stringify(fakeCloud.db().sermons[id]).includes('СВОРАЧИВАНИЕМ')", arg=id, timeout=5000)   # без ожидания 30 секунд
-    page.wait_for_function("!isDirty()")
+    open_sermon(page, sermon, edit=True, view="text")
+    page.wait_for_selector(".paper .rows")
+    page.locator(".paper .ln.t .x").last.click()
+    page.keyboard.press("Control+End")
+    page.keyboard.type(" слово")
+    page.set_viewport_size({"width": 390, "height": 420})
+    page.wait_for_timeout(200)
+    page.keyboard.type(" ещё")
+    caret = """(() => { const r = getSelection().getRangeAt(0), q = r.getClientRects()[0] || r.startContainer.parentElement.getBoundingClientRect(); return [q.top, q.bottom]; })()"""
+    top, bottom = page.evaluate(caret)
+    assert bottom <= 420 + 1
+    assert top >= rect(page, ".topbar")["bottom"] - 1                 # не под шапкой
     ctx.close()

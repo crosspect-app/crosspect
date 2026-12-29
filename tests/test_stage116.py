@@ -145,12 +145,13 @@ def test_open_does_not_change_the_document(browser, base_url, doc, edit):
 
 def test_rows_show_what_the_slides_hold(browser, base_url):
     ctx, pg = opened(browser, base_url, RICH)
-    assert kinds(pg) == ["note", "splash", "text", "text", "text", "text", "scripture", "text", "scripture", "text", "text", "note", "scripture", "text", "scripture", "scripture", "text", "thesis", "text", "thesis", "quote", "image", "image", "video", "free", "note", "splash", "text"]
+    assert kinds(pg) == ["note", "splash", "text", "text", "text", "text", "scripture", "text", "scripture", "text", "text", "note", "scripture", "text", "scripture", "scripture", "text", "thesis", "text", "thesis", "quote", "image", "image", "video", "image", "note", "splash", "text"]
     assert [r["text"] for r in under(pg, "sp")] == ["Доброе утро!\nВторая строка", "Новый абзац с жирным, курсивом и цветом", "", "После пустого"]
     assert [r["text"] for r in under(pg, "m1~1")] == ["Говорю на второй части", "ещё"]
-    t = pg.inner_text(".rows")
-    for s in ("Марка 4:3–6", "Пояснение слова", "Десницкий", "Место не выбрано", "ВЕРХ", "Низ", "Просто христианство", "Своё название", "Надпись", "1:30–до конца", "Карта"):
+    t = pg.inner_text(".rows") + pg.evaluate("[...document.querySelectorAll('.rows input')].map(i => i.value).join(' ') + state.blocks.filter(b => b.type === 'image' || b.type === 'video').map(b => b.desc).join(' ')")   # комментарии на листе свёрнуты
+    for s in ("Марка 4:3–6", "Пояснение слова", "Место не выбрано", "ВЕРХ", "Низ", "Просто христианство", "Своё название", "1:30–до конца", "Карта"):
         assert s.replace(" ", "") in t.replace("\u00a0", " ").replace(" ", ""), s   # «Верх» — прежний caps: на листе заглавными
+    assert pg.locator(".rows [data-mf=tr]").input_value() == "Десницкий"
     assert pg.locator(".rows .v mark").count() >= 1 and pg.locator(".rows .v b").count() >= 1   # оформление стихов видно
     done(ctx, pg)
 
@@ -170,10 +171,10 @@ def test_editing_text_keeps_everything_else(browser, base_url):
     exp["t1"]["text"] = exp["t1"]["parts"][0]["html"]
     exp["t1"]["name"] = now["t1"]["name"]
     exp["q1"]["text"] = "МысльЖ <i>важная</i>"
-    exp["i1"]["desc"] = "ПолеЖ в Галилее на закате"
+    exp["i1"]["name"] = "СвоёЖ название"
     exp["i2"]["name"] = "ДваЖ фото"
-    exp["v1"]["desc"] = "ПодписьЖ"
-    exp["f1"]["desc"] = "КартаЖ\nпутешествий"
+    exp["v1"]["url"] = now["v1"]["url"]
+    exp["f1"]["name"] = "КартаЖ"
     exp["n1"]["text"] = "СветЖ\nпогромче"
     exp["m1"]["split"]["speech"][1] = "ГоворюДА на второй части<br><br>ещё"
     assert now == exp
@@ -297,6 +298,7 @@ def test_scripture_is_picked_on_the_sheet(browser, base_url):
     it = b["items"][0]
     assert (b["type"], it["lang"], it["book"], it["chapter"], it["sel"], [v["num"] for v in it["verses"]]) == ("scripture", "ru", 41, 4, [3, 4], ["3", "4"])
     assert it["ref"] == "От Марка 4:3–4" and it["verses"][0]["text"].startswith("слушайте") and it["verses"][0]["orig"] == it["verses"][0]["text"]
+    pg.keyboard.press("Enter")   # пустая строка внутри места
     pg.keyboard.press("Enter")
     pg.keyboard.type("После чтения")
     assert pg.evaluate("state.blocks[1].speech") == "После чтения" and pg.evaluate(GOOD) == ""
@@ -396,22 +398,20 @@ def test_cut_and_paste_moves_a_slide_with_its_look(browser, base_url):
 def test_both_tabs_see_each_other(browser, base_url):
     ctx, pg = opened(browser, base_url, RICH, view="slides", viewport=NARROW)
     pg.evaluate(BIBLES)
-    start = pg.evaluate("canon({ meta:state.meta, b:state.blocks })")
     pg.evaluate("setView('text')")
     pg.wait_for_selector(".paper .rows")
+    pg.wait_for_timeout(200)   # подпись перевода уже взята из самого перевода
+    start = pg.evaluate("canon({ meta:state.meta, b:state.blocks })")
     caret(pg, "t1", 0)
     pg.keyboard.type("Да! ")
     pg.evaluate("setView('slides')")
     assert pg.evaluate("selId") == "t1" and "Да! Бог сеет" in pg.locator(".stage .sl").inner_text().replace("\u00a0", " ")
-    pg.locator(".speech .rich").click()
-    pg.keyboard.press("End")
-    pg.keyboard.type(" из «Слайдов»")
     pg.evaluate("moveTo(blockById('t1'), 1); duplicate(blockById('q1')); removeBlock(blockById('v1'))")
     pg.evaluate("selectBlock('t1'); setView('text')")
     pg.wait_for_selector(".paper .rows")
     rows = pg.evaluate("OL_EDITOR.doc().rows.map(r => [r.id, r.type, r.text])")
     ids = [r[0] for r in rows]
-    assert ids[:2] == ["n0", "t1"] and rows[2][2] == "Текст тезиса из «Слайдов»" and "v1" not in ids and sum(r[1] == "quote" for r in rows) == 2
+    assert ids[:2] == ["n0", "t1"] and rows[2][2] == "Текст тезиса" and "v1" not in ids and sum(r[1] == "quote" for r in rows) == 2
     # отмена идёт через обе вкладки и до самого начала, повтор — обратно
     end = pg.evaluate(DOC)
     steps = pg.evaluate("hist.undo.length")
@@ -547,7 +547,7 @@ def test_film_follows_typing_and_window(browser, base_url):
 def test_film_lists_every_slide(browser, base_url, theme):
     ctx, pg = opened(browser, base_url, RICH, edit=False, color_scheme=theme)
     ids = pg.evaluate("[...document.querySelectorAll('.film .st')].map(n => n.dataset.id)")
-    assert ids == pg.evaluate("units().map(u => u.id)") and "m1~1" in ids
+    assert ids == pg.evaluate("units().filter(u => u.type !== 'video').map(u => u.id)") and "v1" not in ids and "m1~1" in ids
     nums = pg.evaluate("[...document.querySelectorAll('.film .st:not(.t-note) .st-n')].map(n => n.textContent)")
     assert nums == [str(i + 1) for i in range(len(nums))]
     # полоса прокрутки тонкая и без дорожки; светлой заливки в тёмной теме нет
@@ -565,11 +565,11 @@ def test_right_side_of_slide_rows(browser, base_url):
     pg.mouse.move(5, 5)
     rows = pg.evaluate(side)
     assert len(rows) == 16 and all(x for _, x in rows), rows
-    assert pg.locator(".ln[data-id=i1] .clip svg").is_visible() and pg.locator(".ln[data-id=i1] .clip").get_attribute("aria-label") == "Прикрепить файл" and pg.locator(".ln[data-id=i1] .clip").inner_text() == ""
+    assert pg.locator(".ln .clip").count() == 0 and pg.locator(".ln[data-id=i1] .cmb svg").is_visible() and pg.locator(".ln[data-id=v1] .cmb svg").is_visible()   # файл добавляют на слайде рядом
     pg.locator(".hd-act").click()
     pg.wait_for_function("ed.mode === 'view'")
     assert pg.locator(".paper .rm").count() == 0 and pg.locator(".ln[data-id=m1] .tr").is_visible()
-    assert pg.evaluate("[...document.querySelectorAll('.paper .row svg')].every(s => s.classList.contains('tic') || s.closest('.clip'))")
+    assert pg.evaluate("[...document.querySelectorAll('.paper .row svg')].every(s => s.classList.contains('tic') || s.closest('.cmb,.cm'))")
     done(ctx, pg)
 
 

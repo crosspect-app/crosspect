@@ -199,13 +199,13 @@ const OL_EDITOR = (() => {
       if (bar.ed === id) return '<div class="plc op" data-s="' + p.k + '"><div class="bar" tabindex="0" role="group" aria-label="Место Писания"></div><div class="v"></div></div>';
       if (!p.man && !(p.sel.length && row(id).verses.length)) v = bar.VT(row(id));
       const q = p.man ? null : { type:'scripture', lang:p.lang, book:p.book, chapter:p.chapter, sel:p.sel }, x = top || !mine ? '' : '<button type="button" class="px" data-px="' + p.k + '" tabindex="-1" aria-label="Убрать место">' + CROSS + '</button>';
-      return '<div class="plc" data-s="' + p.k + '"><div class="row">' + (p.man ? MAN(p) : header(q, top && ctx.cut ? RS : '')) + x + '</div>' + (p.man && mine ? '<div class="row mtr"><input data-mf="tr" aria-label="Название перевода" placeholder="Название перевода" autocomplete="off" maxlength="120" value="' + esc(p.tr) + '"></div>' : '') + (v ? '<div class="v"' + LA(p.lang) + '>' + v + '</div>' : '') + '</div>';
+      return '<div class="plc" data-s="' + p.k + '"><div class="row">' + (p.man ? MAN(p) : header(q, top && ctx.cut ? RS : '')) + x + '</div>' + (p.man ? '<div class="row mtr">' + (!mine ? '<span class="mtn">' + esc(p.tr) + '</span>' : '<input data-mf="tr" aria-label="Название перевода" placeholder="Название перевода" autocomplete="off" maxlength="120" value="' + esc(p.tr) + '">') + '</div>' : '') + (v ? '<div class="v"' + LA(p.lang) + '>' + v + '</div>' : '') + '</div>';
     }).join('');
   }
   /* Место, введённое вручную: книга, глава, стихи и номер каждого стиха — поля */
   const mf = (f, label, ph, v, w) => '<input data-mf="' + f + '" aria-label="' + label + '" placeholder="' + ph + '" autocomplete="off"' + (w ? ' class="' + w + '"' : '') + ' maxlength="80" value="' + esc(v) + '">';
   const MAN = p => mine ? mf('book', 'Книга', 'Книга', p.book) + mf('chapter', 'Глава', 'Глава', p.chapter, 'n') + mf('vs', 'Стихи', 'Стихи', p.vs, 'n vs') + '<button type="button" class="mini tr" data-tr aria-label="Перевод: Свой">Свой</button>'
-    : '<span class="rt">' + esc(manualRef({ mBook:p.book, mChapter:p.chapter, mVerses:p.vs }) || 'Место не\u00a0указано') + '</span>' + (p.tr ? '<span class="mini tr">' + esc(p.tr) + '</span>' : '');
+    : '<span class="rt">' + esc(manualRef({ mBook:p.book, mChapter:p.chapter, mVerses:p.vs }) || 'Место не\u00a0указано') + '</span>';
   const MY = (r, i) => { const v = r.verses[i]; return '<p class="vy my">' + (mine ? '<input class="vn" data-vn="' + i + '" aria-label="Номер стиха" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="№" value="' + esc(v.num) + '">' : '<i>' + esc(v.num) + '</i>')
     + '<span class="y' + (v.text ? '' : ' e') + '" data-ph="Текст стиха"' + (mine ? ' contenteditable="true" role="textbox" data-y="' + i + '" aria-label="Стих ' + esc(v.num) + '"' : '') + '>' + rtxt(v) + '</span></p>'; };
   /* Шапка места: название и перевод */
@@ -766,6 +766,7 @@ const OL_EDITOR = (() => {
     const many = q.a.i !== q.b.i;
     { const r = rows()[q.a.i];   // название картинки — имя файла: без запрещённых знаков и не длиннее, чем в «Настройках слайдов»
       if (!many && r.type === 'image' && /^insert(Text|Composition)/.test(t) && data && data !== '\n' && (data.replace(BAD_CHARS, '') !== data || (q.col && r.text.length >= slidesCfg().names.maxLength))){ no(); return; } }
+    { const r = rows()[q.a.i], k = q.a.off; if (t === 'insertText' && data && !/\n/.test(data) && !e.isComposing && q.col && ctx.rich && isTxt(r) && capNext(r, k)){ no(); act(() => up(r.id, glue(part(r, 0, k), UPS(data), part(r, k))), () => r.id, k + data.length); return; } }
     if (t === 'insertParagraph' || t === 'insertLineBreak' || (t === 'insertText' && /^\r?\n$/.test(data))){
       no();
       const p = q.col ? q.a : cut(q);
@@ -816,6 +817,8 @@ const OL_EDITOR = (() => {
     const go = () => { if (!R || !row(id)) return; if (held){ setTimeout(go, 30); return; } const a = document.activeElement; if (a === f || (a && a.closest && a.closest('.ln') === ln(id) && yAt(a) && !row(id).verses[yAt(a).i].text.trim() && row(id).verses[yAt(a).i].tx)) return; if (bar.ed && baseOf(bar.ed) === id) return; ctx.tidy(id); };
     setTimeout(go);
   }
+  /* Строка кончалась заглавными («АА»), Enter — первая буква новой тоже заглавная: дальше отметку продолжает сам браузер */
+  const capNext = (x, a) => a > 1 && x.text[a - 1] === '\n' && (a === x.text.length || x.text[a] === '\n') && !!(richBits((x.m || '')[a - 2]) & RICH.up), UPS = s => ({ text:s, m:RICH.up.toString(32).repeat(s.length) });
   function beforeY(e, y){
     const t = e.inputType, no = () => e.preventDefault(), fk = { formatBold:'b', formatItalic:'i', formatUnderline:'u' }[t], data = e.data != null ? e.data : e.dataTransfer ? e.dataTransfer.getData('text/plain') : '';
     if (fk){ no(); format(fk); return; }
@@ -831,6 +834,7 @@ const OL_EDITOR = (() => {
       return;
     }
     if (/\n/.test(data)){ no(); pasteY(y, data); return; }
+    if (t === 'insertText' && data && !e.isComposing && q[0] === q[1] && row(y.id).verses[y.i].tx && capNext(row(y.id).verses[y.i], q[0])){ no(); const v = row(y.id).verses[y.i]; putY(y, glue(part(v, 0, q[0]), UPS(data), part(v, q[0])), q[0] + data.length); return; }
     const v = row(y.id).verses[y.i], s = q[0] ? v.text.lastIndexOf('\n', q[0] - 1) + 1 : 0;
     if (v.tx && data === ' ' && q[0] === q[1] && /^[-*]$/.test(v.text.slice(s, q[0]))){ no(); putY(y, glue(part(v, 0, s), { text:'• ' }, part(v, q[0])), s + 2); }   // «- » в начале строки — пункт списка
   }

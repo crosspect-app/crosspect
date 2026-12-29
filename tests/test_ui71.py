@@ -148,8 +148,8 @@ def test_insert_between_slides(browser, base_url):
     assert page.evaluate("state.blocks.map(b => b.type)") == ["splash", "quote", "thesis", "thesis"]
     # плашка «+ Добавить» после последнего слайда — в конец (этап 9.8)
     page.locator(".film-end .film-ins").click()
-    page.locator(".overlay.open .type.t-free").click()
-    assert page.evaluate("state.blocks[state.blocks.length - 1].type") == "free"
+    page.locator(".overlay.open .type.t-image").click()
+    assert page.evaluate("state.blocks[state.blocks.length - 1].type") == "image"
     ctx.close()
 
 
@@ -164,21 +164,6 @@ def test_side_panel_without_move_and_todo(browser, base_url):
     assert page.locator(".side .editor-box").count() == 0
     assert page.locator(".stage-bar .btn.todo").count() == 1   # «Доработать» — над слайдом
     ctx.close()
-
-
-def test_scripture_panel_translation_on_top(page):
-    start_blank(page)
-    page.evaluate("addBlock('scripture', 0)")
-    page.wait_for_selector(".side .trp-field")
-    labels = page.evaluate("[...document.querySelectorAll('.side .item .lbl')].map(x => x.textContent)")
-    assert labels[:3] == ["Перевод", "Книга", "Глава"]
-    # одним вызовом: панель может перерисоваться, когда догрузится перевод
-    w_tr, w_item = page.evaluate("[document.querySelector('.side .trp-field').getBoundingClientRect().width, document.querySelector('.side .item').getBoundingClientRect().width]")
-    assert w_tr > w_item * 0.8   # перевод — на всю ширину
-    side = page.inner_text(".side")
-    for gone in ("В строку", "Каждый с новой строки", "Рамка пунктиром", "Показывать перевод на слайде", "Стихи заглавными"):
-        assert gone not in side, gone
-    assert not page.errors, page.errors
 
 
 def test_old_sermon_limits_are_ignored(page, sermon):

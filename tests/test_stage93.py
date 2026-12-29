@@ -132,7 +132,10 @@ def test_export_pptx_order_black_slides_and_notes(page, sermon):
         else:
             assert has_pic, (i, t)
     img = next(x for x, t in zip(s, types) if t == "image")
-    assert "Описание: " in img.notes_slide.notes_text_frame.text
+    assert "Комментарий: " in img.notes_slide.notes_text_frame.text
+    vids = page.evaluate("state.blocks.filter(b => b.type === 'video').map(b => b.url)")   # видео — не слайд: в заметках слайда перед ним (этап 11.10)
+    notes = " ".join(x.notes_slide.notes_text_frame.text for x in s if x.has_notes_slide)
+    assert vids and all(u in notes for u in vids)
     assert page.errors == []
 
 

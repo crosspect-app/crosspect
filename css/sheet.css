@@ -294,6 +294,6 @@ html:not([data-cols="0"]) :where(.cols) #opts:not(.pick){max-width:calc(100% - 2
 :where(.cols) .hot :is([data-mf],.vn){background:var(--mini)}
 :where(.cols) [data-mf]:focus,:where(.cols) .vn:focus{box-shadow:inset 0 0 0 1.5px var(--ring)}:where(.cols) :is([data-mf],.vn)::placeholder{color:var(--sc-m);font-weight:400;opacity:1}
 :where(.cols) [data-mf=book]{flex:1}:where(.cols) [data-mf].n{flex:none;width:66px;text-align:center}:where(.cols) [data-mf].vs{width:84px}
-:where(.cols) .mtr [data-mf]{flex:1;font-weight:400;font-size:var(--fv)}
+:where(.cols) .mtr .mtn{flex:1;min-width:0;overflow:hidden;color:var(--sc-m);font-size:var(--fv);white-space:nowrap;text-overflow:ellipsis}:where(.cols) .mtr [data-mf]{flex:1;font-weight:400;font-size:var(--fv)}
 :where(.cols) .v p.my:has(.vn){padding-left:46px}:where(.cols) .vn{position:absolute;left:0;top:0;width:38px;height:var(--lv);padding:0 2px;text-align:center;font-size:12px;line-height:var(--lv)}
 @media (max-width:760px){:where(.cols) [data-mf],:where(.cols) .vn{font-size:16px}:where(.cols) .px{right:-40px}}

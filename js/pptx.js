@@ -159,7 +159,8 @@ function pptxNotes(b, n, black){
 }
 async function exportPPTX(){
   if (exporting) return;
-  const list = units().filter(b => TYPES[b.type].slide);   // части отрывка — отдельные слайды (этап 10.4)
+  const list = [], vids = {}; let first = '';   // видео — не слайд: ссылка и комментарий — в заметках слайда, за которым оно стоит
+  units().forEach(b => { if (TYPES[b.type].slide){ list.push(b); return; } if (b.type !== 'video') return; const v = [String(b.url || '').trim(), String(b.desc || '').trim()].filter(Boolean).join('\n'); if (v){ const l = list[list.length - 1]; if (l) (vids[l.id] = vids[l.id] || []).push(v); else first += '\nВидео: ' + v; } });   // части отрывка — отдельные слайды (этап 10.4)
   if (!list.length){ toast('В конспекте пока нет слайдов'); return; }
   if (!checkNames()) return;   // этап 9.6: названия нужны для файлов Holyrics — как для JPEG и PDF
   exporting = true; motionPause();
@@ -175,7 +176,7 @@ async function exportPPTX(){
         jpeg:bl ? null : await buf(await renderJPEG(b, ph ? 'back' : undefined)),
         photo:ph ? { png:await photoPng(ph.variant), text:await buf(await renderJPEG(b, 'text')), left:ph.left, top:ph.top, width:ph.width, height:ph.height, shadow:b.photo.shadow || 0 } : null,
         alt:slideName(b, n),
-        notes:pptxNotes(b, n, bl)
+        notes:pptxNotes(b, n, bl) + (i ? '' : first) + (vids[b.id] || []).map(v => '\nВидео: ' + v).join('')
       });
     }
     download(makePPTX(slides, state.meta.title), folderName() + '.pptx');
@@ -194,8 +195,8 @@ function openExport(){
   settingsOverlay.append(h('div', { class:'sheet dlsheet', role:'dialog', 'aria-label':'Экспорт' },
     h('div', { class:'sheet-head' }, h('div', { class:'sheet-title', text:'Экспорт' }), iconBtn('close', 'Закрыть', closeSettings)),
     h('div', { class:'dl-opts' },
-      opt('zip', 'JPEG (архив ZIP)', 'Слайды, которые собирает форма, по одному файлу. Картинки, видео, свободные слайды и своя заставка без картинки не входят.', () => exportMany()),
-      opt('frame', 'PowerPoint', 'Один файл .pptx со всеми слайдами по порядку. На местах картинок, видео и свободных слайдов — чёрные слайды, задание к ним — в заметках; своя заставка — серая заглушка, а если загружена картинка, то она.', () => exportPPTX()),
+      opt('zip', 'JPEG (архив ZIP)', 'Слайды, которые собирает форма, по одному файлу. Картинка и своя заставка без файла не входят.', () => exportMany()),
+      opt('frame', 'PowerPoint', 'Один файл .pptx со всеми слайдами по порядку. Картинка без файла — чёрный слайд, своя заставка без файла — серый. Комментарии и видео — в заметках.', () => exportPPTX()),
       opt('phone', 'PDF', 'Узкие страницы под экран телефона: слайды по порядку, текст к ним и заметки оператору.', () => exportPDF()))));
   settingsOverlay.classList.add('open');
 }

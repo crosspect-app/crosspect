@@ -105,7 +105,7 @@ def test_archive_with_only_splash_says_nothing_to_collect(page):
 def test_thesis_has_no_name_field_and_auto_name(page):
     start_blank(page)
     page.evaluate("addBlock('thesis')")
-    page.wait_for_selector(".side .bbody")
+    page.wait_for_selector(".side .under")
     assert page.locator(".side .namebox").count() == 0
     page.evaluate("(() => { const b = state.blocks.find(b => b.type === 'thesis'); b.text = 'Бегать прыгать дышать'; b.parts[0].html = 'Бегать прыгать дышать'; change(); })()")
     assert page.evaluate("slideName(state.blocks.find(b => b.type === 'thesis'), 1)") == "[1] Бегать прыгать дышать"
@@ -300,7 +300,7 @@ def test_notes_of_black_slides_keep_task_comments(page, sermon):
     slides = list(prs.slides)
     types = page.evaluate("state.blocks.filter(b => TYPES[b.type].slide).map(b => b.type)")
     img = slides[types.index("image")].notes_slide.notes_text_frame.text
-    assert img.startswith("[") and "Описание: " in img or "Пришлю отдельно" in img
+    assert img.startswith("[") and "Комментарий: портрет" in img
     for t in ("thesis", "quote", "scripture"):
         assert "Текст:" not in slides[types.index(t)].notes_slide.notes_text_frame.text
     assert page.errors == []

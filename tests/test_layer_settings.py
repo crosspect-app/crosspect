@@ -66,7 +66,7 @@ def test_ask_mode_in_film(page, sermon):
     page.wait_for_selector(".side .pic-panel")
     assert page.locator(".side .hint").count() == 0
     thumb = page.locator(".film .st[data-id='i1']")
-    assert "Сделает редактор" in thumb.inner_text()
+    assert thumb.locator(".ph-thumb").inner_text() == "Картинка"   # картинки ещё нет — название (этап 11.10)
     # название и описание (комментарий) пишут на листе — видны в ленте
     ln = page.locator(".paper .ln[data-id='i1']")
     ln.locator(".x").click()
@@ -76,5 +76,5 @@ def test_ask_mode_in_film(page, sermon):
     ln.locator("textarea").fill("Закат")
     page.wait_for_function("blockById('i1').desc === 'Закат' && blockById('i1').name.endsWith('Горы')")
     page.wait_for_function("document.querySelector(\".film .st[data-id='i1'] .st-name\").textContent.includes('Горы')")
-    assert thumb.locator(".ph-thumb").inner_text() == "Закат"
+    assert thumb.locator(".ph-thumb").inner_text().endswith("Горы")
     assert not page.errors, page.errors

@@ -37,21 +37,19 @@ def nearly_same(a, b):
     return diff.histogram()[255] <= x.size[0] * x.size[1] // 1000   # не больше 0,1 % заметно разных точек
 
 
-def test_view_grey_fields_edit_bright(browser, base_url):
+def test_view_dim_controls_edit_bright(browser, base_url):
     ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": full()})
     wait_home(page)
     open_sermon(page, "s1")
-    page.locator(".film .st").nth(1).click()   # тезис: поле текста и переключатели
-    field = ".side .bbody .rich"
+    page.locator(".film .st").nth(1).click()   # тезис: ряды вида под слайдом; набирают на листе
+    btn = ".side .under .ub-b"
     assert not page.locator(".ro-note").count()   # плашки «Только просмотр» нет
-    assert css(page, field, "backgroundColor") == "rgb(233, 230, 222)"   # серое (три колонки — в палитре листа, этап 11.9)
+    assert page.locator(btn).first.is_disabled() and css(page, btn, "opacity") == "0.35"   # приглушено
     assert page.locator(".paper [contenteditable=true]").count() == 0     # и на листе не пишут
     mark = css(page, ".film .st.on", "backgroundColor")
-    on = page.evaluate("(() => { const b = document.querySelector('.side .bbody .toggle button.on'); return b ? getComputedStyle(b).backgroundColor : ''; })()")
-    assert on in ("", "rgb(61, 59, 56)")   # выбранное в группе — тоже серое
     stage = stable_shot(page)
     start_edit(page)
-    assert css(page, field, "backgroundColor") == "rgb(255, 255, 255)"   # белое
+    assert page.locator(btn).first.is_enabled() and css(page, btn, "opacity") == "1"
     assert page.locator(".paper [contenteditable=true]").count() > 0
     assert css(page, ".film .st.on", "backgroundColor") != mark          # жёлтый выбранный слайд — «можно править»
     assert nearly_same(stable_shot(page), stage)   # слайды в обоих режимах одинаковые
@@ -95,12 +93,12 @@ def click_at(page, sel):
     page.mouse.click(b["x"] + b["width"] / 2, b["y"] + min(20, b["height"] / 2))
 
 
-def test_click_on_grey_field_nudges_edit_button_without_toast(browser, base_url):
+def test_click_on_dim_control_nudges_edit_button_without_toast(browser, base_url):
     ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": full()})
     wait_home(page)
     open_sermon(page, "s1")
     page.locator(".film .st").nth(1).click()
-    click_at(page, ".side .bbody .rich")
+    click_at(page, ".side .under .ub-b")
     assert page.locator(".topbar .hd-act.nudge").count() == 1
     click_at(page, ".paper .rows .x")   # текст к слайду — на листе
     assert page.locator(".topbar .hd-act.nudge").count() == 1

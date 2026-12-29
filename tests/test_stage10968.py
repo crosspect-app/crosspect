@@ -22,6 +22,7 @@ def test_text_view_says_what_is_on_picture_slide(page, sermon):
     two = pic("i3", "p1")
     two["layers"] = two["layers"] + [dict(two["layers"][0], id="b")]
     s["blocks"] = [pic("i1", "p1"), pic("i2", "p1", layers=[txt]), two, pic("i4", "p1", layers=[])]
+    page.set_viewport_size({"width": 940, "height": 800})   # в трёх колонках надписи и картинка видны на самом слайде
     id = open_sermon(page, s, edit=False)
     to_text_view(page, id)
     line = lambda i: page.locator(".paper .ln[data-id='%s']" % i)

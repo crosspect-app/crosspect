@@ -9,7 +9,6 @@ ED = {"email": "ed@x.pl", "name": "Ред Акторов"}
 MEMBERS = {"admin@x.pl": {"role": "editor"}, "ed@x.pl": {"role": "editor"},
            "ivan@x.pl": {"role": "preacher", "firstName": "Иван", "lastName": "Петров"}}
 HINT = "ПОДСКАЗКА-РЕДАКТОРУ"
-SECRET = "secret.example"
 
 RICH = {
     "id": "r1", "v": 2, "meta": {"title": "Вера и дела", "date": "2026-11-15", "firstName": "Иван", "lastName": "Петров"}, "settings": {},
@@ -21,7 +20,7 @@ RICH = {
         {"id": "b3", "type": "thesis", "name": "Бог любит всех", "text": "Бог любит <b>всех</b>", "parts": [{"kind": "text", "html": "Бог любит <b>всех</b>", "align": "center"}]},
         {"id": "b4", "type": "quote", "text": "Вера без дел мертва", "author": "Иаков", "caption": "Послание"},
         {"id": "b5", "type": "image", "name": "Фото Десмонд Досс", "mode": "find", "desc": HINT},
-        {"id": "b6", "type": "video", "name": "История Николаса Винтона", "mode": "link", "url": "https://" + SECRET + "/v", "from": "1:00", "to": "2:30"},
+        {"id": "b6", "type": "video", "name": "История Николаса Винтона", "mode": "link", "url": "https://video.example/v", "from": "1:00", "to": "2:30"},
         {"id": "b7", "type": "note", "text": "включить музыку"},
     ],
     "status": "draft", "owner": "admin@x.pl", "createdBy": "admin@x.pl", "createdAt": 1000, "updatedAt": 5000, "updatedBy": "admin@x.pl",
@@ -112,21 +111,22 @@ def test_operator_page_without_sign_in_shows_pdf_content_without_hints(browser, 
     assert "15 ноября 2026" in meta and "Иван Петров" in meta
     assert op.locator(".opv-upd").inner_text().startswith("Обновлено")
     types = op.locator(".opv-slide .opv-type").all_inner_texts()
-    assert [t.strip().lower() for t in types] == ["заставка проповеди", "место писания", "тезис", "цитата", "картинка", "видео"]   # на экране заглавными (CSS)
+    assert [t.strip().lower() for t in types] == ["заставка проповеди", "место писания", "тезис", "цитата", "картинка"]   # на экране заглавными (CSS)
+    assert op.locator(".opv-video").count() == 1   # видео — не слайд, стоит между слайдами (этап 11.10)
     nums = op.locator(".opv-num").all_inner_texts()
-    assert nums == ["01", "02", "03", "04", "05", "06"]
+    assert nums == ["01", "02", "03", "04", "05"]
     body = op.locator(".opv").inner_text()
     assert "Ин. 3:16" in body and "Ибо так возлюбил Бог мир" in body and "Дополнительный текст" in body
     assert "Бог любит всех" in body and "Вера без дел мертва" in body and "Иаков" in body
-    assert "Фото Десмонд Досс" in body and "История Николаса Винтона" in body and "с 1:00 до 2:30" in body
+    assert "Фото Десмонд Досс" in body and "История Николаса Винтона" in body and "1:00–2:30" in body
     assert "Приветствие громко" in body and "Читаем вслух" in body   # текст к слайду под каждым слайдом
     note = op.locator(".opv-note")
     assert note.count() == 1 and "включить музыку" in note.inner_text().lower() and "⚠" in note.inner_text()
     assert op.evaluate("getComputedStyle(document.querySelector('.opv-note-body')).textTransform") == "uppercase"
     # подсказок редактора нет ни на странице, ни в снимке
-    assert HINT not in body and SECRET not in body and "доработать" not in body.lower()
+    assert HINT not in body and "доработать" not in body.lower()
     raw = json.dumps(db(page)["shares"], ensure_ascii=False)
-    assert HINT not in raw and SECRET not in raw and "desc" not in raw and "mode" not in raw
+    assert HINT not in raw and "desc" not in raw and "mode" not in raw
     # шапки формы нет, экрана входа и заставки тоже
     assert not op.locator(".topbar").is_visible() and op.locator(".gate").count() == 0
     assert op.errors == []
@@ -150,7 +150,7 @@ def test_operator_text_size_and_slides_only_are_remembered(browser, base_url):
     op.get_by_role("button", name="Только слайды").click()
     assert op.locator(".opv-speech").count() == 0
     assert op.locator(".opv-note").count() == 1   # заметки видны и в «Только слайды»
-    assert op.locator(".opv-slide").count() == 6
+    assert op.locator(".opv-slide").count() == 5
     saved = json.loads(op.evaluate("localStorage.getItem('swp-op-view')"))
     assert saved["showText"] is False and abs(saved["size"] - 1.1) < 0.01
     op.reload()

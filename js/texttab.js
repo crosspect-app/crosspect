@@ -131,7 +131,7 @@ const TX_CTX = {
   },
   tidy(id){ const b = blockById(id); if (!b || b.type !== 'scripture') return; if (txTidyScr(b)){ histStep('tidy|' + id); TX.busy = true; change(); TX.busy = false; if (triOn()) syncSlides(); } txSync(); },
   addPlace:(id, n) => txPart(id, b => { const i = txItemOf(b, n), f = txFields(b)[n]; TX_ROWS.blank = null; b.items.splice(i, f && f.o ? 1 : 0, newScripture(curLang())); return () => OL_EDITOR.bar(id + '#' + i); }),
-  dropPlace:(id, k, blank) => txPart(id, b => { b.items.splice(k, 1); if (!b.items.length) b.items.push(newScripture(curLang())); if (blank) return txBlank(b, k); const y = txFieldAt(b, Math.max(0, k - 1)); return { y:Math.max(0, y), off:'end' }; }),
+  dropPlace:(id, k, blank) => txPart(id, b => { b.items.splice(k, 1); k = txOneLine(b, k); if (!b.items.length) b.items.push(newScripture(curLang())); if (blank) return txBlank(b, k); const y = txFieldAt(b, Math.max(0, k - 1)); return { y:Math.max(0, y), off:'end' }; }),
   manual:(id, k, what, j, x, y) => txPart(id, b => txManual(b, k, what, j, x, y)),
   cut:(r, i, on) => txScrEdit(r, b => txCut(b, i, on)), reset:r => txScrEdit(r, txReset), fixed:r => txFixed(blockById(srcId(r.id))),
   plain:r => { const b = blockById(r.id); return !b ? '' : b.type === 'scripture' ? slideText(b) : plain(b.text); },

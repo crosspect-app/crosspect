@@ -1,5 +1,5 @@
 """Правка 25 декабря 2026: при наборе ничего не сдвигается — курсор в поле, первая буква, курсор убран.
-Панель оформления стоит на месте всегда (без курсора приглушена), подсказка поля — в одну строку, в шапке отведено место под ход сохранения."""
+В шапке отведено место под ход сохранения. С этапа 11.11 набирают на листе: полей и панелей оформления справа нет."""
 import pytest
 
 from conftest import cloud_page, open_sermon
@@ -52,11 +52,6 @@ def test_nothing_moves_while_typing(browser, base_url, size):
     ctx, page = cloud_page(browser, base_url, user=ME, members={"admin@x.pl": {"role": "editor"}}, viewport={"width": size[0], "height": size[1]})
     page.wait_for_selector(".home-top")
     open_sermon(page, SERMON)
-    for bid, n in (("th", 2), ("qt", 1), ("sc", 3)):
-        page.evaluate("id => selectBlock(id)", bid)
-        page.wait_for_timeout(300)
-        for i in range(n):
-            press_steps(page, page.locator(".side .bbody .rich").nth(i if bid != "sc" else (0, 11, 12)[i]), "%s, поле %d" % (bid, i + 1))
     page.wait_for_selector(".paper .rows")   # три колонки (этап 11.9): текст к слайду набирают на листе, поля справа нет
     page.wait_for_timeout(300)
     lines = page.locator(".paper .ln.t .x")
@@ -68,45 +63,13 @@ def test_nothing_moves_while_typing(browser, base_url, size):
     page.evaluate("selectBlock('qt')")
     page.wait_for_timeout(300)
     press_steps(page, page.locator(".paper .ln[data-id=qt] .x"), "лист, цитата")
+    press_steps(page, page.locator(".paper .ln[data-id=qt] [data-f=last]"), "лист, фамилия автора")
     assert not page.errors, page.errors
     ctx.close()
-
-
-def test_bar_dim_without_caret_and_works_from_idle(page):
-    open_sermon(page, SERMON)
-    page.evaluate("selectBlock('th')")
-    rich, bar = page.locator(".side .bbody .rich").first, page.locator(".side .fmtbar").first
-    assert rich.get_attribute("data-ph") == "Мысль, пункт плана или пояснение слова"
-    assert bar.is_visible() and page.locator(".fmtbar.on").count() == 0
-    # щелчок по кнопке без курсора: курсор встаёт в поле этой панели, а не соседней
-    page.locator(".side .bbody .rich").nth(1).click()
-    bar.get_by_role("button", name="Жирный").click()
-    assert page.evaluate("document.activeElement === document.querySelector('.side .bbody .rich')")
-    assert page.locator(".fmtbar.on").count() == 1
-    page.keyboard.type("Вера")
-    assert "<b>Вера</b>" in page.evaluate("state.blocks.find(b => b.id === 'th').parts[0].html")
-    page.evaluate("document.activeElement.blur()")   # щелчок по серому фону колонок курсор не забирает (ol-panels.js, cols)
-    page.wait_for_timeout(100)
-    assert page.locator(".fmtbar.on, .fbtn.on").count() == 0 and bar.is_visible()
-    assert not page.errors, page.errors
 
 
 def test_bar_inactive_in_view(page):
     open_sermon(page, SERMON, edit=False)
     page.evaluate("selectBlock('th')")
-    assert page.evaluate("[...document.querySelectorAll('.fmtbar')].every(b => b.closest('[inert]'))")
-    page.evaluate("setView('text')")
     page.wait_for_selector(".paper .rows")
     assert not page.locator("#fmt").is_visible()
-
-
-def test_verse_bar_stays_on_scroll(browser, base_url):
-    ctx, page = cloud_page(browser, base_url, user=ME, members={"admin@x.pl": {"role": "editor"}}, viewport={"width": 1500, "height": 700})
-    page.wait_for_selector(".home-top")
-    open_sermon(page, SERMON)
-    page.evaluate("selectBlock('sc')")
-    page.locator(".side .vtext").nth(10).click()
-    page.wait_for_timeout(150)
-    b, side = page.locator(".side .verses > .fmtbar").bounding_box(), page.locator(".side").bounding_box()
-    assert side["y"] - 1 <= b["y"] <= side["y"] + side["height"] - b["height"]
-    ctx.close()

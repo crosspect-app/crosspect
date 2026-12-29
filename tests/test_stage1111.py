@@ -241,3 +241,35 @@ def test_new_slide_by_sheet_same_as_archive(browser, base_url):
     old = pg.evaluate("""src => JSON.stringify(new Function(src.replace("'use strict';", '') + '; return normalize;')()(JSON.parse(JSON.stringify(state))).blocks.find(b => b.id === 'm').items)""", src)
     assert [i["kind"] for i in json.loads(old)] == ["scripture", "text", "line", "text"]
     done(ctx, pg)
+
+
+FUZZ = """async seed => { let s = seed; const rnd = n => { s = (s * 1103515245 + 12345) & 0x7fffffff; return (s >> 8) % n; }, log = [], nap = () => new Promise(r => setTimeout(r, 14)), $ = q => [...document.querySelectorAll(q)], pick = q => { const a = $(q); return a.length ? a[rnd(a.length)] : null; };
+  const where = q => { const n = pick(q); if (!n) return null; (n.matches('.y') ? n : document.querySelector('.rows')).focus({ preventScroll:true }); const len = n.textContent.length, w = document.createTreeWalker(n, 4); let k = [0, len, rnd(len + 1)][rnd(3)], t, l = null; while ((t = w.nextNode())){ l = t; if (k <= t.length) break; k -= t.length; } getSelection().collapse(l || n, l ? Math.min(k, l.length) : 0); document.dispatchEvent(new Event('selectionchange')); return n; };
+  const ev = (type, data) => { const e = new InputEvent('beforeinput', { inputType:type, data:data == null ? null : data, bubbles:true, cancelable:true }); document.activeElement.dispatchEvent(e); return e.defaultPrevented; };
+  const type = t => { for (const c of t) if (!ev('insertText', c)) document.execCommand('insertText', false, c); };
+  const Y = '.ln[data-id=m] .y[data-y]', ALL = Y + ', .ln.t .x';
+  const OPS = { enter(){ where(Y); ev('insertParagraph'); }, enterType(){ where(Y); ev('insertParagraph'); type(['Слово', '- пункт', 'Ы'][rnd(3)]); }, dash(){ where(Y); ev('insertParagraph'); type('---'); }, type(){ where(ALL); type('к'); }, back(){ where(ALL); if (!ev('deleteContentBackward')) document.execCommand('delete'); },
+    chip(){ const b = $('.opl').find(n => n.offsetParent); if (b) b.click(); }, stop(){ const b = document.querySelector('.bar'); if (b) b.dispatchEvent(new KeyboardEvent('keydown', { key:'Escape', bubbles:true, cancelable:true })); }, px(){ const b = pick('.px'); if (b) b.click(); }, lx(){ const b = pick('.lx'); if (b) b.click(); },
+    undo(){ undo(); }, redo(){ redo(); }, own(){ const p = blockById('m').items.findIndex(i => i.kind === 'scripture' && !i.manual); if (p >= 0 && rnd(3) === 0) TX_CTX.manual('m', p, 'on'); }, away(){ where('.ln.t .x'); }, paste(){ where(Y); const d = new DataTransfer(); d.setData('text/plain', 'Раз\\n---\\nДва'); document.activeElement.dispatchEvent(Object.defineProperty(new Event('paste', { bubbles:true, cancelable:true }), 'clipboardData', { value:d })); } };
+  const good = () => { const b = blockById('m'); if (!b) return 'слайд пропал'; if (!b.items.length) return 'частей нет';
+    const r = OL_EDITOR.doc().rows.find(r => r.id === 'm'); if (!r) return 'строки нет';
+    const want = b.items.filter(i => i.kind === 'line' || i.kind === 'text').length + b.items.filter(i => i.kind === 'scripture').length;
+    if (r.ps && r.ps.filter(p => !p.bl).length !== want) return 'частей в строке ' + r.ps.length + ', в слайде ' + want;
+    if (b.items.some((i, k) => i.kind === 'line' && (b.items[k + 1] || {}).kind === 'line')) return 'две линии подряд';
+    const n = OL_EDITOR.node('m'); for (const y of n.querySelectorAll('.y[data-y]')){ const v = r.verses[+y.dataset.y]; if (!v || richRead(y).text.trim() !== v.text.trim()) return 'поле ' + y.dataset.y + ': ' + JSON.stringify([richRead(y).text, v]); }
+    const a = JSON.stringify(normalize(JSON.parse(JSON.stringify(state))).blocks.map(b => b.items)), c = JSON.stringify(normalize(normalize(JSON.parse(JSON.stringify(state)))).blocks.map(b => b.items)); return a === c ? '' : 'normalize'; };
+  for (let i = 0; i < 90; i++){ const K = Object.keys(OPS), k = K[rnd(K.length)]; log.push(k); try { OPS[k](); await nap(); if (rnd(4) === 0) await new Promise(r => setTimeout(r, 60)); const e = good(); if (e) return log.slice(-7).join(' ') + ' → ' + e; } catch(e){ return log.slice(-7).join(' ') + ' → ' + e.stack; } }
+  return ''; }"""
+
+
+@pytest.mark.parametrize("seed", range(1, 25))
+def test_random_work_with_places(browser, base_url, seed):
+    """Случайная работа внутри места: строка листа всегда совпадает со слайдом, ничего не пропадает и не ломается."""
+    ctx, pg = opened(browser, base_url, [SP, scr(place([3, 4]), text("Свой"), LINE, place([3], "enk", KJV))])
+    assert pg.evaluate(FUZZ, seed) == ""
+    for _ in range(200):
+        if not pg.evaluate("canUndo()"):
+            break
+        pg.evaluate("undo()")
+    assert parts(pg) == [MK, "Свой", "---", "enk 41:4:3"]
+    done(ctx, pg)

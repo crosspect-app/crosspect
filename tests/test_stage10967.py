@@ -153,7 +153,7 @@ def test_splash_bg_buttons_and_dim_only_with_picture(page, sermon, tmp_path):
 def test_quote_three_blocks_and_toolbar(page, sermon):
     open_quote(page, sermon, photo={"id": "lewis-cs"}, half="right")
     heads = page.locator(".side .bbody .grp > .grp-head").evaluate_all("l => l.map(x => x.firstChild.textContent)")
-    assert heads == ["Текст", "Автор"] and page.locator(".side .under .grp-photo").count() == 1   # «Фото» — под слайдом (этап 11.9)
+    assert heads == [] and page.locator(".side .under .grp-photo").count() == 1   # «Фото» — под слайдом (этап 11.9)
     bar = page.locator(".side .under")
     assert bar.locator(".ub-size").count() == 1 and bar.locator(".q-caps").count() == 0 and bar.locator(".q-frame").count() == 1
     assert bar.locator(".q-ha .ub-b").count() == 3 and bar.locator(".q-va .ub-b").count() == 3
@@ -166,7 +166,7 @@ def test_quote_three_blocks_and_toolbar(page, sermon):
     assert places.count() == 3 and page.locator(".side .q-place.on").get_attribute("data-v") == "right"
     assert page.locator(".side .under .tb-fit").count() == 1
     assert page.locator(".side .grp-photo .grp-head .au-bank").count() == 1   # «Другой человек» — в заголовке «Фото»
-    y = [page.locator(".side label.q-in", has_text=t).bounding_box()["y"] for t in ("Имя", "Фамилия")]
+    y = [page.locator(".paper .ln[data-id=q1] [data-f=%s]" % f).bounding_box()["y"] for f in ("first", "last")]   # этап 11.11: имя и фамилия — на листе
     assert abs(y[0] - y[1]) < 2   # имя и фамилия в одну строку
     page.locator(".side .q-place[data-v='full']").click()
     assert page.locator(".side .grp-photo").count() == 0   # «Во всю ширину» — блока «Фото» нет

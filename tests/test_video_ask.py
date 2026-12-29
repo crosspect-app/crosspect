@@ -1,4 +1,4 @@
-"""Видео (25 декабря): «Попросить редактора» / «Указать ссылку», время — часы, минуты, секунды, «До конца»; старые записи открываются."""
+"""Видео: старые записи открываются (25 декабря); с этапа 11.10 это не слайд — строка листа со ссылкой и комментарием."""
 import copy
 
 from conftest import open_sermon
@@ -8,12 +8,6 @@ def video_sermon(sermon, **kw):
     s = copy.deepcopy(sermon)
     s["blocks"] = [{"id": "s", "type": "splash"}, dict({"id": "v1", "type": "video", "name": "Ролик", "desc": "", "url": "", "from": "", "to": ""}, **kw)]
     return s
-
-
-def open_video(page, sermon, **kw):
-    open_sermon(page, video_sermon(sermon, **kw))
-    page.evaluate("selectBlock('v1')")
-    page.wait_for_selector(".side .toggle")
 
 
 def blk(page):
@@ -27,7 +21,7 @@ def test_old_video_normalized(page):
       { id:'c', type:'video', mode:'send', desc:'со звуком', from:'5 мин 20 сек', to:'после песни' },
       { id:'d', type:'video', url:'https://x.pl' } ] }).blocks""")
     a, b, c, d = r
-    assert (a["mode"], a["from"], a["to"]) == ("link", "1:00", "1:02:30")
+    assert (a["mode"], a["url"], a["from"], a["to"], a["desc"]) == ("link", "https://x.pl", "", "", "Показать: 1:00–1:02:30")   # время — в комментарии
     assert (b["mode"], b["desc"], b["from"], b["to"]) == ("ask", "Видео пришлю отдельно.", "", "")
     assert (c["from"], c["to"]) == ("", "")
     assert c["desc"] == "Видео пришлю отдельно. Показать с: 5 мин 20 сек. Показать до: после песни. со звуком"   # время не пропало
@@ -43,43 +37,18 @@ def test_parse_time(page):
     assert got == [90, 5400, 3723, 330, 135, 3720, 45, None, None, None]
 
 
-def test_ask_editor(page, sermon):
-    open_video(page, sermon, mode="ask", url="https://old.example", **{"from": "1:30"})
-    assert page.locator(".side .vt").count() == 0 and page.locator(".side .toggle").count() == 1   # только описание
-    assert "1:30" not in page.locator(".stage").inner_text()
-    assert page.locator(".side .toggle").first.locator("button").all_text_contents() == ["Попросить редактора", "Указать ссылку"]
-    ta = page.locator(".side .bbody textarea").first
-    assert ta.get_attribute("placeholder").replace("\u00a0", " ") == "Опишите видео или отправьте его редактору в Телеграм."
-    assert page.locator(".side .callout").count() == 0
-    assert page.locator(".film [data-box=v1] .ph-thumb").inner_text() == "Сделает редактор"
-    ta.fill("Закат над морем")
-    assert page.locator(".film [data-box=v1] .ph-thumb").inner_text() == "Сделает редактор"
-    notes = page.evaluate("pptxNotes(blockById('v1'), 2, true)")
-    assert "Описание: Закат над морем" in notes and "old.example" not in notes and "1:30" not in notes
-    assert not page.evaluate("opSnapshot(state).blocks.find(b => b.t === 'video').from")
-    page.locator(".side .toggle button", has_text="Указать ссылку").click()
-    assert page.locator(".side input[type=url]").input_value() == "https://old.example"
-    assert not page.errors, page.errors
-
-
-def test_time_fields(page, sermon):
-    open_video(page, sermon, mode="link", url="https://x.pl")
-    f = page.locator(".side .vt-from input")
-    assert f.count() == 3 and page.locator(".side .vt-to").count() == 0   # «До конца» вместо полей
-    f.nth(1).fill("90"); f.nth(2).fill("5"); f.nth(2).blur()
-    assert blk(page)["from"] == "1:30:05"
-    assert [f.nth(i).input_value() for i in range(3)] == ["1", "30", "5"]
-    f.nth(0).fill("ab"); assert f.nth(0).input_value() == ""
-    page.locator(".side .toggle button", has_text="Время").click()
-    t = page.locator(".side .vt-to input")
-    assert t.count() == 3 and t.nth(0).evaluate("e => e === document.activeElement")
-    assert blk(page)["to"] == ""   # ещё не ввели — до конца
-    t.nth(0).evaluate("""e => { const d = new DataTransfer(); d.setData('text', '1:42:10');
-      const ev = new Event('paste', { bubbles:true, cancelable:true });
-      Object.defineProperty(ev, 'clipboardData', { value:d });   // Firefox не передаёт данные через конструктор ClipboardEvent
-      e.dispatchEvent(ev); }""")
-    assert blk(page)["to"] == "1:42:10"
-    assert [t.nth(i).input_value() for i in range(3)] == ["1", "42", "10"]
-    page.locator(".side .toggle button", has_text="До конца").click()
-    assert blk(page)["to"] == "" and page.locator(".side .vt-to").count() == 0
+def test_link_and_comment_on_sheet(page, sermon):
+    """Без ссылки — «попросить редактора», со ссылкой — «ссылка»; комментарий — у строки, в поля справа ничего не выносится."""
+    open_sermon(page, video_sermon(sermon))
+    ln = page.locator(".paper .ln[data-id='v1']")
+    assert blk(page)["mode"] == "ask" and page.locator(".side input[type=url], .side .vt, .side textarea").count() == 0
+    ln.locator(".cmb").click()
+    ln.locator("textarea").fill("Закат над морем")
+    page.wait_for_function("blockById('v1').desc === 'Закат над морем'")
+    ln.locator(".x").click()
+    page.keyboard.type("https://x.pl")
+    page.wait_for_function("blockById('v1').url === 'https://x.pl'")
+    assert blk(page)["mode"] == "link"
+    assert page.evaluate("opSnapshot(state).blocks.find(b => b.t === 'video')") == {"t": "video", "url": "https://x.pl", "text": "Закат над морем"}
+    assert page.locator(".film [data-box=v1]").count() == 0 and page.evaluate("'v1' in slideNums()") is False
     assert not page.errors, page.errors

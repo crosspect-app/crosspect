@@ -354,13 +354,19 @@ const txItemOf = (b, n) => { const f = txFields(b)[n]; return !f ? b.items.lengt
 const txFieldAt = (b, i) => txFields(b).findIndex(f => f.blank !== undefined ? f.blank === i && txBlankAt(b) === i : b.items.indexOf(f.it || f.o) === i);
 /* Пустая строка перед частью i */
 function txBlank(b, i){ TX_ROWS.blank = { id:b.id, i }; return { y:txFields(b).findIndex(f => f.blank !== undefined), off:0 }; }
+/* Две линии подряд — одна. at — номер части, за которым следим */
+function txOneLine(b, at){
+  const L = i => b.items[i] && b.items[i].kind === 'line';
+  for (let i = b.items.length - 1; i > 0; i--) if (L(i) && L(i - 1)){ b.items.splice(i, 1); if (i < at) at--; }
+  return at;
+}
 /* «---» в своём тексте или пустой строке: куски a — отдельные тексты, между ними линии. После последней линии пусто — там пустая строка */
 function txScrLine(b, n, a, k, off){
   const f = txFields(b)[n]; if (!f || !f.tx) return null;
   const i = txItemOf(b, n), out = [], pos = []; TX_ROWS.blank = null;
   a.forEach((x, j) => { if (j) out.push(newLineItem()); pos[j] = i + out.length; if (x.text.trim()) out.push(Object.assign(newTextItem(), f.o ? { align:f.o.align, scale:f.o.scale } : {}, { html:txHTML(x) })); });
-  b.items.splice(i, f.o ? 1 : 0, ...out);
-  return a[k].text.trim() ? { y:txFieldAt(b, pos[k]), off } : txBlank(b, pos[k]);
+  b.items.splice(i, f.o ? 1 : 0, ...out); const at = txOneLine(b, pos[k]);
+  return a[k].text.trim() ? { y:txFieldAt(b, at), off } : txBlank(b, at);
 }
 /* Убрать линию k: свой текст по обе стороны от неё — один */
 function txScrUnline(b, k){
@@ -378,7 +384,7 @@ function txScrUnline(b, k){
 function txTidyScr(b){
   if (TX_ROWS.blank && TX_ROWS.blank.id === b.id) TX_ROWS.blank = null;
   const keep = b.items.filter(it => it.kind !== 'text' || plain(it.html).trim()); if (keep.length === b.items.length || !keep.length) return false;
-  b.items = keep; return true;
+  b.items = keep; txOneLine(b, 0); return true;
 }
 /* Место, введённое вручную (часть k): on — сделать таким, off — вернуть перевод j; split — стих j делится на куски x и y, join — соединить с прежним,
    drop — пустой последний стих убрать и выйти из места, num — номер из начала текста перенести в поле */

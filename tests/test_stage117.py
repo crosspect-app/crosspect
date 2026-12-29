@@ -30,7 +30,7 @@ def book(*a, **kw):
 # Поля стихов показывают модель; «Сбросить правки» — только когда есть что сбрасывать
 VERSES = """() => { const out = []; OL_EDITOR.doc().rows.forEach(r => { if (r.type !== 'scripture' || !r.verses || !r.verses.length) return; const n = OL_EDITOR.node(r.id), a = [...n.querySelectorAll('.y')], from = r.vs ? r.vs[0] : 0, to = r.vs ? r.vs[1] : r.verses.length;
   if (a.length !== to - from) return out.push(r.id + ': полей ' + a.length);
-  a.forEach((y, k) => { const z = richRead(y), v = r.verses[from + k]; if (z.text.trim() !== v.text.trim() || (v.text.trim() && z.text.trim() === z.text && z.m.slice(0, v.text.length) !== (v.m || ''))) out.push(r.id + '/' + v.num + ': ' + JSON.stringify([z, v])); if (!v.tx && y.previousSibling.textContent !== v.num) out.push('номер ' + v.num); });
+  a.forEach((y, k) => { const z = richRead(y), v = r.verses[from + k]; if (z.text.trim() !== v.text.trim() || (v.text.trim() && z.text.trim() === z.text && z.m.slice(0, v.text.length) !== (v.m || ''))) out.push(r.id + '/' + v.num + ': ' + JSON.stringify([z, v])); if (!v.tx && (y.previousSibling.value ?? y.previousSibling.textContent) !== v.num) out.push('номер ' + v.num); });
   const rs = n.querySelector('.rs'); if (rs && rs.hidden === txFixed(blockById(srcId(r.id)))) out.push(r.id + ': «Сбросить правки»'); });
   return out.join('; '); }"""
 TOPS = "[...document.querySelectorAll('.y, .rows .x, .fix, .rt')].map(n => Math.round(n.getBoundingClientRect().top * 2) / 2)"
@@ -329,7 +329,7 @@ def test_verses_of_complex_slides_are_edited_too(browser, base_url):
     cx, own = (json.loads(json.dumps(b)) for b in RICH["blocks"][4:6])
     ctx, pg = opened(browser, base_url, book(cx, own))
     was = json.loads(pg.evaluate(DOC))["blocks"]
-    assert pg.locator(".cx .gap").count() == 0 and pg.locator(".cx .rf").count() == 3
+    assert pg.locator(".ps .gap").count() == 0 and pg.locator(".ps .plc").count() == 3
     verse(pg, 0, 0, id="cx")
     pg.keyboard.type("А ")
     verse(pg, 5, 0, id="cx")   # второе место того же слайда: между ними — поле «Текст»

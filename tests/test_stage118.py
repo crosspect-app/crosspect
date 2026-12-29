@@ -57,7 +57,7 @@ def test_every_kind_of_row_is_moved(browser, base_url, size):
     s = d["sermons"]["m-ol-a"]
     assert (s["status"], s["owner"], s["meta"]) == ("submitted", "ivan@x.pl", {"title": "Сеятель", "date": f"{YEAR}-11-15", "firstName": "Иван", "lastName": "Петров"})
     b = s["blocks"]
-    assert [x["type"] for x in b] == ["splash", "note", "scripture", "thesis", "quote", "image", "image", "video", "video", "free", "splash", "note"]
+    assert [x["type"] for x in b] == ["splash", "note", "scripture", "thesis", "quote", "image", "image", "video", "video", "image", "splash", "note"]
     assert b[0]["speech"] == "Доброе утро, церковь!<br><br>Второй абзац<br><br><br><br>После пустого" and b[1]["text"] == "Свет\nпогромче" and b[1]["at"] == {"s": b[0]["id"], "n": 1}
     it = b[2]["items"][0]
     assert (it["lang"], it["book"], it["chapter"], it["sel"], [v["text"] for v in it["verses"]], b[2]["speech"]) == ("ru", 41, 4, [3, 4], ["слушайте: вот, вышел сеятель сеять;", "и, когда сеял"], "О притче")
@@ -73,7 +73,7 @@ def test_every_kind_of_row_is_moved(browser, base_url, size):
     assert texts(pg, ".card-wrap .scard-title") == ["Сеятель"] and texts(pg, ".card-wrap .stchip") == ["Готов"]
     pg.locator(".card-wrap a").click()
     ready(pg, False)
-    assert [r["type"] for r in rows(pg)] == ["splash", "text", "note", "text", "text", "text", "scripture", "text", "thesis", "quote", "image", "image", "video", "video", "free", "text", "splash", "text", "note"]
+    assert [r["type"] for r in rows(pg)] == ["splash", "text", "note", "text", "text", "text", "scripture", "text", "thesis", "quote", "image", "image", "video", "video", "image", "text", "splash", "text", "note"]
     done(ctx, pg)
 
 
