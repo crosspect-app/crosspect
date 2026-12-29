@@ -33,7 +33,7 @@ def same(page, before, what):
 
 def press_steps(page, field, what):
     """Курсор в поле → буква → курсор убран: места те же."""
-    field.scroll_into_view_if_needed()
+    field.evaluate("e => e.scrollIntoView({ block:e.closest('.side') ? 'end' : 'center' })")   # слайд над меню закреплён: поле — ниже него
     page.wait_for_timeout(80)
     before = page.evaluate(RECTS)
     field.click()

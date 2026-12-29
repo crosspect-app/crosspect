@@ -249,6 +249,7 @@ def test_pick_part_on_slide(wide):
     """Нажали на часть слайда — размер, выравнивание и рамка только у неё; второй раз — снова весь слайд."""
     open_sermon(wide, doc(OTHERS + every_scripture()))
     wide.evaluate("selectBlock('two')")
+    wide.wait_for_timeout(400)   # слайд дорисован: показ прежнего поверх нового закончен
     r = wide.locator(".stage [data-i='1'].sl-verse").bounding_box()
     wide.mouse.click(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2)
     assert wide.evaluate("partPick") == 1 and wide.locator(".stage .pk").is_visible()
@@ -263,6 +264,7 @@ def test_pick_part_on_slide(wide):
     wide.mouse.click(r["x"] + 5, r["y"] + 5)
     assert wide.evaluate("partPick") == -1 and wide.locator(".stage .pk").count() == 0
     wide.evaluate("selectBlock('th')")
+    wide.wait_for_timeout(400)
     r = wide.locator(".stage .sl-part").nth(1).bounding_box()
     wide.mouse.click(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2)
     ub(wide, "Размер: больше").click()
