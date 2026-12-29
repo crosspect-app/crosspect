@@ -188,6 +188,7 @@ const OL_EDITOR = (() => {
   const P = (r, i) => { const v = r.verses[i];
     return '<div class="pt"><span class="y' + (v.text ? '' : ' e') + '" data-ph="Текст"' + (mine ? ' contenteditable="true" role="textbox" aria-multiline="true" data-y="' + i + '" aria-label="Часть ' + (i + 1) + '"' : '') + '>' + rtxt(v) + '</span></div>'; };
   const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+  const LA = l => ctx.lang && l ? ' lang="' + ctx.lang(l) + '"' : '';   // проверка правописания — на языке перевода
   /* Слайд Писания из нескольких частей (ps, textrows.js): место — такая же шапка и стихи, как у одного места; свой текст и линии — между ними */
   function PS(r){
     let first = true;
@@ -198,7 +199,7 @@ const OL_EDITOR = (() => {
       if (bar.ed === id) return '<div class="plc op" data-s="' + p.k + '"><div class="bar" tabindex="0" role="group" aria-label="Место Писания"></div><div class="v"></div></div>';
       if (!p.man && !(p.sel.length && row(id).verses.length)) v = bar.VT(row(id));
       const q = p.man ? null : { type:'scripture', lang:p.lang, book:p.book, chapter:p.chapter, sel:p.sel }, x = top || !mine ? '' : '<button type="button" class="px" data-px="' + p.k + '" tabindex="-1" aria-label="Убрать место">' + CROSS + '</button>';
-      return '<div class="plc" data-s="' + p.k + '"><div class="row">' + (p.man ? MAN(p) : header(q, top && ctx.cut ? RS : '')) + x + '</div>' + (p.man && mine ? '<div class="row mtr"><input data-mf="tr" aria-label="Название перевода" placeholder="Название перевода" autocomplete="off" maxlength="120" value="' + esc(p.tr) + '"></div>' : '') + (v ? '<div class="v">' + v + '</div>' : '') + '</div>';
+      return '<div class="plc" data-s="' + p.k + '"><div class="row">' + (p.man ? MAN(p) : header(q, top && ctx.cut ? RS : '')) + x + '</div>' + (p.man && mine ? '<div class="row mtr"><input data-mf="tr" aria-label="Название перевода" placeholder="Название перевода" autocomplete="off" maxlength="120" value="' + esc(p.tr) + '"></div>' : '') + (v ? '<div class="v"' + LA(p.lang) + '>' + v + '</div>' : '') + '</div>';
     }).join('');
   }
   /* Место, введённое вручную: книга, глава, стихи и номер каждого стиха — поля */
@@ -222,11 +223,11 @@ const OL_EDITOR = (() => {
     if (r.ps) return '<div class="box ps">' + PS(r) + (mine ? '<button type="button" class="rm" data-rm tabindex="-1" aria-label="Удалить: писание">' + CROSS + '</button>' : '') + '</div>';
     if (r.type === 'splash') a = mine ? '<button type="button" class="fix">Заставка</button>' : '<span class="fix">Заставка</span>';
     else if (r.cx !== undefined && r.type === 'thesis') a = '<div class="pts"' + N + '>' + CX(r) + '</div>';
-    else if (r.type === 'scripture' && r.k) return '<div class="box"><div class="cut">' + (mine ? '<button type="button" data-cut aria-label="Убрать деление">×</button>' : '') + '</div><div class="v">' + VY(r) + '</div></div>';
+    else if (r.type === 'scripture' && r.k) return '<div class="box"><div class="cut">' + (mine ? '<button type="button" data-cut aria-label="Убрать деление">×</button>' : '') + '</div><div class="v"' + LA(r.lang) + '>' + VY(r) + '</div></div>';
     else if (r.type === 'scripture'){
       if (bar.ed === r.id) return '<div class="box op"><div class="bar" tabindex="0" role="group" aria-label="Место Писания"></div><div class="v"></div></div>';
       a = header(r, ctx.cut ? RS : '');
-      b = '<div class="v">' + VY(r) + '</div>';
+      b = '<div class="v"' + LA(r.lang) + '>' + VY(r) + '</div>';
     }
     else if (r.type === 'video' && !mine && isUrl(r.text)) a = '<a class="x vl" target="_blank" rel="noopener" href="' + esc(r.text.trim()) + '">' + esc(r.text.trim()) + '</a>';
     else if (isTxt(r)) a = X(r);
@@ -264,6 +265,7 @@ const OL_EDITOR = (() => {
   function select(id){ if (marked === id || !R) return; const a = marked && el(marked), b = id && el(id); marked = id; if (a) a.classList.remove('sel'); if (b) b.classList.add('sel'); }
   /* hold — строка (true — текущая), которая должна остаться на экране на своём месте, что бы ни выросло над ней */
   function draw(hold){
+    if (ctx.lang) R.lang = ctx.lang();
     if (!R) return;
     const hn = hold && el(hold === true ? cur || '' : hold), hy = hn && hn.getBoundingClientRect().top, top = W.scrollTop;
     const have = new Map(kids().map(n => [n.dataset ? n.dataset.id : '', n])), used = new Set();

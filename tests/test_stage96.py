@@ -78,7 +78,6 @@ def test_typo_short_words_by_language(page):
 
 
 def test_field_lang_follows_scripture_translation_or_sermon_language(page):
-    page.set_viewport_size({"width": 940, "height": 900})   # поле «Текст к слайду» — в узком окне (этап 11.9)
     start_blank(page)
     r = page.evaluate("""() => {
       const sc = (lang) => ({ type:'scripture', items:[{ kind:'scripture', manual:false, lang }] });
@@ -89,11 +88,11 @@ def test_field_lang_follows_scripture_translation_or_sermon_language(page):
       state.settings.lang = 'ru';
       const b = newBlock('scripture'); b.items[0].lang = 'pl'; b.items.push(newTextItem());
       const t = newBlock('thesis'); state.blocks.push(b, t); renderMain(); selectBlock(b.id); }""")
-    page.wait_for_selector(".side .rich")
-    assert {el for el in page.eval_on_selector_all(".side .rich", "els => els.map(e => e.lang)")} == {"pl"}
-    assert page.locator(".speech-text").first.get_attribute("lang") == "pl"
-    page.evaluate("selectBlock(state.blocks[state.blocks.length - 1].id)")
-    page.wait_for_function("document.querySelector('.side .rich') && document.querySelector('.side .rich').lang === 'ru'")
+    # на листе: стихи — на языке перевода, остальное — на языке проповеди
+    page.evaluate("""() => { const it = state.blocks.find(b => b.type === 'scripture').items[0];
+      Object.assign(it, { book:41, chapter:4, sel:[3], verses:[{ num:'3', text:'Słuchajcie', orig:'Słuchajcie' }] }); change(); renderMain(); }""")
+    page.wait_for_selector(".paper .v[lang=pl] .y")
+    assert page.locator(".paper .rows").get_attribute("lang") == "ru"
 
 
 # ---------- Проблемные слайды на миниатюрах ----------
@@ -174,7 +173,7 @@ def test_text_view_opens_without_slide_names_but_exports_need_them(page, sermon)
     # выгрузка без названия — не собирается, ведёт к пустому названию
     page.evaluate("exportPPTX()")
     page.wait_for_selector(".toast:has-text('Напишите названия слайдов')")
-    assert page.evaluate("view") == "slides"
+    assert page.evaluate("view") == "text"   # название картинки — на листе (этап 11.10)
     assert page.errors == []
 
 

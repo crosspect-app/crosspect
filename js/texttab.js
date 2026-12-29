@@ -118,7 +118,7 @@ function txTake(o){
   return rows;
 }
 const TX_CTX = {
-  rich:true, wide:() => OL_PANELS.wide(), onChange:txChange, who:() => openMeta(),
+  rich:true, lang:l => (l && LANGS[l] && LANGS[l].group) || textLang(null), wide:() => OL_PANELS.wide(), onChange:txChange, who:() => openMeta(),
   onCur:id => { TX_ROWS.fresh.forEach(x => { if (x !== id) TX_ROWS.fresh.delete(x); }); const r = id && OL_EDITOR.doc() && OL_EDITOR.doc().rows.find(x => x.id === id); if (r && r.type === 'scripture' && !blockById(id)) TX_ROWS.fresh.add(id); if (id) txCaret(id); },
   step:key => histStep(key, txCarOf(OL_EDITOR.car(), OL_EDITOR.doc().rows)), undo:() => undo(), redo:() => redo(),
   keep:id => !!blockById(id) && !TX_ROWS.fresh.has(id),
