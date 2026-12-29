@@ -82,6 +82,7 @@ function refreshSplashAll(){
 
 /* поля */
 function field(label, control){ return h('label', { class:'field' }, h('span', { class:'lbl', text:label }), control); }
+function grow(t){ t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
 function sw(label, checked, fn){
   return h('label', { class:'switch' }, h('input', { type:'checkbox', checked:!!checked, onchange:e => fn(e.target.checked) }), h('span', { class:'sw' }), label);
 }

@@ -163,7 +163,7 @@ const OL_EDITOR = (() => {
     inUndo = false; place();
   }
   const undo = () => { if (o && mine) ctx.undo ? ctx.undo() : travel(hist, redoS); }, redo = () => { if (o && mine) ctx.redo ? ctx.redo() : travel(redoS, hist); };
-  const act = (f, foc, pos) => { snap(); grp = null; f(); draw(); changed(); if (foc) focus(foc(), pos); else header(); };
+  const act = (f, foc, pos) => { snap(); grp = null; f(); draw(); changed(); if (foc) focus(foc(), pos); else place(); };
 
   /* ----- Отрисовка: меняются только те строки, которые изменились ----- */
   const txt = s => esc(s) + (!s || s.endsWith('\n') ? '<br>' : '');
