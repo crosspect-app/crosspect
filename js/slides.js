@@ -49,7 +49,7 @@ function syncSlides(){
 /* Слайд выбрали на листе: лента, слайд справа и меню — за ним */
 function slidesPick(){
   if (!inSlides()) return;
-  markFilm(); filmReveal(selId); closeTrPanel(); renderStage(); renderSide();
+  markFilm(); filmReveal(selId); renderStage(); renderSide();
 }
 function markFilm(){ filmEl.querySelectorAll('.st').forEach(x => x.classList.toggle('on', x.dataset.id === selId)); }
 
@@ -525,11 +525,8 @@ function renderSide(){
   const n = slideNums()[b.id];
   sideEl.className = 'side t-' + b.type;
   sideEl.style.setProperty('--tc', 'var(--c-' + b.type + ')');
-  const body = h('div', { class:'bbody' });
-  if (BODY[b.type]) BODY[b.type](srcOf(b), body, n);   // у части отрывка правится весь отрывок
-  if (readOnly()) body.inert = true;   // просмотр: поля серые (CSS по [inert]), щелчок подсвечивает «Редактировать» (lock.js); плашки «Только просмотр» нет с этапа 9.8
   const rows = underRows(b);
-  put(sideEl, rows.length ? h('div', { class:'under' }, rows) : null, body.firstChild ? body : null, checksCard());
+  put(sideEl, rows.length ? h('div', { class:'under' }, rows) : null, checksCard());
   // «доработать» — кнопкой над слайдом (stageBar); переставляют, дублируют и удаляют слайды в ленте слева
   growAll(sideEl);   // «Дублировать» и «Удалить» — значками на миниатюре в ленте (этап 7.4)
   sideEl._key = sideKey(b); sideEl._b = b;

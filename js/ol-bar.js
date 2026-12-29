@@ -94,7 +94,7 @@ function olBar(E){
     const mine = () => { const q = E.row(id); return E.on() && q && q.lang === r.lang && q.book === r.book && q.chapter === r.chapter; };
     E.src.load(r).then(() => { if (mine()) E.src.fill(); }, () => { if (mine()){ ERR.add(id); if (ed === id) paint(); else E.draw(true); } });
   }
-  const fillAll = () => E.rows().forEach(r => { if (r.type === 'scripture') fill(r.id); });
+  const fillAll = () => E.rows().forEach(r => { if (r.ps) r.ps.forEach(p => { if (p.lang) fill(r.id + '#' + p.k); }); else if (r.type === 'scripture') fill(r.id); });
   window.addEventListener('online', () => { if (E.on()){ fillAll(); if (ed) load(E.row(ed).lang); } });
   const part = r => r.vs ? r.verses.slice(r.vs[0], r.vs[1]) : r.verses;   // у части отрывка — её стихи
   const VT = r => r.sel.length && r.verses.length ? part(r).map(v => '<p><i>' + esc(v.num) + '</i>' + (v.text ? richHTML(v.text, v.m) : '<span class="mrg">Стих объединён с\u00a0соседним</span>') + '</p>').join('')
@@ -129,6 +129,8 @@ function olBar(E){
      поэтому «туда и обратно» возвращает те же стихи */
   async function pickT(t){
     const id = ed, r = cur();
+    if (t === OWN){ TM = false; reset(); if (r.man) fold(); else { ed = null; E.own(id); } return; }   // «Свой перевод»: место и текст — вручную, прямо в блоке
+    if (r.man){ TM = false; reset(); ed = null; E.unown(id, t); if (E.row(id)) open(id); return; }
     if (t === r.lang){ TM = false; reset(); paint(); return; }
     let o = ORG.get(id);
     if (!o || olCanon([o.now.lang, o.now.book, o.now.chapter, o.now.sel]) !== olCanon([r.lang, r.book, r.chapter, r.sel])) o = { lang:r.lang, book:r.book, chapter:r.chapter, sel:r.sel };
@@ -163,7 +165,7 @@ function olBar(E){
   }
   const cellsT = r => Object.keys(LANGS).filter(t => OL_TR[t] && LANGS[t].group === LC && (!r.book || hasBook(t, r.book))).sort((a, b) => Object.keys(OL_TR).indexOf(a) - Object.keys(OL_TR).indexOf(b));
   function cells(r){   // [вид, значение, подпись, выбрано]
-    if (TM) return cellsT(r).map(t => ['t', t, olTrName(t), t === r.lang]);
+    if (TM) return cellsT(r).map(t => ['t', t, olTrName(t), !r.man && t === r.lang]).concat(E.src ? [['t', OWN, 'Свой перевод', !!r.man]] : []);
     if (ST === 'b') return IDX[r.lang] ? find(r.lang, TB).map(b => ['b', b, olBook(r.lang, b), b === r.book]) : [];
     return ST === 'c' ? chs(r.lang, r.book).map(x => ['c', x[0], String(x[0]), x[0] === r.chapter]) : seq(1, vs(r.lang, r.book, r.chapter)).map(n => ['n', n, String(n), r.sel.includes(n)]);
   }
@@ -260,11 +262,12 @@ function olBar(E){
     }
     else if (k === 'ArrowUp' || k === 'ArrowDown'){ stop(); E.step(ed, k === 'ArrowUp' ? -1 : 1); }
     else if (k === 'Enter'){ stop(); if (HI >= 0 && a.length && (TM || ST !== 'v')) take(); else done(); }
-    else if (k === 'Escape'){ stop(); e.stopPropagation(); if (TM){ TM = false; paint(); } else { const i = ed; fold(); E.focus(i); } }
+    else if (k === 'Escape'){ stop(); e.stopPropagation(); if (TM && !r.man){ TM = false; paint(); } else { const i = ed; fold(); E.focus(i); } }
     else if (k === ' ' && HI >= 0 && !TB && a.length){ stop(); take(); }
     else if (k === 'Backspace' || k === 'Delete'){
       stop();
-      if (TM){ TM = false; paint(); }
+      if (TM && r.man) fold();
+      else if (TM){ TM = false; paint(); }
       else if (TB){ const t = TB.slice(0, -1); if (t.trim()) type(t); else { reset(); if (ST === 'v') set({ book:0, chapter:0, sel:[] }); ST = 'b'; paint(); } }
       else if (ST === 'v' && r.sel.length){ set({ sel:r.sel.slice(0, -1) }); paint(); }
       else if (ST === 'v'){ ST = chs(r.lang, r.book).length > 1 ? 'c' : 'b'; paint(); }
@@ -292,14 +295,18 @@ function olBar(E){
     const W = E.W, r = n.getBoundingClientRect(), q = W.getBoundingClientRect(), m = Math.min(r.bottom, r.top + 150) + 10 - q.bottom, can = r.top - q.top - 8;
     if (can < 0) W.scrollTop += can; else if (m > 0) W.scrollTo({ top:W.scrollTop + Math.min(m, can), behavior:matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   }
-  const empty = r => !!r && !r.book;
+  const empty = r => !!r && !r.book && !r.man;
   /* Свернуть: ничего не выбрали — снова пустая строка */
   function fold(hold){
     const id = ed, r = E.row(id); ed = null;
     if (empty(r) && !E.keep(id)){ E.blank(id); E.changed(); }
     E.draw(hold); E.place();
   }
-  function done(){ const id = ed, r = cur(); ed = null; if (empty(r) && !E.keep(id)){ E.toText(id); return; } E.draw(); E.after(id); }
+  function done(){
+    const id = ed, n = cur() && !TM && cur().chapter && !cur().sel.length ? vs(cur().lang, cur().book, cur().chapter) : 0;
+    if (n) set({ sel:seq(1, n) });   // выбрали только главу — берётся вся
+    const r = cur(); ed = null; if (empty(r) && !E.keep(id)){ E.toText(id); return; } E.draw(); E.next(id);
+  }
 
   /* Место из набранного или выделенного текста → поля строки. Стихов нет — вся глава */
   async function fromText(id, p){

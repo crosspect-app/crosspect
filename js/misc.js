@@ -81,6 +81,6 @@ function placeMenu(){
 document.addEventListener('click', e => { if (!menuEl.contains(e.target)) closeMenu(); });
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's'){ e.preventDefault(); if (screen === 'sermon') saveSermon(); }
-  if (e.key === 'Escape'){ closeSheet(); closeSettings(); closeMenu(); closeTrPanel(); }
+  if (e.key === 'Escape'){ closeSheet(); closeSettings(); closeMenu(); }
 });
 

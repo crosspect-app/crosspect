@@ -36,10 +36,37 @@ function txScr(b){
   return it && it.kind === 'scripture' && !it.manual && OL_TR[it.lang] ? it : null;
 }
 const txThesis = b => { const a = b.parts || []; return a.length === 1 && a[0].kind === 'text' ? a[0] : null; };
-/* Поля слайда из нескольких частей подряд: части тезиса, «Текст» и стихи Писания. o[k] — где лежит HTML; tx — текст, а не стих */
-const txFields = b => b.type === 'thesis' ? b.parts.filter(p => p.kind === 'text').map(o => ({ o, k:'html', tx:1 }))
-  : b.items.flatMap(it => it.kind === 'text' ? [{ o:it, k:'html', tx:1 }] : it.kind === 'scripture' ? txVerses({ items:[it] }).map((o, i, a) => ({ o, k:'text', i, a })) : []);
-const txField = f => f.tx ? Object.assign({ tx:1 }, richParse(f.o.html)) : txVerse(f.o, f.i, f.a);
+/* Поля слайда из нескольких частей подряд: части тезиса; свой текст и стихи Писания. o[k] — где лежит HTML; tx — текст, а не стих;
+   blank — пустая строка внутри места (TX_ROWS.blank): она есть только на листе, частью слайда станет с первой буквой */
+const txBlankAt = b => TX_ROWS.blank && TX_ROWS.blank.id === b.id ? Math.min(TX_ROWS.blank.i, b.items.length) : -1;
+const txVs = it => it.manual ? it.verses : txVerses({ items:[it] });
+function txFields(b){
+  if (b.type === 'thesis') return b.parts.filter(p => p.kind === 'text').map(o => ({ o, k:'html', tx:1 }));
+  const out = [], bl = txBlankAt(b), blank = () => out.push({ blank:bl, tx:1 });
+  b.items.forEach((it, i) => {
+    if (i === bl) blank();
+    if (it.kind === 'text') out.push({ o:it, k:'html', tx:1 });
+    else if (it.kind === 'scripture') txVs(it).forEach((o, j, a) => out.push({ o, k:'text', i:j, a, it, own:it.manual ? 1 : 0 }));
+  });
+  if (bl === b.items.length) blank();
+  return out;
+}
+/* Части слайда Писания по порядку: line — линия, tx — свой текст (поле n), bl — пустая строка, иначе место: k — номер в items, a…b — его поля */
+function txPs(b){
+  const out = [], bl = txBlankAt(b); let n = 0; const blank = () => out.push({ bl:1, tx:1, n:n++ });
+  b.items.forEach((it, k) => {
+    if (k === bl) blank();
+    if (it.kind === 'line') out.push({ k, line:1 });
+    else if (it.kind === 'text') out.push({ k, tx:1, n:n++ });
+    else {
+      const p = it.manual ? { k, man:1, book:it.mBook || '', chapter:it.mChapter || '', vs:it.mVerses || '', tr:it.translation || '' } : { k, lang:it.lang, book:it.book, chapter:it.chapter, sel:it.sel.slice() };
+      p.a = n; n += txVs(it).length; p.b = n; out.push(p);
+    }
+  });
+  if (bl === b.items.length) blank();
+  return out;
+}
+const txField = f => f.blank !== undefined ? { tx:1, text:'', m:'' } : f.tx ? Object.assign({ tx:1 }, richParse(f.o.html)) : Object.assign(txVerse(f.o, f.i, f.a), f.own ? { own:1 } : {});
 /* Стих на листе: { num, text, m }; mg — в этом переводе он объединён с соседним. Правится прямо там (этап 11.7) */
 const txVerse = (v, i, a) => { const x = Object.assign({ num:String(v.num || '') }, richParse(v.text)); if (v.orig === '' && a.some(z => z.orig)) x.mg = 1; return x; };
 const txItems = b => b.items.filter(it => it.kind === 'scripture'), txVerses = b => txItems(b).flatMap(it => (it.verses || []).filter(v => v.num || plain(v.text).trim()));   // стихи слайда подряд
@@ -47,16 +74,6 @@ const txItems = b => b.items.filter(it => it.kind === 'scripture'), txVerses = b
 const txFix = (it, v) => v.text !== esc(v.orig || '') && (v.orig ? (x => !!x.m || x.text !== v.orig.replace(/\u00a0/g, ' '))(richParse(v.text)) : !!plain(v.text).trim() && it.verses.some(z => z.orig));
 const txFixed = b => !!b && b.type === 'scripture' && b.items.some(it => it.kind === 'scripture' && !it.manual && (it.verses || []).some(v => txFix(it, v)));
 function txReset(b){ txItems(b).forEach(it => { if (it.manual) return; it.verses.forEach(v => { if (txFix(it, v)) v.text = esc(v.orig || ''); }); syncVerses(it); }); }
-/* Слайд Писания, который целиком текстом не выразить. На месте поля n (стих, «Текст») — \u0001n\u0001: их правят и здесь, места и линии — в «Слайдах» */
-function txScrView(b){
-  let n = 0;
-  return b.items.map(it => {
-    if (it.kind === 'line') return '<hr>';
-    if (it.kind === 'text') return '\u0001' + n++ + '\u0001';
-    const ref = (it.ref || refString(it) || '').trim(), tr = (it.translation || '').trim();
-    return '<p class="rf">' + esc([ref || 'Место не указано', tr].filter(Boolean).join(' · ')) + '</p>' + (it.verses || []).filter(v => v.num || plain(v.text).trim()).map(() => '\u0001' + n++ + '\u0001').join('');
-  }).join('');
-}
 function txRow(b, u){
   const r = { id:u.id, type:b.type }, S = v => String(v == null ? '' : v), extra = a => { a = a.map(S).map(x => x.trim()).filter(Boolean); if (a.length) r.extra = a; return r; };
   switch (b.type){
@@ -64,7 +81,7 @@ function txRow(b, u){
     case 'note': return Object.assign(r, { text:S(b.text) });
     case 'scripture': {
       const it = txScr(b);
-      if (!it) return Object.assign(r, { cx:txScrView(b), nm:b.items.filter(x => x.kind === 'scripture').map(x => (x.ref || refString(x) || '').trim()).filter(Boolean).join(' · ') || OL_KINDS.scripture, verses:txFields(b).map(txField) });
+      if (!it || txBlankAt(b) >= 0) return Object.assign(r, { cx:'', ps:txPs(b), verses:txFields(b).map(txField) });   // несколько частей, своё место или рядом с местом открыта пустая строка
       const has = it.verses.some(v => v.orig || plain(v.text).trim());
       Object.assign(r, { lang:it.lang, book:it.book, chapter:it.chapter, sel:it.sel.slice(), verses:has ? it.verses.map(txVerse) : [] });
       if (u._part){ const st = partStarts(b), k = u._part.k; Object.assign(r, { of:b.id, k, vs:[st[k], k + 1 < st.length ? st[k + 1] : it.verses.length], nm:olRef(Object.assign({}, r, { sel:u.items[0].sel })) }); }
@@ -88,7 +105,7 @@ function txRow(b, u){
 }
 
 /* ----- Блоки → лист ----- */
-const TX_ROWS = { rows:[], fresh:new Set() };   // rows — строки, которые сейчас на листе; fresh — места Писания, вставленные только что: передумали — исчезают; auto — пустая строка, которую лист поставил сам
+const TX_ROWS = { rows:[], fresh:new Set(), blank:null };   // rows — строки, которые сейчас на листе; fresh — места Писания, вставленные только что: передумали — исчезают; auto — пустая строка, которую лист поставил сам
 /* Место, которое ещё не выбрали: на листе — полоса, в документе — пустая строка */
 const txPending = r => r.type === 'scripture' && !r.book && r.cx === undefined && (TX_ROWS.fresh.has(r.id) || !blockById(r.id));
 /* Не слайд, а метка между абзацами: заметка оператору, видео */
@@ -201,13 +218,31 @@ function txNew(r){
   if (r.type === 'scripture' && !r.seed) b.items = [newScripture(r.lang)];
   return b;
 }
+/* Места на слайде из нескольких частей. true — хотя бы одно выбрали заново */
+function txPlaces(b, r, set){
+  let hit = false;
+  r.ps.forEach(p => {
+    const it = b.items[p.k]; if (p.line || p.tx || !it) return;
+    if (p.man){ if (!it.manual) return; set(it, 'mBook', p.book); set(it, 'mChapter', p.chapter); set(it, 'mVerses', p.vs); set(it, 'translation', p.tr); set(it, 'ref', manualRef(it)); return; }
+    if (it.manual || (it.lang === p.lang && it.book === p.book && it.chapter === p.chapter && formatSel(it.sel) === formatSel(p.sel))) return;
+    if (it.lang === p.lang && it.book === p.book && it.chapter === p.chapter) it.sel = p.sel.slice();
+    else { if (it.lang !== p.lang) state.settings.lang = p.lang; Object.assign(it, { lang:p.lang, book:p.book, chapter:p.chapter, sel:p.sel.slice(), verses:[] }); }
+    syncVerses(it); hit = true;
+  });
+  return hit;
+}
 function txWrite(b, r, out){
   const set = (o, k, v) => { if (o[k] !== v){ o[k] = v; out.dirty = true; } };
   const verses = list => { if (r.verses.length === list.length) list.forEach((v, i) => { if (!txEq(richParse(v.text), r.verses[i])) set(v, 'text', txHTML(r.verses[i])); }); };   // стихов нет — текст ещё в пути
   if (r.cx !== undefined){
     if (!r.verses) return;
-    const a = txFields(b); let hit = false; if (a.length !== r.verses.length) return;
-    a.forEach((f, i) => { if (!txEq(richParse(f.o[f.k]), r.verses[i])){ set(f.o, f.k, txHTML(r.verses[i])); hit = true; } });
+    const a = txFields(b); let hit = false;
+    if (r.ps && txPlaces(b, r, set)){ out.dirty = out.scr = true; return; }   // сменили место: стихи придут из перевода
+    if (a.length !== r.verses.length) return;
+    for (let i = a.length - 1; i >= 0; i--) if (a[i].blank !== undefined && r.verses[i].text.trim()){   // в пустой строке начали писать — это уже часть слайда
+      b.items.splice(a[i].blank, 0, Object.assign(newTextItem(), { html:txHTML(r.verses[i]) })); TX_ROWS.blank = null; out.dirty = out.scr = true;
+    }
+    a.forEach((f, i) => { if (f.blank !== undefined) return; if (f.own) set(f.o, 'num', String(r.verses[i].num || '').trim()); if (!txEq(richParse(f.o[f.k]), r.verses[i])){ set(f.o, f.k, txHTML(r.verses[i])); hit = true; } });
     if (hit && b.type === 'thesis'){ syncThesisText(b); syncAutoName(b); }
     return;
   }
@@ -312,4 +347,51 @@ function txUnline(b, k){
   }
   b.parts.splice(k, 1); syncThesisText(b); syncAutoName(b);
   return n && n.kind === 'text' ? { part:at(n), off:0 } : p && p.kind === 'text' ? { part:at(p), off:'end' } : { part:0, off:0 };
+}
+
+/* ----- Части слайда Писания (этап 11.11). Поле n — номер в txFields; возвращают, куда поставить курсор: { y — поле, off } ----- */
+const txItemOf = (b, n) => { const f = txFields(b)[n]; return !f ? b.items.length : f.blank !== undefined ? f.blank : b.items.indexOf(f.it || f.o); };
+const txFieldAt = (b, i) => txFields(b).findIndex(f => f.blank !== undefined ? f.blank === i && txBlankAt(b) === i : b.items.indexOf(f.it || f.o) === i);
+/* Пустая строка перед частью i */
+function txBlank(b, i){ TX_ROWS.blank = { id:b.id, i }; return { y:txFields(b).findIndex(f => f.blank !== undefined), off:0 }; }
+/* «---» в своём тексте или пустой строке: куски a — отдельные тексты, между ними линии. После последней линии пусто — там пустая строка */
+function txScrLine(b, n, a, k, off){
+  const f = txFields(b)[n]; if (!f || !f.tx) return null;
+  const i = txItemOf(b, n), out = [], pos = []; TX_ROWS.blank = null;
+  a.forEach((x, j) => { if (j) out.push(newLineItem()); pos[j] = i + out.length; if (x.text.trim()) out.push(Object.assign(newTextItem(), f.o ? { align:f.o.align, scale:f.o.scale } : {}, { html:txHTML(x) })); });
+  b.items.splice(i, f.o ? 1 : 0, ...out);
+  return a[k].text.trim() ? { y:txFieldAt(b, pos[k]), off } : txBlank(b, pos[k]);
+}
+/* Убрать линию k: свой текст по обе стороны от неё — один */
+function txScrUnline(b, k){
+  const l = b.items[k], bl = txBlankAt(b); if (!l || l.kind !== 'line') return null;
+  const p = b.items[k - 1], n = b.items[k + 1];
+  if (bl === k + 1){ b.items.splice(k, 1); return txBlank(b, k); }
+  if (p && n && p.kind === 'text' && n.kind === 'text'){
+    const x = txTail(richParse(p.html)); p.html = txHTML(richGlue(x, { text:'\n' }, richParse(n.html))); b.items.splice(k, 2);
+    return { y:txFieldAt(b, k - 1), off:x.text.length + 1 };
+  }
+  b.items.splice(k, 1);
+  const y = n ? txFieldAt(b, k) : -1; return y >= 0 ? { y, off:0 } : { y:Math.max(0, txFields(b).length - 1), off:'end' };
+}
+/* Из строки ушли: пустой строки и пустых своих текстов больше нет. true — документ изменился */
+function txTidyScr(b){
+  if (TX_ROWS.blank && TX_ROWS.blank.id === b.id) TX_ROWS.blank = null;
+  const keep = b.items.filter(it => it.kind !== 'text' || plain(it.html).trim()); if (keep.length === b.items.length || !keep.length) return false;
+  b.items = keep; return true;
+}
+/* Место, введённое вручную (часть k): on — сделать таким, off — вернуть перевод j; split — стих j делится на куски x и y, join — соединить с прежним,
+   drop — пустой последний стих убрать и выйти из места, num — номер из начала текста перенести в поле */
+function txManual(b, k, what, j, x, y){
+  const it = b.items[k]; if (!it || it.kind !== 'scripture') return null;
+  const at = (v, off) => ({ y:txFields(b).findIndex(f => f.o === v), off });
+  if (what === 'on'){ toManual(it); it.verses.forEach(v => { v.text = ''; }); return () => { const n = OL_EDITOR.node(b.id), i = n && n.querySelector('.plc[data-s="' + k + '"] [data-mf=' + (it.mBook ? 'tr' : 'book') + ']'); if (i) i.focus({ preventScroll:true }); }; }
+  if (what === 'off'){ fromManual(it, j); state.settings.lang = j; syncVerses(it); return null; }
+  if (what === 'sync'){ syncManualVerses(it); return null; }
+  const v = it.verses[j]; if (!v) return null;
+  if (what === 'drop'){ it.verses.splice(j, 1); return txBlank(b, k + 1); }
+  if (what === 'num'){ const z = richParse(v.text), m = /^\s*(\d{1,3})[\s.:)]+/.exec(z.text); if (m){ v.num = m[1]; v.text = txHTML(richPart(z, m[0].length)); } return at(v, 'end'); }
+  if (what === 'join'){ const p = it.verses[j - 1], a = txTail(richParse(p.text)), z = richParse(v.text), sp = a.text && z.text ? ' ' : ''; p.text = txHTML(richGlue(a, { text:sp }, z)); it.verses.splice(j, 1); return at(p, a.text.length + sp.length); }
+  const m = /^\s*(\d{1,3})[\s.:)]+/.exec(y.text), n = { num:m ? m[1] : nextNum(v.num), text:txHTML(m ? richPart(y, m[0].length) : richTrim(y, true, false)) };   // курсор стоял перед номером стиха — это он и есть
+  v.text = txHTML(richTrim(x, false, true)); it.verses.splice(j + 1, 0, n); return at(n, 0);
 }
