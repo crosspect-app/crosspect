@@ -150,7 +150,7 @@ function txParts(r, f){
 /* Деление и «Сбросить правки»: правка блока, а не строк */
 function txScrEdit(r, f){
   const b = blockById(srcId(r.id)); if (!b) return;
-  histStep('', txCarOf(OL_EDITOR.car(), OL_EDITOR.doc().rows)); f(b); change(); txSync();
+  histStep('', txCarOf(OL_EDITOR.car(), OL_EDITOR.doc().rows)); f(b); TX.busy = true; change(); TX.busy = false; txSync();
   if (srcId(selId) === b.id && !OL_EDITOR.node(selId)){ selId = b.id; histSel(selId); }   // части, которая была выбрана, больше нет
   txMark(selId); if (triOn()) syncSlides();
 }

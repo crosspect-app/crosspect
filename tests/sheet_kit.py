@@ -164,7 +164,7 @@ def neat(pg, tel):
       if (document.documentElement.scrollHeight > innerHeight) out.push('высота ' + document.documentElement.scrollHeight);
       document.querySelectorAll('.cols > .scr [title], .cols > .pan [title]').forEach(e => out.push('подсказка ' + e.title));
       document.querySelectorAll('button,a,input:not([type=file])').forEach(e => { const r = e.getBoundingClientRect(); if (!r.width) return;
-        if (!e.textContent.trim() && !e.getAttribute('aria-label')) out.push('без имени: ' + e.className);
+        if (!e.textContent.trim() && !e.getAttribute('aria-label') && !e.closest('label')) out.push('без имени: ' + e.className);
         if (!e.closest('#opts,.stp') && (r.right > innerWidth + 1 || r.left < -1)) out.push(e.className + ' за краем');
         if (tel && r.height < 36 && !e.matches('.gap')) out.push(e.className + ' ' + r.height); });
       if (tel) document.querySelectorAll('input,.x').forEach(e => { if (parseFloat(getComputedStyle(e).fontSize) < 16) out.push(e.className + ' мелкий'); });

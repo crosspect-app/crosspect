@@ -40,7 +40,8 @@ row_of = '.ln[data-id^="m1"]'
 
 
 def split(pg, i):
-    pg.locator(row_of + " .v").first.hover()
+    v = pg.locator(row_of + " .v").first
+    v.hover(position={"x": 20, "y": v.bounding_box()["height"] - 8})   # низ отрывка: над выделением висит панель оформления
     pg.locator(f'{row_of} [data-gap="{i}"]').click()
 
 
@@ -71,18 +72,13 @@ def test_ten_verses_split_three_three_four(browser, base_url):
     assert pg.evaluate("[state.blocks[1].split.mode, state.blocks[1].split.breaks]") == ["manual", [4, 7]]
     assert pg.evaluate("unitsOf(state.blocks[1]).map(u => u.speech)") == ["", "", "Говорю после отрывка"]   # текст под отрывком остался под ним
     good(pg)
-    pg.wait_for_function("document.querySelectorAll('.toc .it.kid').length === 3")
-    assert [t.strip() for t in pg.locator(".toc .it.kid .lb").all_inner_texts()] == ["4:1–3", "4:4–6", "4:7–10"]
-    # то же в «Слайдах», и обратно
-    pg.evaluate("Promise.all(Object.keys(bibles).map(k => bibles[k].safe))")
-    pg.evaluate("setView('slides')")
-    pg.wait_for_selector(".film")
-    pg.evaluate("selectBlock('m1')")
-    pg.wait_for_selector(".vbreak.on")
-    assert pg.locator(".vbreak.on").count() == 2 and pg.evaluate(PARTS) == [3, 3, 4]
-    pg.locator(".vbreak.on").first.click()
-    pg.evaluate("setView('text')")
-    pg.wait_for_selector(".paper .rows")
+    # в ленте — три части одного отрывка со своими ссылками
+    pg.wait_for_function("document.querySelectorAll('.film .st[data-id^=m1]').length === 3")
+    refs = [t.replace("\xa0", " ") for t in pg.evaluate("[...document.querySelectorAll('.film .st[data-id^=m1] .sl')].map(n => n.textContent)")]
+    assert all(t.startswith("От Марка " + r) for t, r in zip(refs, ["4:1–3", "4:4–6", "4:7–10"])), refs
+    # деления убирают на листе по одному
+    pg.locator(row_of + " .v").first.hover()
+    pg.locator("[data-cut]").first.click()
     assert pg.evaluate("[...document.querySelectorAll('.sc')].map(n => n.querySelectorAll('.y').length)") == [6, 4]
     pg.locator(row_of + " .v").first.hover()
     pg.locator("[data-cut]").click()
@@ -159,9 +155,8 @@ def test_format_is_the_same_on_the_slide(browser, base_url, key, html, css):
     assert pg.evaluate("getSelection().toString()").lower() == "вышел" and pg.get_attribute(f"#fmt [data-f={key}]", "aria-pressed") == "true"
     good(pg)
     # слайд рисует то же слово тем же оформлением; «Слайды» хранят и правят ту же строку
-    pg.locator(".toc .it", has_text="4:3–10").locator(".pv").click()
-    pg.wait_for_function("[...document.querySelectorAll('.pvw .sl')].some(s => /сеятель/i.test(s.textContent))")
-    look = """css => { const s = document.querySelector('.pvw .sl'), w = document.createTreeWalker(s, 4); let n, hit = null, plain = null; while ((n = w.nextNode())){ if (/^вышел$/i.test(n.data.trim())) hit = n.parentElement; else if (/сеятель/i.test(n.data)) plain = n.parentElement; }
+    pg.wait_for_function("[...document.querySelectorAll('.stage .sl')].some(s => /сеятель/i.test(s.textContent))")
+    look = """css => { const s = document.querySelector('.stage .sl'), w = document.createTreeWalker(s, 4); let n, hit = null, plain = null; while ((n = w.nextNode())){ if (/^вышел$/i.test(n.data.trim())) hit = n.parentElement; else if (/сеятель/i.test(n.data)) plain = n.parentElement; }
       const g = (e, k) => { while (e && k === 'textDecorationLine' && getComputedStyle(e)[k] === 'none' && e !== s) e = e.parentElement; return getComputedStyle(e)[k]; }; return hit && plain && [g(hit, css), g(plain, css)]; }"""
     hit, rest = pg.evaluate(look, css)
     assert hit != rest or key == "up"   # заглавными слайд может писать всё
