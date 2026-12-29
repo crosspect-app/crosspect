@@ -35,35 +35,6 @@ def test_splash_without_topbar_and_light_first(browser, base_url):
     ctx.close()
 
 
-def test_film_plus_at_start_and_end(browser, base_url):
-    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": long_sermon(3)})
-    page.wait_for_selector(".scard")
-    open_sermon(page, "s1")
-    assert page.locator(".film-end").count() == 0 and page.locator(".film-gap").count() == 0   # просмотр
-    start_edit(page)
-    assert page.locator(".film-add").count() == 0
-    first = page.locator(".film > .film-gap").first
-    assert "first" in first.get_attribute("class")
-    # этап 9.8: «+» перед первым — как между слайдами, только при наведении; в конце — плашка размером с миниатюру
-    op = "sel => getComputedStyle(document.querySelector(sel)).opacity"
-    assert page.evaluate(op, ".film-gap.first .film-ins") == "0" and page.evaluate(op, ".film > .film-gap:not(.first) .film-ins") == "0"
-    plate = page.locator(".film-end .film-plate")
-    assert page.evaluate(op, ".film-end .film-plate") == "1" and plate.inner_text().strip() == "Добавить"
-    assert page.evaluate("[...document.querySelectorAll('.film .film-ins')].every(b => b.title === 'Добавить')")
-    thumb = page.evaluate("(() => { const r = document.querySelector('.film .st-thumb').getBoundingClientRect(); return [r.width, r.height]; })()")
-    pl = plate.bounding_box()
-    assert abs(pl["width"] - thumb[0]) <= 2 and abs(pl["height"] - thumb[1]) <= 2, (pl, thumb)
-    total = page.evaluate("slideNums()._total")
-    plate.click()
-    assert page.inner_text(".overlay.open .sheet-title") == "Слайд %d" % (total + 1)
-    page.keyboard.press("Escape")
-    first.hover()
-    assert page.evaluate(op, ".film-gap.first .film-ins") == "1"
-    page.locator(".film-gap.first .film-ins").click()
-    assert page.inner_text(".overlay.open .sheet-title") == "Слайд 1"
-    ctx.close()
-
-
 def test_help_page_and_back(browser, base_url):
     ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": long_sermon(3)})
     page.wait_for_selector(".scard")

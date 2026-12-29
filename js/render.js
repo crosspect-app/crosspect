@@ -126,18 +126,11 @@ function syncAutoName(b){
 const LIST_RE = /^(•|\d{1,2}[.)])[ \u00a0]/;
 
 /* ----- Действия с блоками ----- */
-/* Окно выбора нового слайда. Заголовок — номер, который получит слайд (этап 9.8): «Слайд 5» */
-function openSheet(at){
-  sheetAt = at;
-  const nums = slideNums(), before = state.blocks.slice(0, at).reduce((m, x) => Math.max(m, nums[x.id] || 0), 0);
-  sheetTitle.textContent = !state.blocks.length ? 'Что добавить?' : 'Слайд ' + (before + 1);
-  sheetOverlay.classList.add('open');
-}
-function closeSheet(){ sheetOverlay.classList.remove('open'); }
+/* Слайды добавляют на листе (ol-editor.js); addBlock — тот же новый блок без листа: на нём держатся тесты */
 function addBlock(type, at){
   const nb = newBlock(type);
   state.blocks.splice(at, 0, nb);
-  closeSheet(); selId = nb.id;
+  selId = nb.id;
   motionFilm(() => { change(); renderMain(); }, { add:nb.id, done:() => flash(nb.id) });   // новая миниатюра вырастает, соседи раздвигаются (motion.js)
   if (txOn() && matchMedia('(pointer:fine)').matches) OL_EDITOR.edit(nb.id);   // рядом лист: пишут на нём
 }
@@ -191,15 +184,16 @@ function duplicate(b){
   motionFilm(() => { change(); renderMain(); }, { add:c.id, hl:c.id, done:() => flash(c.id, b.id) });   // копия вырастает под исходным и ~1 с светится жёлтой рамкой; видны обе
   toast(had ? 'Слайд скопирован без текста к нему' : TYPES[b.type].slide ? 'Слайд скопирован' : 'Заметка скопирована');
 }
-/* Удаление слайда: его «Текст к слайду» не пропадает, а переходит к слайду перед ним (или после, если это первый) */
+/* Удаление слайда: его «Текст к слайду» не пропадает, а переходит к слайду перед ним; у первого — остаётся в начале конспекта (leadText) */
 function removeBlock(b){
   const i = state.blocks.indexOf(b);
-  let heir = null, heirOld = '';
+  let heir = null, heirOld = '', lead = null;
   const said = TYPES[b.type].slide ? unitsOf(b).map(u => u.speech).reduce(joinSpeech, '') : '';   // у отрывка — тексты всех его частей
   if (plain(said).trim()){
-    const prev = state.blocks.slice(0, i).reverse().find(x => TYPES[x.type].slide), next = state.blocks.slice(i + 1).find(x => TYPES[x.type].slide);
-    heir = prev ? unitsOf(prev).slice(-1)[0] : next ? unitsOf(next)[0] : null;   // соседний отрывок: его последняя или первая часть
-    if (heir){ heirOld = heir.speech; heir.speech = prev ? joinSpeech(heir.speech, said) : joinSpeech(said, heir.speech); }
+    const prev = state.blocks.slice(0, i).reverse().find(x => TYPES[x.type].slide);
+    heir = prev ? unitsOf(prev).slice(-1)[0] : null;   // отрывок: его последняя часть
+    if (heir){ heirOld = heir.speech; heir.speech = joinSpeech(heir.speech, said); }
+    else { lead = leadText(state); state.settings.lead = joinSpeech(lead, said); }
   }
   state.blocks.splice(i, 1);
   { const nb = state.blocks[Math.min(i, state.blocks.length - 1)]; selId = nb ? nb.id : null; }   // выбран следующий слайд (удалили последний — предыдущий)
@@ -207,6 +201,7 @@ function removeBlock(b){
   const msg = heir ? 'Слайд удалён, текст к нему перенесён к слайду ' + slideNums()[heir.id] : TYPES[b.type].slide ? 'Слайд удалён' : 'Заметка удалена';
   toast(msg, 'Вернуть', () => {
     if (heir) heir.speech = heirOld;
+    if (lead !== null){ if (lead) state.settings.lead = lead; else delete state.settings.lead; }
     state.blocks.splice(Math.min(i, state.blocks.length), 0, b);
     selId = b.id;
     motionFilm(() => { change(); renderMain(); }, { add:b.id, done:() => flash(b.id) });

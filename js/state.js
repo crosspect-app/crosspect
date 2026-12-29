@@ -1,7 +1,7 @@
 'use strict';
 
 /* ========= Состояние ========= */
-let state, sheetAt = 0, draftTimer = null;
+let state, draftTimer = null;
 /* Экран: главная со списком проповедей или сама проповедь. view — вкладка, когда три колонки не помещаются: #s=<id> — «Текст», &v=slides — «Слайды» */
 let screen = 'home', view = 'text';
 let selId = null;   // выбранный слайд
@@ -31,7 +31,7 @@ function change(){
   txSoon();   // правка не с листа: лист обновится следом (texttab.js)
   onEdit();   // облако: автосохранение через несколько секунд
 }
-const isDirty = () => state.updatedAt > (state.savedAt || 0) && (state.blocks.length > 0 || !!state.meta.title);
+const isDirty = () => state.updatedAt > (state.savedAt || 0) && (docFull(state) || !!state.meta.title);
 
 /* Номера слайдов — по порядку, заставка — как любой слайд (решение 27 декабря 2026). _total — сколько всего номеров.
    one — нумерация для Holyrics: все заставки с номером первой, остальные дальше без пропусков ([1] Заставка, [2] Писание, [1] Заставка,

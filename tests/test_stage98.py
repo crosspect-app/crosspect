@@ -160,22 +160,3 @@ def test_leaving_edit_keeps_copy_too(browser, base_url):
     assert versions(page) == ["Ушёл без «Сохранить»"]
     assert page.evaluate("fakeCloud.db().sermons.s1.lock") is None
     ctx.close()
-
-
-def test_add_sheet_title_is_new_slide_number(browser, base_url):
-    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": full()})
-    wait_home(page)
-    open_sermon(page, "s1")
-    start_edit(page)
-    total = page.evaluate("slideNums()._total")
-    page.locator(".film-end .film-plate").click()
-    assert page.inner_text(".overlay.open .sheet-title") == "Слайд %d" % (total + 1)
-    page.keyboard.press("Escape")
-    page.locator(".film .film-gap[data-at='1']").hover()
-    page.locator(".film .film-gap[data-at='1'] .film-ins").click()
-    assert page.inner_text(".overlay.open .sheet-title") == "Слайд 2"
-    page.keyboard.press("Escape")
-    page.locator(".topbar .hd-act").click()   # «Сохранить»: в просмотре ни «+», ни плашки
-    page.wait_for_function("ed.mode === 'view'")
-    assert page.locator(".film-gap").count() == 0 and page.locator(".film-end").count() == 0
-    ctx.close()

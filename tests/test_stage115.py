@@ -378,7 +378,7 @@ def test_title_enter_goes_to_text(browser, base_url, size):
 # ----- Тема: выбор — в «⋯» вкладки «Текст» -----
 
 def look(pg):
-    return pg.evaluate("[document.documentElement.dataset.theme, document.body.classList.contains('light')]")
+    return pg.evaluate("[document.documentElement.dataset.theme, getComputedStyle(document.body).colorScheme !== 'dark' && getComputedStyle(document.body).backgroundColor !== 'rgb(14, 14, 14)']")
 
 
 @SIZES

@@ -134,6 +134,7 @@ function verPreview(v){
     h('div', { class:'ver-title' + (m.title ? '' : ' empty'), text:m.title || 'Без названия' }),
     h('div', { class:'ver-meta', text:[fmtDay(m.date), preacherName(m)].filter(Boolean).join(' · ') || ' ' }));
   let n = 0, sp = 0;
+  if (leadText(s)) out.append(h('div', { class:'ver-speech', text:plain(leadText(s)).trim() }));
   s.blocks.forEach(b => {
     const T = TYPES[b.type]; if (!T) return;
     if (b.type === 'note'){ if ((b.text || '').trim()) out.append(h('div', { class:'ver-note-op' }, h('b', { text:'Оператору: ' }), b.text.trim())); return; }
@@ -145,7 +146,7 @@ function verPreview(v){
     if (sp2) card.append(h('div', { class:'ver-speech', text:sp2 }));
     out.append(card);
   });
-  if (!s.blocks.length) out.append(h('p', { class:'hint', text:'В этой копии нет ни одного слайда' }));
+  if (!docFull(s)) out.append(h('p', { class:'hint', text:'В этой копии нет ни одного слайда' }));
   return out;
 }
 

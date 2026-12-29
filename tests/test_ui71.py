@@ -136,23 +136,6 @@ def test_film_drag_reorders(browser, base_url):
     ctx.close()
 
 
-def test_insert_between_slides(browser, base_url):
-    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": three_slides()})
-    page.wait_for_selector(".scard")
-    open_sermon(page, "s1")
-    start_edit(page)
-    page.locator(".film .film-gap[data-at='1']").hover()
-    page.locator(".film .film-gap[data-at='1'] .film-ins").click()
-    assert page.inner_text(".overlay.open .sheet-title") == "Слайд 2"   # номер, который получит слайд (этап 9.8)
-    page.locator(".overlay.open .type.t-quote").click()
-    assert page.evaluate("state.blocks.map(b => b.type)") == ["splash", "quote", "thesis", "thesis"]
-    # плашка «+ Добавить» после последнего слайда — в конец (этап 9.8)
-    page.locator(".film-end .film-ins").click()
-    page.locator(".overlay.open .type.t-image").click()
-    assert page.evaluate("state.blocks[state.blocks.length - 1].type") == "image"
-    ctx.close()
-
-
 def test_side_panel_without_move_and_todo(browser, base_url):
     ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": three_slides()})
     page.wait_for_selector(".scard")

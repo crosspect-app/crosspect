@@ -168,13 +168,6 @@ def test_note_has_no_null_under_plate(page, sermon):
     assert "null" not in page.inner_text(".stage")
 
 
-def test_add_plate_and_plus_say_add(page, sermon):
-    open_sermon(page, sermon)
-    plate = page.locator(".film-end .film-plate")
-    assert plate.inner_text().strip() == "Добавить"
-    assert page.evaluate("[...document.querySelectorAll('.film .film-ins')].every(b => b.title === 'Добавить')")
-
-
 def test_done_button_readable_in_text_view(page, sermon):
     open_sermon(page, sermon)
     page.evaluate("setView('text')")

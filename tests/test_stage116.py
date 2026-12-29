@@ -199,12 +199,12 @@ def test_notes_stay_between_paragraphs(browser, base_url):
     done(ctx, pg)
 
 
-def test_text_above_the_first_slide_gets_a_splash(browser, base_url):
+def test_text_above_the_first_slide_stays_there(browser, base_url):
+    """Пустой конспект — одна строка; текст без слайда лежит в settings.lead, заставка сама не появляется (29.12)."""
     ctx, pg = opened(browser, base_url, sermon(id="empty"))
-    assert kinds(pg) == ["splash", "text"] and pg.evaluate("state.blocks.length") == 0
+    assert kinds(pg) == ["text"] and pg.evaluate("state.blocks.length") == 0
     pg.keyboard.type("Начало")   # курсор уже в строке: писать можно сразу
-    b = pg.evaluate("state.blocks")
-    assert [(x["type"], x["speech"]) for x in b] == [("splash", "Начало")] and pg.evaluate(SHEET) == ""
+    assert pg.evaluate("[state.blocks.length, state.settings.lead]") == [0, "Начало"] and pg.evaluate(SHEET) == ""
     done(ctx, pg)
 
 
@@ -630,7 +630,7 @@ def test_rare_actions_are_in_the_menu(browser, base_url):
     pg.keyboard.press("Escape")
     pg.locator(".hd-more").click()
     pg.locator(".menu .theme-g button", has_text="Тёмная").click()
-    assert pg.evaluate("[document.documentElement.dataset.theme, localStorage.getItem('ol-theme'), document.body.classList.contains('light')]") == ["dark", "dark", False]
+    assert pg.evaluate("[document.documentElement.dataset.theme, localStorage.getItem('ol-theme'), getComputedStyle(document.body).colorScheme !== 'dark' && getComputedStyle(document.body).backgroundColor !== 'rgb(14, 14, 14)']") == ["dark", "dark", False]
     done(ctx, pg)
 
 

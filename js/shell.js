@@ -2,7 +2,7 @@
 
 /* ========= Каркас страницы =========
    Шапка (`topbar`) и тело (`mainEl`) перерисовываются в app.js; здесь — то, что создаётся один раз:
-   меню «⋯», окно «Что добавить?», окно настроек, панель оформления, всплывающие сообщения. */
+   меню «⋯», окно настроек, панель оформления, всплывающие сообщения. */
 const app = $('#app');
 const topbar = h('header', { class:'topbar' });
 const mainEl = h('main', { class:'app-main', id:'main' });
@@ -14,8 +14,8 @@ const menuEl = h('div', { class:'menu', id:'menu' });
    новый конспект делает кнопка на списке, копии базы — ночной бэкап */
 function fillMenu(){
   menuEl.innerHTML = '';
-  if (!cloudOn() || screen === 'pick'){   // экран входа и экран выбора: из меню — только выйти
-    if (cloud.user) menuEl.append(h('div', { class:'menu-who', text:cloud.user.email }), menuItem('back', 'Выйти', () => cloudSignOut()));
+  if (!cloudOn() || screen === 'pick'){   // экран входа и экран выбора: из меню — тема и выйти
+    if (cloud.user) menuEl.append(themeItems(), h('div', { class:'menu-sep' }), h('div', { class:'menu-who', text:cloud.user.email }), menuItem('back', 'Выйти', () => cloudSignOut()));
     return;
   }
   if (screen === 'sermon' && state && histOn() && slidesOn()) menuEl.append(   // этап 10.1.1: ↶ ↷ в шапке на телефоне нет — они здесь (на компьютере пункты скрыты, css .only-sm)
@@ -36,7 +36,7 @@ function fillMenu(){
     h('div', { class:'menu-sep' }),
     isSpeaker() ? '' : menuItem('save', 'Экспорт', () => openExport()),   // проповеднику — PDF в «Поделиться»
     menuItem('share', 'Поделиться', () => openShare(), '', 'only-sm'));   // на компьютере — кнопка в шапке
-  if (screen === 'sermon') menuEl.append(h('div', { class:'menu-sep' }), themeItems());   // светлая и тёмная — у конспекта
+  menuEl.append(h('div', { class:'menu-sep' }), themeItems());   // одна на всю программу (theme.js)
   const slidesItem = canEditSlidesCfg() && !onPhone(), textItem = txOn();
   if (slidesItem || textItem) menuEl.append(h('div', { class:'menu-sep' }));
   if (slidesItem) menuEl.append(menuItem('frame', 'Настройки слайдов', () => openSlidesCfg()));   // общие для пространства: админ и редактор
@@ -46,19 +46,6 @@ function fillMenu(){
   menuEl.append(h('div', { class:'menu-sep' }), h('div', { class:'menu-who', text:cloud.user.email }), menuItem('back', 'Выйти', () => cloudSignOut()));
 }
 
-/* выбор типа слайда: плитки парами одинакового размера, порядок — как в TYPES */
-const typesGrid = h('div', { class:'types' });
-Object.keys(TYPES).forEach(t => {
-  const T = TYPES[t];
-  typesGrid.append(h('button', { type:'button', class:'type t-' + t, style:'--tc:var(--c-' + t + ')', onclick:() => addBlock(t, sheetAt) },
-    h('span', { class:'type-ic' }, ic(T.icon)),
-    h('span', null, h('div', { class:'type-name', text:T.label }), h('div', { class:'type-desc', text:T.desc }))));
-});
-const sheetTitle = h('div', { class:'sheet-title', text:'Что добавить?' });
-const sheetOverlay = h('div', { class:'overlay', onclick:e => { if (e.target === sheetOverlay) closeSheet(); } },
-  h('div', { class:'sheet', role:'dialog', 'aria-label':'Новый блок' },
-    h('div', { class:'sheet-head' }, sheetTitle, iconBtn('close', 'Закрыть', () => closeSheet())),
-    typesGrid));
 const settingsOverlay = h('div', { class:'overlay', onclick:e => { if (e.target === settingsOverlay) closeSettings(); } });
 
 const toastBox = h('div', { class:'toasts', 'aria-live':'polite' });   // стопка уведомлений (misc.js, toast)
@@ -68,5 +55,5 @@ app.append(topbar, mainEl);
    Раньше там стояло 57px, страница выходила на пару пикселей длиннее окна, и появлялась полоса прокрутки (25.12) */
 const hdSync = () => { const v = topbar.getBoundingClientRect().height; if (v) document.documentElement.style.setProperty('--hd', v + 'px'); };   // 0 — шапка скрыта (заставка)
 if (window.ResizeObserver) new ResizeObserver(hdSync).observe(topbar, { box:'border-box' });
-document.body.append(sheetOverlay, settingsOverlay, toastBox);
+document.body.append(settingsOverlay, toastBox);
 try { document.execCommand('styleWithCSS', false, false); } catch(e){}

@@ -53,18 +53,10 @@ function slidesPick(){
 }
 function markFilm(){ filmEl.querySelectorAll('.st').forEach(x => x.classList.toggle('on', x.dataset.id === selId)); }
 
-function emptyState(){
+function emptyState(){   // узкое окно, вкладка «Слайды»: слайды добавляют на листе
   return h('div', { class:'home' }, h('div', { class:'empty' },
-    h('div', { class:'empty-title', text:'Соберите конспект из слайдов' }),
-    h('ol', null,
-      h('li', null, 'Добавляйте слайды по ходу проповеди: места Писания, тезисы, цитаты, картинки.'),
-      h('li', null, 'У каждого слайда есть «Текст к слайду»: что вы говорите, пока он на экране. На экран этот текст не выводится, его видит оператор.'),
-      h('li', null, 'Если какое-то время говорите без слайда, добавьте «Заставку проповеди»: на экране будет название проповеди.'),
-      h('li', null, '«Заметка оператору» — просьба к оператору: запустить видео, включить музыку.'),
-      h('li', null, cloudOn() ? 'Правки сами уходят в облако церкви, их видят редакторы. Закончили — нажмите «Сохранить».' : 'Готово? Нажмите «Сохранить» и отправьте получившийся файл.')),
-    readOnly() ? null : h('div', { class:'chips' },
-      h('button', { type:'button', class:'btn primary', onclick:() => addBlock('splash', 0) }, ic('plus'), 'Добавить заставку'),
-      h('button', { type:'button', class:'btn', onclick:() => openSheet(0) }, ic('plus'), 'Другой слайд'))));
+    h('div', { class:'empty-title', text:'Слайдов пока нет' }),
+    h('div', { class:'chips' }, h('button', { type:'button', class:'btn primary', onclick:() => setView('text') }, 'Открыть «Текст»'))));
 }
 
 /* ----- Что показывать вместо слайда у «Картинки» без картинки ----- */
@@ -230,7 +222,7 @@ function syncFilm(){
   const nums = slideNums();
   if (filmOnlyTodo && !units().some(todoOn)) filmOnlyTodo = false;   // отмеченных не осталось: показываем всё
   const head = filmEl.querySelector(':scope > .film-head');
-  const arrange = canArrange(), ro = readOnly();
+  const arrange = canArrange();
   filmEl.classList.toggle('arrange', arrange);
   const old = new Map();
   filmEl.querySelectorAll(':scope > .st-box').forEach(x => old.set(x.dataset.box, x));
@@ -243,20 +235,10 @@ function syncFilm(){
     if (box && box.classList.contains('pgroup') !== grp){ gap = box._gap; old.delete(b.id); box.remove(); box = null; }   // отрывок стал одним слайдом или наоборот — новый узел
     if (box){ old.delete(b.id); if (grp) syncGroup(box, b, nums); else updateItem(box, b, nums[b.id]); }
     else { box = grp ? filmGroup(b) : filmItem(b, nums[b.id]); if (gap) box._gap = gap; if (grp) syncGroup(box, b, nums); }
-    if (arrange){ const g = box._gap || (box._gap = filmGap()); g.dataset.at = String(i); g.classList.toggle('first', !want.length); want.push(g); }   // «+» между слайдами и перед первым: вставить сюда; виден при наведении (этап 9.8)
+    if (arrange){ const g = box._gap || (box._gap = filmGap()); g.dataset.at = String(i); g.classList.toggle('first', !want.length); want.push(g); }   // промежутки: при перетаскивании — куда встанет слайд
     want.push(box);
   });
-  if (!ro){
-    // после последнего слайда — пунктирная плашка размером с миниатюру (этап 9.8; только в правке): видна всегда
-    let add = filmEl.querySelector(':scope > .film-end');
-    if (!add){
-      add = h('div', { class:'film-end' });
-      add.append(h('button', { type:'button', class:'film-ins film-plate', title:'Добавить', onclick:() => openSheet(state.blocks.length) }, ic('plus'), 'Добавить'));
-    }
-    add.dataset.at = String(state.blocks.length);
-    want.push(add);
-  }
-  // расставить по порядку: узлы, что уже стоят на месте, не трогаем; лишнее (удалённые слайды, «+» в просмотре) — убрать
+  // расставить по порядку: узлы, что уже стоят на месте, не трогаем; лишнее (удалённые слайды, промежутки в просмотре) — убрать
   const focus = filmEl.contains(document.activeElement) ? document.activeElement : null;
   let ref = head.nextSibling;
   want.forEach(n => { if (n === ref) ref = ref.nextSibling; else filmEl.insertBefore(n, ref); });
@@ -271,13 +253,9 @@ function syncFilm(){
   });
   updateStatus();
 }
-/* Переставлять и вставлять можно, когда проповедь правится и в ленте видны все слайды */
+/* Переставлять можно, когда проповедь правится и в ленте видны все слайды */
 const canArrange = () => !readOnly() && !filmOnlyTodo;
-function filmGap(){
-  const g = h('div', { class:'film-gap' });
-  g.append(h('button', { type:'button', class:'film-ins', title:'Добавить', 'aria-label':'Добавить', onclick:() => openSheet(+g.dataset.at) }, ic('plus')));
-  return g;
-}
+const filmGap = () => h('div', { class:'film-gap' });
 
 /* Выбранный слайд целиком в видимой части ленты. Положение берём по раскладке (offsetTop), а не по экрану:
    во время плавного переезда миниатюры сдвинуты. o.center — ближе к середине (переход из «Текста»), o.with — второй слайд,

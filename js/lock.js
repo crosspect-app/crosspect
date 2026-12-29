@@ -506,7 +506,7 @@ function roBlock(){
    («Редактировать», «Забрать правку», «Сделать копию») и строка рядом, если там написано, почему править нельзя.
    Поверх открыто окно (шапку не видно) — прежняя подсказка внизу */
 function roHint(){
-  if (screen === 'sermon' && !settingsOverlay.classList.contains('open') && !sheetOverlay.classList.contains('open')){ nudgeHead(); return; }
+  if (screen === 'sermon' && !settingsOverlay.classList.contains('open')){ nudgeHead(); return; }
   if (Date.now() - ed.hintAt < 1500) return;
   ed.hintAt = Date.now();
   if (authorWaits()){ toast(atEditorMsg()); return; }

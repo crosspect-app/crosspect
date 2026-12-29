@@ -25,14 +25,12 @@
 .cols.tri .st-ic{display:block;flex:none;width:16px;height:16px;color:var(--muted)}.st-ic svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .cols.tri .st-acts .icon-btn{color:var(--muted)}
 .cols.tri .ph-thumb{background:#1b1a18;color:#a39a8e;border-color:#3a3631}
-.cols.tri .film-end .film-ins.film-plate{color:var(--muted);border-color:var(--sep)}
 /* списком */
-.film.list .st-thumb,.film.list .film-plate .ic+*{display:none}
+.film.list .st-thumb{display:none}
 .film.list .st{padding:0 8px}.film.list .st-cap{height:38px}
 .film.list .st-cap .st-n{flex-basis:20px}
 .film.list .st-acts{bottom:7px;right:4px}
-.film.list .film-gap{height:4px}.film.list .film-gap .film-ins{z-index:4}
-.film.list .film-end .film-ins.film-plate{aspect-ratio:auto;height:38px}
+.film.list .film-gap{height:4px}
 .film.list .st.todo .st-n{color:var(--todo)}
 .film.list .st.t-note .st-cap .st-name{font-style:normal}
 /* скрыта */
@@ -95,10 +93,10 @@ html[data-theme=dark] .ub,html[data-theme=dark] .ub-card{box-shadow:0 0 0 1px va
 .sk-tri{display:grid;grid-template-columns:200px minmax(0,1fr) minmax(0,1.1fr);gap:28px;padding:32px 24px}.sk-tri>div{display:flex;flex-direction:column;gap:16px}.sk-tri .sk-img{aspect-ratio:16/9;border-radius:10px}
 
 /* ----- вкладка «Слайды» узкого окна в светлой теме: лента там внутри .sv ----- */
-body.light .sv .film{--c-scripture:#a87f00}
-body.light .sv .st.on{background:#fff0b3;box-shadow:0 0 0 2px #d9a800}body.light .sv .st.on .st-n{color:var(--text)}
-body.light.ro .sv .st.on{background:var(--surface-2);box-shadow:0 0 0 2px #8f8a80}
-body.light .sv .st-pn{color:#ffde59}
-body.light :is(.pic-tab,.ph-tab).on{color:var(--text);background:#fff0b3}
+html[data-theme=light] .sv .film{--c-scripture:#a87f00}
+html[data-theme=light] .sv .st.on{background:#fff0b3;box-shadow:0 0 0 2px #d9a800}html[data-theme=light] .sv .st.on .st-n{color:var(--text)}
+html[data-theme=light] body.ro .sv .st.on{background:var(--surface-2);box-shadow:0 0 0 2px #8f8a80}
+html[data-theme=light] .sv .st-pn{color:#ffde59}
+html[data-theme=light] :is(.pic-tab,.ph-tab).on{color:var(--text);background:#fff0b3}
 .stage-say{font-size:12px;color:var(--muted);text-align:center;margin-top:-6px}
 .cols.tri .im .fnm{display:none}   /* надписи «Картинки» видны на самом слайде */

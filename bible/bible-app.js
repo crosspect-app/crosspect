@@ -207,6 +207,7 @@ function userMenu(){
       h('div', { class:'umenu-mail', text:(AUTH.user || {}).email || '' }),
       h('a', { class:'umenu-item', role:'menuitem', href:'../#list' }, 'Конспекты'),
       h('button', { type:'button', class:'umenu-item', role:'menuitem', onclick:() => openSheet('src') }, 'Источники'),
+      themeItems(),
       h('button', { type:'button', class:'umenu-item', role:'menuitem', onclick:() => { BV.menu = false; signOut(); } }, 'Выйти')));
 }
 

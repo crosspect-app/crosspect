@@ -222,7 +222,7 @@ function canEditCloud(d){
 const authorWaits = d => cloudOn() && isWriter() && ownSermon(d) && atEditor(d || state);
 /* Почему автор не правит свой конспект: «У редактора» или «Готова» (этап 9.7) */
 const atEditorMsg = d => statusKey((d || state || {}).cloudStatus) === 'ready' ? 'Конспект уже готов: если нужны правки, напишите редактору' : 'Конспект у редактора: если нужны правки, напишите ему';
-const isUnsaved = d => d.updatedAt > (d.savedAt || 0) && (d.blocks.length > 0 || !!d.meta.title);
+const isUnsaved = d => d.updatedAt > (d.savedAt || 0) && (docFull(d) || !!d.meta.title);
 
 /* ----- Сохранение ----- */
 /* Проповедь сохраняется в облако сама (lock.js): Ctrl+S и кнопка — «сохранить сейчас» */

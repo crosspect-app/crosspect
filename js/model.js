@@ -54,6 +54,9 @@ function normTextBox(t){
   if (w < 0.03 || hh < 0.03 || x < 0 || y < 0 || x + w > 1.0001 || y + hh > 1.0001) return null;
   return { x, y, w, h:hh, ha:TB_HA.includes(t.ha) ? t.ha : 'center', va:TB_VA.includes(t.va) ? t.va : 'center' };
 }
+/* Текст до первого слайда (state.settings.lead, HTML) и «в конспекте что-то есть»: слайды, заметки или этот текст */
+const leadText = s => (s && s.settings && s.settings.lead) || '';
+const docFull = s => s.blocks.length > 0 || !!leadText(s);
 /* Режим заставки (этапы 9.5, 10.9.1.1, 10.9.2.1): один на все заставки проповеди, state.settings.splashMode.
    Нет значения — «Обычная»; 'bg' — «Свой фон»: картинка вместо стандартного фона, название, автор и дата поверх, затемнение splashDim;
    'full' — «Картинка целиком» (бывшая «Своя заставка»): без картинки — серая заглушка, в архив JPEG не идёт; с картинкой (state.settings.customSplashImage
@@ -318,6 +321,7 @@ function normalize(d){
   if (typeof dm.format === 'string' && dm.format) s.meta.format = dm.format.slice(0, 64);
   s.settings = {};   // лимиты и размер Писания теперь общие (настройки слайдов пространства); у проповеди — перевод и размер заставки
   if (d.settings && typeof d.settings.lang === 'string') s.settings.lang = d.settings.lang;
+  { const l = d.settings && d.settings.lead ? sanitize(d.settings.lead) : ''; if (plain(l).trim()) s.settings.lead = l; }   // текст до первого слайда (29.12): под слайдом ему лежать негде, а заставка в начале больше не обязательна
   // размер названия на заставках (−/+), один на всю проповедь (этап 7.2), в % от размера из настроек слайдов
   if (d.settings && isFinite(+d.settings.splash) && +d.settings.splash > 0) s.settings.splash = Math.round(+d.settings.splash);
   // этап 9.5: режим заставки и нижняя строка — одни на все заставки проповеди (раньше «своя» стояла у отдельной заставки).

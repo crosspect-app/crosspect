@@ -109,7 +109,7 @@ document.addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
   const k = e.key.toLowerCase(), isUndo = (k === 'z' || e.code === 'KeyZ') && !e.shiftKey, isRedo = k === 'y' || e.code === 'KeyY' || ((k === 'z' || e.code === 'KeyZ') && e.shiftKey);
   if (!isUndo && !isRedo) return;
-  if (settingsOverlay.classList.contains('open') || sheetOverlay.classList.contains('open')) return;   // в окнах — как обычно в браузере
+  if (settingsOverlay.classList.contains('open')) return;   // в окнах — как обычно в браузере
   const a = document.activeElement, field = a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName));
   if (field && !(txOn() && a.closest('.paper'))){   // на листе «Текста» история всегда наша
     let native = false;

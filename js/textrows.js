@@ -137,13 +137,10 @@ function txDerive(old){
     tail.forEach(x => out.push(x.r));
   };
   const bs = state.blocks;
-  if (!bs.length){   // пустой конспект: заставка и строка под ней — только на листе, в документ они попадут вместе с первым текстом
-    const s = old.find(r => r.type === 'splash') || olRow('splash');
-    if (old.length > 1 && old[0] === s && old.slice(1).every(txIsText)) return old;
-    return [s, olRow('text')];
-  }
-  const lead = []; while (bs[lead.length] && !TYPES[bs[lead.length].type].slide) lead.push({ b:bs[lead.length], n:0 });   // заметки до первого слайда
-  if (lead.length || prev.has('')) unit('', '', lead, false);
+  const L = leadText(state), Ln = txParas(L).length, lead = [];
+  if (!bs.length && !L) return old.length && old.every(r => txIsText(r) && !val(r).text.trim()) ? old : [olRow('text')];   // пустой конспект: одна строка, она только на листе
+  while (bs[lead.length] && !TYPES[bs[lead.length].type].slide){ const b = bs[lead.length], at = b.at; lead.push({ b, n:at && at.s === '' ? Math.min(+at.n || 0, Ln) : Ln }); }   // заметки до первого слайда
+  if (lead.length || L || prev.has('')) unit('', L, lead, false);
   for (let i = lead.length; i < bs.length; i++){
     const b = bs[i];
     if (!TYPES[b.type].slide){ out.push(keep(txRow(b, b))); continue; }
@@ -164,45 +161,37 @@ function txDerive(old){
    Возвращает { dirty — документ изменился, re — лист надо собрать заново: строки встали не так, как их покажут блоки } */
 function txApply(rows){
   const B = new Map(state.blocks.map(b => [b.id, b])), was = new Map(TX_ROWS.rows.map(r => [r.id, r])), items = [], byB = new Map(), out = { dirty:false, re:false };
-  const real = rows.filter(r => !txIsText(r)).length > 1 || rows.some(r => !txIsText(r) && r.type !== 'splash') || rows.some(r => txIsText(r) && r.text && r.text.trim());
-  let cur = null, structure = '';
+  const lead = { list:[], notes:[] };   // текст и заметки до первого слайда
+  let cur = lead, structure = '';
   const box = (b, k) => { let x = byB.get(b); if (!x){ x = { b, units:[] }; byB.set(b, x); items.push(x); } return x.units[k] || (x.units[k] = { k, list:[], notes:[] }); };
   rows.forEach(r => {
     if (txIsText(r)){
-      const t = r.type === 'text' ? r : { text:'', m:'' };
-      if (!cur){
-        if (!t.text.trim()) return;
-        cur = box(Object.assign(newBlock('splash')), 0); out.re = true;   // текст, над которым слайда нет: без слайда ему негде лежать
-      }
-      cur.list.push(t);
+      cur.list.push(r.type === 'text' ? r : { text:'', m:'' });
       return;
     }
     let b = B.get(srcId(r.id)); const isNew = !b;
-    if (isNew && r.type === 'splash' && !state.blocks.length && !real) return;
     if (isNew) b = txNew(r);
     structure += '|' + r.id;
     if (txIsMark(r)){
       if (isNew || was.get(r.id) !== r) txWrite(b, r, out);
-      if (cur) cur.notes.push({ b, n:cur.list.length }); else items.push({ b });
+      cur.notes.push({ b, n:cur.list.length });
       return;
     }
     if (isNew ? !r.seed : was.get(r.id) !== r && !r.k) txWrite(b, r, out);   // место, перевод и стихи — у первой части отрывка
     cur = box(b, +r.k || 0);
   });
-  const next = [];
+  const next = [], putNote = (q, at) => { if (canon(at) !== canon(q.b.at || null)){ if (at) q.b.at = at; else delete q.b.at; out.dirty = true; } next.push(q.b); };
+  { const l = txSpeech(lead.list), len = txParas(l).length;
+    if (l !== txSpeech(txParas(leadText(state)))){ if (l) state.settings.lead = l; else delete state.settings.lead; out.dirty = true; }
+    lead.notes.forEach(q => putNote(q, q.n >= len ? null : { s:'', n:q.n })); }
   items.forEach(x => {
     next.push(x.b);
-    if (!x.units) return;
     const us = unitsOf(x.b);
     us.forEach((u, k) => {
       const z = x.units[k] || { list:[], notes:[] }, html = txSpeech(z.list);
       if (html !== txSpeech(txParas(u.speech))){ u.speech = html; out.dirty = true; }
       const len = txParas(html).length;
-      z.notes.forEach(q => {
-        const at = k === us.length - 1 && q.n >= len ? null : { s:u.id, n:Math.min(q.n, len) };
-        if (canon(at) !== canon(q.b.at || null)){ if (at) q.b.at = at; else delete q.b.at; out.dirty = true; }
-        next.push(q.b);
-      });
+      z.notes.forEach(q => putNote(q, k === us.length - 1 && q.n >= len ? null : { s:u.id, n:Math.min(q.n, len) }));
     });
     if (x.units.length > us.length) x.units.slice(us.length).forEach(z => { if (z) z.notes.forEach(q => next.push(q.b)); });
   });

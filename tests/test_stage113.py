@@ -159,7 +159,7 @@ def test_enter_backspace_delete(browser, base_url, size):
     assert lines(pg) == ["", "Первая строкаВторая"] and caret(pg) == [1, 0]
     pg.keyboard.press("Enter")   # из пустой вторую пустую не делаем
     assert len(rows(pg)) == 3
-    pg.keyboard.press("Backspace")   # под первой заставкой: она остаётся
+    pg.keyboard.press("Backspace")
     assert kinds(pg)[0] == "splash"
     dom_ok(pg)
     done(ctx, pg)
@@ -252,9 +252,9 @@ def test_selection_through_rows(browser, base_url, size):
     pg.keyboard.type("А")
     assert lines(pg) == ["Первая строка", "Атья"]
     put(pg, 1, 0)
-    pg.keyboard.press("Control+a")   # всё сразу: остаются первая заставка и пустая строка
+    pg.keyboard.press("Control+a")   # всё сразу: остаётся пустая строка
     pg.keyboard.press("Backspace")
-    assert kinds(pg) == ["splash", "text"] and lines(pg) == [""]
+    assert kinds(pg) == ["text"] and lines(pg) == [""]
     pg.keyboard.type("Заново")
     assert lines(pg) == ["Заново"] and pg.evaluate("OL_EDITOR.doc().title") == "Сеятель и почва"
     dom_ok(pg)

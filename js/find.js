@@ -13,6 +13,7 @@ function findFields(b){
   const html = (key, label, get, set) => f.push({ key, label, html:true, get, set });
   const text = (key, label, get, set) => f.push({ key, label, html:false, get, set });
   switch (b.type){
+    case 'lead': html('lead', 'Текст к слайду', () => leadText(state), v => { if (plain(v).trim()) state.settings.lead = v; else delete state.settings.lead; }); break;
     case 'scripture':
       (b.items || []).forEach((it, pi) => {
         if (it.kind === 'text') html(b.id + ':' + pi + ':t', 'Текст на слайде', () => it.html || '', v => { it.html = v; });
@@ -61,7 +62,7 @@ const ordLess = (a, b) => { for (let i = 0; i < a.length; i++){ if (a[i] !== b[i
 function findAll(){
   const re = findRe(), out = [];
   if (!re || !state) return out;
-  state.blocks.forEach((b, bi) => findFields(b).forEach((fd, fi) => {
+  [{ id:'', type:'lead' }].concat(state.blocks).forEach((b, bi) => findFields(b).forEach((fd, fi) => {
     let n = 0;
     const scan = (str, ni) => { re.lastIndex = 0; let m; while ((m = re.exec(str))){ out.push({ id:b.id, fd, bi, fi, ni, n:n++, at:m.index, len:m[0].length, ord:[bi, fi, ni, m.index] }); if (!m[0].length) re.lastIndex++; } };
     if (fd.html) findTextNodes(findParse(fd.get()).content).forEach((tn, ni) => scan(tn.nodeValue, ni));
@@ -101,11 +102,11 @@ function findShow(hit){
 }
 /* То же место на листе: номер совпадения среди совпадений этого слайда — в его строке или в тексте под ней */
 function findSheet(hit){
-  const say = h => h.fd.label === 'Текст к слайду', node = OL_EDITOR.node(hit.id); if (!node) return;
+  const say = h => h.fd.label === 'Текст к слайду', node = hit.id ? OL_EDITOR.node(hit.id) : null; if (hit.id && !node) return;
   const k = FIND.hits.filter(h => h.id === hit.id && say(h) === say(hit) && ordLess(h.ord, hit.ord)).length, box = [];
   const own = n => n && srcId(n.dataset.id) === hit.id;
   if (!say(hit)) for (let n = node; own(n); n = n.nextElementSibling) box.push(n);
-  else for (let n = node.nextElementSibling; n && (own(n) || n.classList.contains('t') || n.classList.contains('nt')); n = n.nextElementSibling) if (n.classList.contains('t')) box.push(n);
+  else for (let n = node ? node.nextElementSibling : TX.scr.querySelector('.rows > .ln'); n && (own(n) || n.classList.contains('t') || n.classList.contains('nt')); n = n.nextElementSibling) if (n.classList.contains('t')) box.push(n);
   const re = findRe(); let i = 0;
   for (const n of box) for (const tn of findTextNodes(n)){
     re.lastIndex = 0; let m;
@@ -123,7 +124,7 @@ function findGo(i){
   if (!n){ FIND.cur = -1; findPaint(); return; }
   FIND.cur = ((i % n) + n) % n;
   const hit = FIND.hits[FIND.cur];
-  if (hit.id !== selId) selectBlock(hit.id);
+  if (hit.id && hit.id !== selId) selectBlock(hit.id);
   findPaint();
   requestAnimationFrame(() => findShow(hit));
 }
@@ -175,7 +176,7 @@ function findReplaceAll(){
 }
 
 /* ----- Строка поиска ----- */
-const findAvail = () => screen === 'sermon' && inSlides() && !!state && state.blocks.length > 0;
+const findAvail = () => screen === 'sermon' && inSlides() && !!state && docFull(state);
 function findBuild(){
   const q = h('input', { class:'input fb-q', type:'search', placeholder:'Найти в конспекте', 'aria-label':'Найти', autocomplete:'off', spellcheck:'false', value:FIND.q });
   const rep = h('input', { class:'input fb-r', placeholder:'Заменить на', 'aria-label':'Заменить на', autocomplete:'off', spellcheck:'false', value:FIND.rep });
@@ -214,7 +215,7 @@ function findClose(){
 }
 document.addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (e.key || '').toLowerCase() !== 'f') return;
-  if (settingsOverlay.classList.contains('open') || sheetOverlay.classList.contains('open')) return;
+  if (settingsOverlay.classList.contains('open')) return;
   if (!findAvail()) return;   // «Текст», главная и другие экраны — поиск браузера
   e.preventDefault();
   findOpen();

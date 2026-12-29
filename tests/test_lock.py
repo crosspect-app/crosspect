@@ -51,7 +51,6 @@ def test_opens_read_only_and_edit_takes_lock(browser, base_url):
     assert page.evaluate("readOnly()")
     off = "[...document.querySelectorAll('.side .under button')].map(b => b.disabled || !!b.closest('[inert]'))"   # меню под слайдом (этап 11.9)
     assert page.evaluate(off) and all(page.evaluate(off))
-    assert not page.locator(".film-end").count()
     assert "null" not in page.inner_text("#film-count")
     # правка в просмотре не проходит: без сообщения внизу, подсвечивается «Редактировать» (этап 9.8)
     page.evaluate("state.meta.title = 'Тайком'; change()")
@@ -63,7 +62,6 @@ def test_opens_read_only_and_edit_takes_lock(browser, base_url):
     assert lock["email"] == "admin@x.pl" and lock["name"] == "Админ"
     assert page.get_by_role("button", name="Сохранить", exact=True).is_visible()
     assert not all(page.evaluate(off))
-    assert page.locator(".film-end").count() == 1
     assert not page.errors, page.errors
     ctx.close()
 

@@ -111,7 +111,7 @@ def test_translation_footer_starts_with_dot(page):
 
 # ---------- названия, окно добавления, пустой JPEG ----------
 
-def test_splash_name_and_add_sheet(page):
+def test_splash_name(page):
     start_blank(page)
     page.evaluate("state.meta.title = 'Вера, которая действует и побеждает мир'; addBlock('splash', 0)")
     assert page.evaluate("slideName(state.blocks[0], 1)") == "[1] Заставка Вера, которая действует и"
@@ -119,22 +119,6 @@ def test_splash_name_and_add_sheet(page):
     page.evaluate("state.meta.title = 'Сила'; change()")
     assert page.evaluate("slideName(state.blocks[0], 1)") == "[1] Заставка Сила"
     assert '"' not in page.evaluate("slideName(state.blocks[0], 1)") and "«" not in page.evaluate("slideName(state.blocks[0], 1)")
-    # окно добавления: заголовок — номер, который получит слайд (этап 9.8); плитки парами
-    page.evaluate("openSheet(0)")
-    assert page.inner_text(".overlay.open .sheet-title") == "Слайд 1"
-    page.evaluate("closeSheet(); openSheet(1)")
-    assert page.inner_text(".overlay.open .sheet-title") == "Слайд 2"
-    page.evaluate("addBlock('thesis', 1); addBlock('quote', 2); openSheet(2)")
-    assert page.inner_text(".overlay.open .sheet-title") == "Слайд 3"
-    names = page.evaluate("[...document.querySelectorAll('.overlay.open .type .type-name')].map(x => x.textContent)")
-    assert names == ["Заставка проповеди", "Место Писания", "Тезис", "Цитата", "Картинка", "Видео", "Заметка оператору"]
-    widths = page.evaluate("[...document.querySelectorAll('.overlay.open .type')].map(x => Math.round(x.getBoundingClientRect().width))")
-    assert len(set(widths)) == 1, widths   # все плитки одной ширины
-    descs = page.inner_text(".overlay.open .types")
-    assert "Одно или несколько мест Писания, а также дополнительный текст" in descs
-    assert "Мысль, пункт плана, пояснение слова или понятия, список" in descs
-    page.evaluate("closeSheet(); selectBlock(state.blocks[0].id)")
-    assert "заставка проповеди" in page.inner_text(".stage-bar").lower()
 
 
 def test_blank_jpeg_for_image_without_picture(page):

@@ -141,13 +141,13 @@ const ICONS = {
 /* Порядок здесь = порядок в окне «Что добавить?»: плитки парами (заставка — Писание, тезис — цитата, картинка — видео, заметка).
    slide — слайд с номером; видео и заметка — не слайды: стоят между абзацами «Текста к слайду» */
 const TYPES = {
-  splash:    { label:'Заставка проповеди', icon:'cover', slide:true, desc:'Название проповеди на экране, пока вы говорите без слайда' },
-  scripture: { label:'Место Писания', icon:'book', slide:true, desc:'Одно или несколько мест Писания, а также дополнительный текст' },
-  thesis:    { label:'Тезис', icon:'thesis', slide:true, desc:'Мысль, пункт плана, пояснение слова или понятия, список' },
-  quote:     { label:'Цитата', icon:'quote', slide:true, desc:'Текст, автор и подпись' },
-  image:     { label:'Картинка', icon:'image', slide:true, desc:'Найти по описанию или прислать файл' },
-  video:     { label:'Видео', icon:'video', slide:false, desc:'Ссылка и комментарий' },
-  note:      { label:'Заметка оператору', icon:'note', slide:false, desc:'Что сделать: запустить видео, включить музыку…' }
+  splash:    { label:'Заставка проповеди', icon:'cover', slide:true },
+  scripture: { label:'Место Писания', icon:'book', slide:true },
+  thesis:    { label:'Тезис', icon:'thesis', slide:true },
+  quote:     { label:'Цитата', icon:'quote', slide:true },
+  image:     { label:'Картинка', icon:'image', slide:true },
+  video:     { label:'Видео', icon:'video', slide:false },
+  note:      { label:'Заметка оператору', icon:'note', slide:false }
 };
 /* Типы, у которых в редакторе есть предпросмотр слайда и которые форма сама собирает в JPEG (и в «Скачать все слайды») */
 const PREVIEW = { splash:true, scripture:true, thesis:true, quote:true };

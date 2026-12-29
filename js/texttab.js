@@ -12,14 +12,11 @@ const triOn = () => screen === 'sermon' && TX.shape === 'tri';
 const txOn = () => screen === 'sermon' && OL_EDITOR.on();
 const txCar = () => txOn() ? txCarOf(OL_EDITOR.car(), OL_EDITOR.doc().rows) : null;
 
-/* Страница под «Текст»: во всю высоту окна, цвет — по теме («Конспекты» → «Тема», тот же выбор) */
+/* Страница под «Текст»: во всю высоту окна, цвет — по теме (theme.js) */
 function txPage(on){
-  const d = document.documentElement;
-  d.classList.toggle('ed', on && shapeNow() !== 'slides');
-  document.body.classList.toggle('light', on && d.dataset.theme !== 'dark');
+  document.documentElement.classList.toggle('ed', on && shapeNow() !== 'slides');
   if (on) OL_PANELS.fit();
 }
-document.addEventListener('themechange', () => { if (screen === 'sermon' && state) document.body.classList.toggle('light', document.documentElement.dataset.theme !== 'dark'); });
 /* Окно стало шире или уже: колонки ↔ вкладки */
 window.addEventListener('resize', () => { if (screen === 'sermon' && state && TX.shape && TX.shape !== shapeNow() && mainEl.querySelector('.cols, .sv')) renderAll(); });
 
@@ -228,10 +225,3 @@ const TX_DESK = {
   draw:() => { if (triOn()) syncSlides(); },
   sides:() => TX.shape === 'tri' ? { left:filmEl, right:h('div', { class:'sv' }, stageEl, sideEl) } : null
 };
-
-/* Тема в меню «⋯» */
-function themeItems(){
-  const g = h('div', { class:'theme-g', role:'group', 'aria-label':'Тема' }, Object.keys(THEME.NAMES).map(k =>
-    h('button', { type:'button', role:'menuitemradio', 'data-theme-k':k, 'aria-checked':String(THEME.pick === k), onclick:e => { e.stopPropagation(); THEME.set(k); g.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.themeK === k))); } }, THEME.NAMES[k])));
-  return h('div', { class:'theme' }, h('div', { class:'theme-t', text:'Тема' }), g);
-}

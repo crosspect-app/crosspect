@@ -19,7 +19,7 @@ function draftList(){
       try { d = JSON.parse(localStorage.getItem(k)); } catch(e){}
       if (!d || !Array.isArray(d.blocks)) return;
       const by = d.draftBy; d = normalize(d); if (by) d.draftBy = by;
-      if (!d.blocks.length && !String(d.meta.title || '').trim()){
+      if (!docFull(d) && !String(d.meta.title || '').trim()){
         if (!state || state.id !== d.id) { try { localStorage.removeItem(k); } catch(e){} }
         return;
       }

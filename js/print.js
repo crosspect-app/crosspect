@@ -46,6 +46,7 @@ function buildOperatorPrint(){
     h('div', { class:'op-kick', text:'Для оператора' }),
     h('h1', { class:'op-title', text:m.title || 'Без названия' }),
     h('div', { class:'op-meta', text:[fmtDate(m.date), preacherName(m), 'слайдов: ' + nums._total].filter(Boolean).join(' · ') })));
+  if (leadText(state)) printEl.append(h('div', { class:'op-text op-atom', html:sanitize(leadText(state)) }));   // текст до первого слайда
   let to = printEl, grp = null;   // части отрывка (этап 10.4) — в обёртке с полосой слева и подписью
   units().forEach(b => {
     if (!isPart(b)) to = printEl, grp = null;

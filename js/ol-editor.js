@@ -218,7 +218,7 @@ const OL_EDITOR = (() => {
   const CX = r => r.cx.replace(/\u0001(\d+)\u0001/g, (m, i) => r.verses[i].tx ? P(r, +i) : Y(r, +i)).replace(/\u0002(\d+)\u0002/g, (m, k) => L(+k));
   function inner(r){
     if (r.type === 'text') return X(r);
-    const name = OL_KINDS[r.type] || 'Строка', first = r.type === 'splash' && rows()[0] === r;
+    const name = OL_KINDS[r.type] || 'Строка';
     let a, b = '';
     if (r.ps) return '<div class="box ps">' + PS(r) + (mine ? '<button type="button" class="rm" data-rm tabindex="-1" aria-label="Удалить: писание">' + CROSS + '</button>' : '') + '</div>';
     if (r.type === 'splash') a = mine ? '<button type="button" class="fix">Заставка</button>' : '<span class="fix">Заставка</span>';
@@ -252,7 +252,7 @@ const OL_EDITOR = (() => {
     }
     (r.extra || []).forEach(t => { b += '<p class="fnm"' + N + '>' + esc(t) + '</p>'; });
     a = (r.type === 'note' ? '<div class="ntag" data-l="Оператору"' + N + '><svg viewBox="0 0 24 24" aria-hidden="true">' + ICO.note + '</svg></div>' : '') + '<div class="row">' + a + '</div>';
-    return '<div class="box">' + a + b + (first || !mine ? ''   // справа — только крестик, и только в правке
+    return '<div class="box">' + a + b + (!mine ? ''   // справа — только крестик, и только в правке
       : '<button type="button" class="rm" data-rm tabindex="-1"' + N + ' aria-label="Удалить: ' + (r.type === 'note' ? 'заметка оператору' : name.toLowerCase()) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>') + '</div>';
   }
   const cls = (r, n) => 'ln ' + (r.type === 'text' ? 't' : CLS[r.type] || 'un') + (r.k ? ' cont' : '') + (r.of && n && n.k && n.of === r.of ? ' join' : '') + (r.type === 'scripture' && mine && grpOf(r) === hot ? ' hot' : '') + (r.id === marked ? ' sel' : '') + (r.id === cur ? ' cur' : '');
@@ -355,7 +355,7 @@ const OL_EDITOR = (() => {
     const a = point(rg.startContainer, rg.startOffset, false), col = rg.startContainer === rg.endContainer && rg.startOffset === rg.endOffset, b = col ? a : point(rg.endContainer, rg.endOffset, true);
     return a && b ? { a, b, col, x:a.x && b.x } : null;
   }
-  /* «Выделить всё» начинается в первой заставке: там браузер не даёт ни удалять, ни печатать. Концы выделения переходят в текст, а wide помнит,
+  /* Конспект начинается с заставки или Писания: там браузер не даёт ни удалять, ни печатать. Концы выделения переходят в текст, а wide помнит,
      что выделено на самом деле */
   let wide = null, drag = false;
   const same = (p, q) => p.i === q.i && p.off === q.off;
@@ -550,7 +550,8 @@ const OL_EDITOR = (() => {
   /* Слайд закончен: курсор — в начало текста под ним, текста нет — новая строка. Ряд вариантов в пустой строке сам не открывается (off):
      его открывают Enter или касание этой строки. После названия (id === 't') ряд виден: это начало конспекта, а не конец слайда */
   function after(id){
-    const i = id === 't' ? 0 : at(id), n = rows()[i + 1], hide = m => { off = id === 't' || m.text ? null : m.id; return m.id; }; let m;
+    const i = id !== 't' ? at(id) : rows()[0].type === 'splash' ? 0 : -1, n = rows()[i + 1],   // после названия — первая строка; конспект открывает заставка — строка под ней
+      hide = m => { off = id === 't' || m.text ? null : m.id; return m.id; }; let m;
     if (n && n.type === 'text') focus(hide(n)); else act(() => { m = textAfter(i); }, () => hide(m));
   }
   function enter(p){
@@ -594,7 +595,7 @@ const OL_EDITOR = (() => {
     if (r.type !== 'text'){ if (!r.text && !more(r)) toText(r.id); return; }
     if (p.type === 'text'){ const n = p.text.length; act(() => splice(i - 1, 2, Object.assign({}, p, glue(p, r))), () => p.id, n); return; }
     if (TOUCH && isle(p)){   // заставка и Писание поля не имеют: фокус ушёл бы, и клавиатура закрылась. Первое нажатие выделяет, второе удаляет
-      if ((i === 1 && p.type === 'splash') || p.k) return;
+      if (p.k) return;
       if (armed === p.id){ armed = null; act(() => { splice(i - 1, 1); rest(p); }, () => r.id); }
       else { armed = p.id; el(p.id).classList.add('cur'); O.hidden = true; }
       return;
@@ -610,7 +611,7 @@ const OL_EDITOR = (() => {
     else if (n.type === 'text' && !n.text && i + 2 < rows().length) act(() => splice(i + 1, 1), () => r.id, 'end');
     else if (!TOUCH) focus(n.id);
   }
-  /* Удалить от точки до точки, через любые строки. Первая заставка остаётся всегда */
+  /* Удалить от точки до точки, через любые строки */
   function cut(q){
     q = trim(q);
     let a = q.a, b = q.b; const ra = rows()[a.i], rb = rows()[b.i], out = [];
@@ -618,7 +619,7 @@ const OL_EDITOR = (() => {
     if (a.i === b.i && isTxt(ra)) m = Object.assign({}, ra, glue(part(ra, 0, a.off), part(ra, b.off)));
     else {
       const ta = isTxt(ra) ? part(ra, 0, a.off) : { text:'' }, tb = isTxt(rb) ? part(rb, b.off) : { text:'' };
-      if (isle(ra) && (a.off || (a.i === 0 && ra.type === 'splash'))) out.push(ra);
+      if (isle(ra) && a.off) out.push(ra);
       m = ta.text ? Object.assign({}, ra, fits(ra.type, glue(ta, tb))) : tb.text ? Object.assign({}, rb, tb) : olRow('text', ctx.step ? {} : { id:isTxt(ra) ? ra.id : isTxt(rb) ? rb.id : uid() });   // в «Тексте» id слайда — это его блок: строке текста он не достаётся
     }
     out.push(m);
@@ -735,8 +736,7 @@ const OL_EDITOR = (() => {
       if (r && !known.has(r.id)){ out.push(Object.assign({}, r, z)); known.add(r.id); } else if (t.trim()) out.push(olRow('text', z)); else continue;
       if (n0 && n.contains(n0)) foc = { id:out[out.length - 1].id, off:x && x.contains(n0) ? offIn(x, n0, q.anchorOffset) : 'end' };
     }
-    if (a[0].type === 'splash' && (!out.length || out[0].type !== 'splash')) out.unshift(a[0]);
-    if (out.length < 2) out.push(olRow('text'));
+    if (!out.length || (out.length === 1 && !isTxt(out[0]))) out.push(olRow('text'));
     setRows(out); [...R.childNodes].forEach(n => { n._h = null; });
     C0.replaceChildren(document.createElement('br')); C1.replaceChildren(document.createElement('br'));
     draw(); changed();
@@ -955,7 +955,7 @@ const OL_EDITOR = (() => {
       const pl = b && b.closest('.plc'), sid = pl ? isl.id + '#' + pl.dataset.s : isl.id, ps = pl && isl.ps.find(p => p.k === +pl.dataset.s);
       if (k === 'Enter' && plain){ stop(); if (isl.type === 'scripture' && b) bar.open(sid); else after(isl.id); }
       else if ((k === 'Backspace' || k === 'Delete') && plain && ps && isl.ps.find(p => !p.line && !p.tx) !== ps){ stop(); ctx.dropPlace(isl.id, ps.k); }
-      else if ((k === 'Backspace' || k === 'Delete') && plain){ stop(); if (rows()[0] !== isl || isl.type !== 'splash') toText(isl.id); }
+      else if ((k === 'Backspace' || k === 'Delete') && plain){ stop(); toText(isl.id); }
       else if (/^Arrow/.test(k) && !e.shiftKey && plain){ stop(); const d = k === 'ArrowUp' || k === 'ArrowLeft' ? -1 : 1; if (ps && (d > 0 ? yEl(isl.id, ps.a) : ps.a)) focus(isl.id, { y:d > 0 ? ps.a : ps.a - 1, off:d > 0 ? 0 : 'end' }); else if (d > 0 && b && !ps && yEl(isl.id, 0)) focus(isl.id, { y:0, off:0 }); else step(isl.id, d); }
       else if (k === ' ' && b && isl.type !== 'scripture') stop();
       return;

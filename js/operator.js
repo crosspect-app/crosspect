@@ -22,6 +22,7 @@ function opSnapshot(s){
   const m = s.meta || {};
   let n = 0;   // номера — по порядку, как slideNums (state.js)
   const blocks = [];
+  { const l = sanitize(leadText(s)); if (plain(l).trim()) blocks.push({ t:'text', html:l }); }   // текст до первого слайда
   allUnits((s.blocks || []).filter(Boolean)).forEach(b => {   // части отрывка — отдельные слайды (этап 10.4)
     if (!b || !TYPES[b.type]) return;
     if (b.type === 'note'){ const t = String(b.text || '').trim(); if (t) blocks.push({ t:'note', text:t }); return; }
@@ -107,7 +108,7 @@ async function openOpLink(){
   const w = shareFrame(false);
   if (!canEditCloud()){ shareMsg(w.link, authorWaits() ? atEditorMsg() : 'Ссылку делает тот, кто может править этот конспект.'); return; }
   const id = state.id, had = shareKeyNow();
-  if (!had && !state.blocks.length){ shareMsg(w.link, 'В конспекте пока нет слайдов.'); return; }
+  if (!had && !docFull(state)){ shareMsg(w.link, 'Конспект пока пустой.'); return; }
   opBusy = true;
   shareMsg(w.link, 'Делаю ссылку…');
   try {
@@ -144,7 +145,7 @@ function opLinkSheet(key){
 /* PDF-файл: собрать сразу, потом «Отправить PDF…» (системное окно) или «В Telegram» (скачать и открыть чат) */
 const canShareFile = f => !!(navigator.share && navigator.canShare && (() => { try { return navigator.canShare({ files:[f] }); } catch(e){ return false; } })());
 async function sharePdf(w){
-  if (!state.blocks.some(b => TYPES[b.type].slide)){ shareMsg(w.pdf, 'В конспекте пока нет слайдов.'); return; }
+  if (!docFull(state)){ shareMsg(w.pdf, 'Конспект пока пустой.'); return; }
   const miss = missingNames();
   if (miss.length){
     const nums = slideNums();
@@ -337,7 +338,7 @@ function renderOperator(){
         h('div', { class:'size' }, h('button', { type:'button', title:'Мельче', 'aria-label':'Мельче', onclick:() => setSize(-0.1) }, 'A−'), h('button', { type:'button', title:'Крупнее', 'aria-label':'Крупнее', onclick:() => setSize(0.1) }, 'A+'))));
     const list = h('div', { class:'opv-list' });
     blocks.forEach(b => { const el = opBlock(b); if (el) list.append(el); });
-    if (!blocks.length) list.append(h('p', { class:'opv-empty', text:'В конспекте пока нет слайдов.' }));
+    if (!blocks.length) list.append(h('p', { class:'opv-empty', text:'Конспект пока пустой.' }));
     root.append(list);
     wrapScripts(root);
     mainEl.append(root);
@@ -357,6 +358,7 @@ function opMessage(title, text, action){
 /* Один слайд или заметка. Данные из облака проходят sanitize ещё раз: страницу открывают без входа, верить содержимому слепо не нужно */
 function opBlock(b){
   if (!b || typeof b !== 'object') return null;
+  if (b.t === 'text'){ const l = sanitize(b.html); return opView.showText && l ? h('div', { class:'opv-speech', html:l }) : null; }
   if (b.t === 'note'){
     const t = String(b.text || '').trim();
     return t ? h('div', { class:'opv-note' }, h('div', { class:'opv-note-tag', text:'⚠ Оператору' }), h('div', { class:'opv-note-body', text:t })) : null;
