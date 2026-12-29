@@ -71,9 +71,10 @@ def browser(_pw):
 @pytest.fixture(autouse=True)
 def _close_contexts(request):
     """Тест упал, не дойдя до ctx.close(), — его вкладки закрываем сами: иначе копят память и тормозят остальные."""
+    b = request.getfixturevalue("browser") if "browser" in request.fixturenames else None
     yield
-    if "browser" in request.fixturenames:
-        for c in request.getfixturevalue("browser").contexts:
+    if b and b.is_connected():   # в WebKit браузер свой у каждого теста и к этому месту уже закрыт
+        for c in b.contexts:
             c.close()
 
 
@@ -121,7 +122,7 @@ def cloud_page(browser, base_url, *, user=None, members=None, sermons=None, sett
     pg = ctx.new_page()
     pg.errors = []
     pg.on("pageerror", lambda e: pg.errors.append(str(e)))
-    pg.on("console", lambda m: pg.errors.append(m.text) if m.type == "error" and "Failed to load resource" not in m.text else None)
+    pg.on("console", lambda m: pg.errors.append(m.text) if m.type == "error" and "Failed to load resource" not in m.text and "downloadable font" not in m.text else None)
     pg.goto(base_url + "/index.html" + (hash or "#list"))   # этап 20.7.3: без адреса — экран выбора (hash="#"), тесты формы начинают со списка
     return ctx, pg
 

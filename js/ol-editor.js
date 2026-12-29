@@ -766,7 +766,7 @@ const OL_EDITOR = (() => {
     const many = q.a.i !== q.b.i;
     { const r = rows()[q.a.i];   // название картинки — имя файла: без запрещённых знаков и не длиннее, чем в «Настройках слайдов»
       if (!many && r.type === 'image' && /^insert(Text|Composition)/.test(t) && data && data !== '\n' && (data.replace(BAD_CHARS, '') !== data || (q.col && r.text.length >= slidesCfg().names.maxLength))){ no(); return; } }
-    { const r = rows()[q.a.i], k = q.a.off; if (t === 'insertText' && data && !/\n/.test(data) && !e.isComposing && q.col && ctx.rich && isTxt(r) && capNext(r, k)){ no(); act(() => up(r.id, glue(part(r, 0, k), UPS(data), part(r, k))), () => r.id, k + data.length); return; } }
+    { const r = rows()[q.a.i], k = Math.min(q.a.off, (r.text || '').length); if (t === 'insertText' && data && !/\n/.test(data) && !e.isComposing && q.col && ctx.rich && isTxt(r) && capNext(r, k)){ no(); act(() => up(r.id, glue(part(r, 0, k), UPS(data), part(r, k))), () => r.id, k + data.length); return; } }
     if (t === 'insertParagraph' || t === 'insertLineBreak' || (t === 'insertText' && /^\r?\n$/.test(data))){
       no();
       const p = q.col ? q.a : cut(q);
