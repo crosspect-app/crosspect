@@ -9,9 +9,7 @@
   --c-scripture:#ffde59; --c-thesis:#ffde59; --c-quote:#ffde59; --c-splash:#ecdfcf;
   --c-image:#cfc4b5; --c-video:#cfc4b5; --c-free:#cfc4b5; --c-note:#ffde59;
   --r:16px;
-  /* Движение (этап 7.6, js/motion.js): длительности отклика и кривая; при «Уменьшить движение» обнуляются ниже */
   --motion-fast:120ms; --motion:200ms; --motion-slow:250ms; --ease-out:cubic-bezier(.22,.61,.36,1);
-  /* Поля слайда в пикселях кадра 1920×1080: панель отступает от края на 44, поля считаются от края панели (по умолчанию 60) */
   --sl-x:104px; --sl-t:104px; --sl-b:104px;
 }
 /* «Текст» — светлый, как документ; главная и «Слайды» — тёмные */
@@ -43,35 +41,20 @@ button{cursor:pointer}
 .lbl{display:block;font-size:9.5px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 7px 2px}
 .lbl-row{display:flex;justify-content:space-between;align-items:center}
 .lbl-row .lbl{margin-bottom:7px}
-.input,.rich{
+.input{
   display:block;width:100%;font-size:14px;font-weight:300;color:var(--text);background:var(--surface-2);
   border:1px solid var(--line);border-radius:13px;padding:11px 13px;outline:none;line-height:1.55;
   transition:border-color .15s, box-shadow .15s;
 }
 .input::placeholder{color:var(--faint)}
-.input:focus,.rich:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(231,174,137,.12)}
+.input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(231,174,137,.12)}
 input[type=date].input{min-height:46px}
 textarea.input{resize:none;overflow:hidden;min-height:46px}
-.rich{min-height:46px;white-space:pre-wrap;word-break:break-word}
-.rich:empty::before{content:attr(data-ph);color:var(--faint);pointer-events:none}
-.side .bbody .rich:empty::before{display:block;width:0;min-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* подсказка в одну строку: с первой буквой поле не меняет высоту */
-.rich b,.vs-body b{font-weight:600}
-.rich i,.vs-body i{font-style:italic}
-.rich u,.vs-body u{text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:var(--accent)}
+.vs-body b{font-weight:600}
+.vs-body i{font-style:italic}
+.vs-body u{text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:var(--accent)}
 mark{background:var(--mark);color:inherit;border-radius:5px;padding:0 3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .up{text-transform:uppercase}   /* «Все прописные» для выделенного текста */
-.namebox{display:flex;align-items:stretch;min-width:0}
-.name-pre{display:grid;place-items:center;padding:0 12px;border:1px solid var(--line);border-right:0;border-radius:13px 0 0 13px;
-  background:color-mix(in srgb, var(--tc) 14%, var(--surface-2));color:var(--tc);font-weight:600;white-space:nowrap}
-.namebox .input{border-radius:0 13px 13px 0;min-width:0}
-.namebox.missing .input{border-color:var(--danger)}
-.name-err{font-size:10.5px;color:var(--danger);margin:6px 0 0 2px}
-.grid-2{display:grid;grid-template-columns:1.3fr 1fr;gap:10px}
-.verses{display:grid;gap:8px}
-.verse{display:grid;grid-template-columns:56px 1fr 30px;gap:8px;align-items:start}
-.vnum{text-align:center;padding:11px 4px;font-weight:600;color:var(--accent)}
-.vdel{width:30px;height:46px;border-radius:10px}
-.vdel .ic{width:15px;height:15px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{
   display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line-2);background:transparent;border-radius:99px;
@@ -79,22 +62,17 @@ mark{background:var(--mark);color:inherit;border-radius:5px;padding:0 3px;-webki
 }
 .chip .ic{width:15px;height:15px}
 .chip:hover{color:var(--text);background:var(--surface-2)}
-.chip.accent{color:var(--accent);border-color:color-mix(in srgb, var(--accent) 45%, transparent)}
 .link{border:0;background:transparent;color:var(--faint);font-size:10px;letter-spacing:.06em;text-transform:uppercase;padding:0 2px 7px}
 .link:hover{color:var(--danger)}
 .hint{margin:0;font-size:11px;line-height:1.6;color:var(--faint)}
 .hint b{color:var(--muted);font-weight:500}
 .half{display:grid;gap:12px}
-.half-tag{display:flex;align-items:center;gap:10px;font-size:9.5px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--tc)}
-.half-tag::after{content:"";flex:1;height:1px;background:var(--line-2)}
-.divider{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:10px;letter-spacing:.06em}
+
 /* Части сложного слайда Писания — отдельные карточки */
-.item.k-line{padding-top:8px;padding-bottom:10px}
-.line-demo{height:2px;margin:6px 4px 2px;border-radius:2px;background:currentColor;opacity:.45;color:var(--text)}
+
 /* Греческий и иврит — шрифтом Inter (иврит — Noto Sans Hebrew), чтобы не терялись буквы и знаки */
 .xl{font-family:'Inter','Noto Sans Hebrew',sans-serif;font-weight:700;letter-spacing:0;text-transform:none}   /* греческий не переводим в заглавные: пропали бы ударения */
 .sl .xl{font-family:var(--f-greek,'Inter'),var(--f-hebrew,'Noto Sans Hebrew'),sans-serif;font-weight:700;letter-spacing:0;text-transform:none}   /* то же в слайде и JPEG */
-.divider::before,.divider::after{content:"";flex:1;border-top:1px dashed var(--line-2)}
 .toggle{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:99px;padding:3px;width:max-content;max-width:100%}
 .toggle button{border:0;background:transparent;border-radius:99px;padding:8px 15px;font-size:11.5px;font-weight:500;color:var(--muted);transition:.15s}
 .toggle button.on{background:var(--tc, var(--accent));color:var(--on-accent)}
@@ -242,7 +220,6 @@ button.org-pick{display:block;white-space:nowrap;overflow:hidden;text-overflow:e
 .lock-mark{display:inline-block;align-self:flex-start;margin:4px 0 0 0;padding:2px 8px;border-radius:999px;font-size:11px;color:#9fc3ff;background:#14243d}
 .pt .lock-mark{margin-left:8px}
 /* Облачная проповедь в режиме просмотра (lock.js): настройки и текст не правятся */
-body.ro .side .bbody,body.ro .speech .rich{opacity:.8;cursor:default}
 .hd-save.pick{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .home-warn{color:var(--warn)}
 .sheet-foot.wrap{justify-content:flex-end}
@@ -304,16 +281,11 @@ a.srow.past:hover,a.srow.past:focus-visible{opacity:1}
 .sv{display:grid;grid-template-columns:214px minmax(0,1fr) 400px;height:calc(100vh - var(--hd, 59px));height:calc(100dvh - var(--hd, 59px));min-height:560px}
 /* Своя раскладка (layout.js): ширина и порядок из настроек человека, границы тянутся за .sv-resize */
 .sv{position:relative}
-.sv.lay .film{border-right:0}
-.sv.lay .side{border-left:0}
 .sv-resize{position:absolute;top:0;bottom:0;width:11px;margin-left:-5px;cursor:col-resize;z-index:5;touch-action:none}
 .sv-resize::after{content:"";position:absolute;left:5px;top:0;bottom:0;width:1px;background:var(--line)}
 .sv-resize:hover::after,.sv.resizing .sv-resize::after{width:3px;left:4px;background:var(--accent);opacity:.7}
 .sv.resizing{cursor:col-resize;user-select:none}
-.sv.lay .film-head,.sv.lay .stage-bar,.sv.lay .side-head{cursor:grab}
 .sv.swapping{cursor:grabbing;user-select:none}
-.sv .panel-drag{opacity:.55}
-.sv .panel-drop{box-shadow:inset 0 0 0 2px var(--accent);border-radius:6px}
 .film{position:relative;overflow-y:auto;padding:14px 12px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:8px;min-width:0}
 .film-head{display:flex;flex-wrap:wrap;gap:4px 10px;padding:2px 6px 6px;font:600 11px/1.3 'Inter',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .film-head .film-time{width:100%;font-weight:500;letter-spacing:.02em;text-transform:none}
@@ -358,7 +330,6 @@ body.ro .st.on .st-n{color:var(--text)}
 .film .sl.sl-custom .sl-sp-title{font-size:calc(20px / var(--s))!important;line-height:1.25}   /* в ленте — как текст у заглушки картинки (20 px на экране) */
 .own-splash{display:grid;gap:14px}
 .toggle.splash-kind{width:100%;display:flex}.toggle.splash-kind button{flex:1;font-size:12.5px}.side .toggle.splash-kind button{padding-inline:4px}   /* 26.11: «Создать заставку» / «Загрузить заставку» */
-.spl-sec{display:grid;gap:8px}.spl-sec > .lbl{margin:0}
 .spl-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .spl-row>.switch{width:auto;min-width:0}.spl-row .step{flex:none;margin:0}.spl-row.off .step{opacity:.35;pointer-events:none}
 .spic-panel{display:grid;gap:10px;padding:12px;border:1px solid var(--line-2);border-radius:12px}
@@ -401,7 +372,6 @@ body.ro .st.on .st-n{color:var(--text)}
 .st-box.lifted > .st{background:var(--surface-2);box-shadow:0 0 0 2px var(--accent),0 14px 34px rgba(0,0,0,.55)}
 .st-box.shifting{transition:transform var(--motion-slow) var(--ease-out)}
 .film.dragging{cursor:grabbing}
-
 .stage{display:flex;flex-direction:column;gap:12px;padding:14px 28px 20px;min-width:0;overflow-y:auto}
 .stage-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .stepper{display:flex;align-items:center;gap:2px;margin-left:6px;font-size:12px;color:var(--muted)}
@@ -409,7 +379,6 @@ body.ro .st.on .st-n{color:var(--text)}
 .stage-slide{width:min(100%, calc((100vh - 330px) * 16 / 9));min-width:240px;border-radius:16px;overflow:hidden;box-shadow:0 30px 60px rgba(0,0,0,.5)}
 .stage-slide:has(> .stage-hold){position:relative}
 .stage-slide > .stage-hold{position:absolute;inset:0;z-index:20;pointer-events:none;border-radius:16px}   /* прежний кадр, пока картинка нового слайда готовится (этап 10.9.6.8) */
-.sv.speech-open .stage-slide{width:min(100%, 360px)}
 .stage-info{font-size:12px;color:var(--muted);min-height:18px;text-align:center}
 .stage-info.over{color:var(--warn)}
 .note-plate,.ph-big{width:min(100%, calc((100vh - 330px) * 16 / 9));border-radius:16px}
@@ -423,29 +392,14 @@ body.ro .st.on .st-n{color:var(--text)}
 .ph-name.empty{font-weight:400;color:var(--muted)}
 .ph-title{margin-top:10px;font-size:28px;color:var(--text)}
 .ph-line{margin-top:6px;font-size:26px;white-space:pre-wrap;overflow-wrap:anywhere}
-.speech{background:var(--surface);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;flex:1 0 auto;min-height:170px}
-.speech-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 8px 6px 16px;border-bottom:1px solid var(--line);min-height:44px}
-.speech .count{font-size:12px;color:var(--muted)}
-.rich.speech-text{flex:1;border:0;border-radius:0 0 14px 14px;background:transparent;padding:12px 16px;font-size:14px;line-height:1.65;color:#d9cfc1;min-height:110px;box-shadow:none}
-.rich.speech-text:focus{box-shadow:none}
-
 .side{border-left:1px solid var(--line);padding:18px 18px 28px;overflow-y:auto;display:flex;flex-direction:column;gap:16px;min-width:0}
 /* Место под полосу прокрутки занято всегда: у слайда с длинным текстом она появляется, а слайд и кнопки стоят на месте */
 @media (min-width:761px){.stage,.side{scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}.stage{padding-right:18px}.side{padding-right:10px}}
 .asksheet{max-width:420px}.ask-p{margin:4px 0 20px;color:var(--muted)}.ask-btns{display:flex;justify-content:flex-end;gap:10px}.ask-btns .btn{min-width:92px;justify-content:center}
-.side .bbody{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .side .toggle button{min-width:0;padding-left:10px;padding-right:10px;line-height:1.25}   /* этап 10.8: в узкой панели (окно ~1280 px) переключатель сжимается, а не вылезает за край */
-.vt-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}   /* время видео: часы, минуты, секунды (25 декабря) */
 .vt{display:flex;gap:6px}
-.vt-u{position:relative;display:block}
-.vt-u .input{width:74px;padding-left:12px;padding-right:36px;font-variant-numeric:tabular-nums}
-.vt-u span{position:absolute;right:11px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--muted);pointer-events:none}
-.side .bbody > .item{padding:12px 14px 14px;border:1px solid var(--line-2);border-radius:14px;background:var(--surface)}
-.side .bbody > .divider{margin:-6px 0}
 .side .grid-3{grid-template-columns:1fr 1fr}
 .side .grid-3 > :nth-child(2){grid-column:1 / -1;grid-row:1}
-.side .grid-2{grid-template-columns:1fr}
-.side .trp-panel{width:100%}
 .info-row{display:grid;gap:6px}
 .info-row .lbl{margin:0}
 .info-val{padding:2px 0 0;border:0;background:none;color:var(--muted);font-size:13px;line-height:1.45;cursor:default;overflow-wrap:anywhere}   /* только для показа: не похоже на поле ввода (этап 7.4) */
@@ -480,19 +434,14 @@ button.chk{width:100%;border:0;background:none;text-align:left}button.chk:hover{
 .chk .warn{color:var(--warn);font-weight:700}
 
 /* ---------- Подгонка старых полей под новый вид ---------- */
-.input,.rich{font-weight:400;border-radius:10px;background:var(--surface-2)}
-.input:focus,.rich:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent)}
-.namebox .input{border-radius:0 10px 10px 0}
-.name-pre{border-radius:10px 0 0 10px}
+.input{font-weight:400;border-radius:10px;background:var(--surface-2)}
+.input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent)}
 .switch input:checked + .sw{background:var(--accent);border-color:transparent}
 .sw{background:var(--surface-3)}
-.vchip.on{background:var(--accent);color:#141414;border-color:transparent}
 .toggle button.on{color:#141414}
-.chip.accent{color:var(--accent-text, var(--accent))}
 .todo-tag{color:var(--todo)}
 .hint{font-size:12px;color:var(--muted)}
 .count{font-size:12px;color:var(--muted)}
-.fbtn.on{color:var(--text)}
 
 /* Шапка конспекта (этап 10.1): от 1024 px — одна строка при любой длине названия (оно обрезается многоточием), а статус до 1400 px — одной кнопкой */
 @media (min-width:1024px){
@@ -506,7 +455,6 @@ button.chk{width:100%;border:0;background:none;text-align:left}button.chk:hover{
 
 /* ---------- Узкие экраны ---------- */
 @media (max-width:1100px){
-  .verses > .fmtbar{top:var(--hd, 59px)}   /* здесь прокручивается вся страница: под шапкой */
   .sv{grid-template-columns:200px minmax(0,1fr);height:auto;min-height:0}
   .film{grid-row:1 / span 2;max-height:calc(100vh - var(--hd, 59px));max-height:calc(100dvh - var(--hd, 59px));position:sticky;top:var(--hd, 59px);align-self:start}
   .stage{overflow:visible}
@@ -524,7 +472,6 @@ button.chk{width:100%;border:0;background:none;text-align:left}button.chk:hover{
   .org{display:none}
   .org.org-sel{display:inline-flex}
   .org-pick{max-width:34vw}
-  /* список: строки — компактные карточки, фильтры — под кнопкой «Фильтры» */
   .hf-toggle{display:inline-flex}
   .home-filters:not(.open) .hf-body{display:none}
   .srow.shead{display:none}
@@ -550,11 +497,11 @@ button.chk{width:100%;border:0;background:none;text-align:left}button.chk:hover{
   .film-gap.drop::before{left:50%;right:auto;top:8px;bottom:8px;width:3px;height:auto;margin:0 0 0 -1.5px}
   .stage{padding:12px 14px 16px}
   .side{grid-column:1;padding:16px 14px 28px}
-  .input,.rich{font-size:16px}
+  .input{font-size:16px}
   .grid-3{grid-template-columns:1fr 1fr}
   .set-row{grid-template-columns:1fr 90px}
 }
-@media print{.topbar,.fmtbar{display:none!important}}
+@media print{.topbar{display:none!important}}
 
 /* ---------- Слайд (тема Ember). Размеры заданы в пикселях кадра 1920×1080 ---------- */
 .sl{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden;border-radius:6px;--s:.23}
@@ -637,59 +584,19 @@ button.chk{width:100%;border:0;background:none;text-align:left}button.chk:hover{
 .sl-sp-row{display:flex;justify-content:space-between;align-items:baseline;gap:1em;min-height:1.1em}
 .sl-sp-name b{font-weight:700;text-transform:uppercase}
 
-
 /* ---------- Выбор места Писания ---------- */
 select.input{appearance:none;-webkit-appearance:none;cursor:pointer;padding-right:36px;min-height:46px;
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>");
   background-repeat:no-repeat;background-position:right 12px center;background-size:16px}
 select.input:disabled{opacity:.5;cursor:default}
 .grid-3{display:grid;grid-template-columns:1.3fr 1.5fr .7fr;gap:10px}
-.grid-bc{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:10px}   /* Писание: книга и глава под переводом */
-.item{display:grid;gap:12px}
-.item-head{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:28px}
-.item-head .half-tag{flex:1}
 .itools{display:flex;gap:2px;flex:none;align-items:center}
 .itools .step{margin-right:8px}
 .itools .icon-btn{width:28px;height:28px;border-radius:9px}
 .itools .icon-btn .ic{width:15px;height:15px}
 .itools .icon-btn.on{color:var(--accent);background:var(--surface-2);border-color:var(--line)}
-.vpick{display:grid;gap:8px}
-.vgrid{display:flex;flex-wrap:wrap;gap:6px}
-.vchip{min-width:38px;height:34px;padding:0 6px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface-2);font-size:12px;font-weight:500;color:var(--muted);transition:.12s}
-.vchip:hover{color:var(--text);border-color:var(--accent)}
-.vchip.on{background:linear-gradient(135deg,var(--accent-1),var(--accent-2));color:var(--on-accent);border-color:transparent}
-.vrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.vrow .input{flex:1;min-width:140px}
-.vlabel{display:grid;place-items:center;height:46px;font-weight:600;color:var(--accent);border-radius:13px;background:color-mix(in srgb, var(--accent) 10%, transparent)}
-.loadnote{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);padding:10px 13px;border-radius:12px;background:var(--surface-2)}
-.loadnote.err{color:var(--danger)}
-.trp{position:relative}
-.trp-btn{display:flex;align-items:center;gap:8px;text-align:left;min-height:46px;cursor:pointer;padding-right:36px;
-  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>");
-  background-repeat:no-repeat;background-position:right 12px center;background-size:16px}
-.trp-cur{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.trp-note{font-size:10px;color:var(--faint);white-space:nowrap}
-.trp-panel{position:absolute;left:0;top:calc(100% + 6px);z-index:45;width:min(400px,calc(100vw - 40px));display:grid;gap:6px;padding:8px;
-  background:var(--surface);border:1px solid var(--line-2);border-radius:16px;box-shadow:var(--shadow)}
-.trp-list{max-height:340px;overflow:auto;display:grid;gap:2px}
-.trp-lang{display:grid;grid-template-columns:auto 1fr 16px;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:transparent;padding:10px;border-radius:10px;font-size:12.5px;font-weight:500}
-.trp-lang:hover{background:var(--surface-2)}
-.trp-lang .trp-note{text-align:right;overflow:hidden;text-overflow:ellipsis}
-.trp-lang.cur .trp-lname{color:var(--accent)}
-.trp-chev{display:grid;place-items:center;color:var(--faint)}
-.trp-chev svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
-.trp-lang.open .trp-chev svg{transform:rotate(90deg)}
-.trp-it.sub{padding-left:24px}
-.trp-sep{height:1px;background:var(--line);margin:4px 6px}
-.trp-it{display:flex;justify-content:space-between;align-items:baseline;gap:10px;text-align:left;border:0;background:transparent;padding:9px 10px;border-radius:10px;font-size:12px}
-.trp-it:hover{background:var(--surface-2)}
-.trp-it.on{background:var(--surface-2);color:var(--accent);font-weight:500}
-.trp-abbr{display:inline-block;margin-right:7px;padding:1px 6px;border-radius:6px;font-size:9.5px;font-weight:600;letter-spacing:.04em;color:var(--accent);background:color-mix(in srgb, var(--accent) 12%, transparent);white-space:nowrap}
-.trp-name{min-width:0}
-.trp-lang-code{flex:none;font-size:9.5px;font-weight:600;letter-spacing:.06em;color:var(--faint)}
 .cfg-status{display:grid;gap:4px;padding:11px 13px;border-radius:12px;background:var(--surface-2);font-size:11.5px;color:var(--muted)}
 .cfg-status .err{color:var(--danger)}
-.trp-empty{padding:10px;font-size:11px;line-height:1.5;color:var(--faint)}
 .tr-name{font-size:10px;color:var(--faint);letter-spacing:.02em;margin:-4px 0 0 2px}
 
 /* ---------- Выбор типа блока ---------- */
@@ -717,36 +624,13 @@ select.input:disabled{opacity:.5;cursor:default}
 
 /* ---------- Панель оформления текста ---------- */
 /* Стоит над полем всегда (shell.js, fmtBar), без курсора в поле — приглушена; в «Тексте к слайду» — в строке заголовка */
-.fmtbar{
-  display:flex;gap:2px;padding:3px;width:max-content;max-width:100%;flex-wrap:wrap;justify-self:start;align-self:flex-start;
-  background:var(--surface-2);border:1px solid var(--line-2);border-radius:12px;
-}
-.fmtbar > *{opacity:.45;transition:opacity .15s}
-.fmtbar.on > *,.fmtbar:hover > *{opacity:1}
-.item > .fmtbar{margin-bottom:-4px}
-.item.fmt-zone{grid-template-columns:minmax(0,1fr)}
-.fmtbar.lists{flex-wrap:nowrap}   /* узкая панель: кнопки уже, но в один ряд и внутри блока */
-.fmtbar.lists .fbtn{flex:0 1 auto;min-width:0;width:32px;padding:0 2px}
+
 /* Стихи: одна панель на отрывок, при прокрутке длинного отрывка остаётся у верхнего края */
-.verses > .fmtbar{position:sticky;top:0;z-index:4}
-.verses.manual > .fmtbar{margin-bottom:8px}
-.verses .rich{scroll-margin-top:52px}
+
 /* «Текст к слайду»: панель в заголовке, в узком — своей строкой; место под счётчик слов отведено сразу */
-.speech{container-type:inline-size}
-.speech-head .fmtbar{padding:0;border:0;background:transparent}
-.speech-head .count{flex:1 1 160px;min-width:0;white-space:nowrap}
-@container (max-width:640px){.speech-head .fmtbar{order:5;margin-left:-8px}.speech-head::after{content:"";order:4;flex:0 0 100%;height:0}.speech-head .count{flex-basis:0}}
+
 /* Вид «Текст»: панель поверх промежутка между слайдом и абзацем, текст не сдвигается */
-.fbtn{display:grid;place-items:center;min-width:32px;height:30px;padding:0 8px;border-radius:9px;border:0;background:transparent;font-size:13.5px;color:var(--text)}
-.fbtn:hover,.fbtn:active{background:var(--surface-2)}
-.fbtn.b{font-weight:700}
-.fbtn.i{font-style:italic}
-.fbtn.on{background:color-mix(in srgb, var(--accent) 22%, transparent);color:var(--accent)}
-.fbtn.u{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--accent);text-decoration-thickness:2px}
-.fbtn .ic{width:16px;height:16px}
-.fsep{width:1px;background:var(--line-2);margin:5px 2px}
-.fbtn.lst{font-size:13px;font-weight:600}
-.fbtn.up-btn{font-size:11px;font-weight:600;letter-spacing:.02em}
+
 /* Окно «Настройки слайдов» (settings.js): слева пример слайда, справа настройки */
 .sheet.wide{max-width:1260px}
 .scfg .lbl{text-transform:none;letter-spacing:0;font-size:11.5px;margin-bottom:6px}
@@ -768,13 +652,6 @@ select.input:disabled{opacity:.5;cursor:default}
 .scfg-form{display:grid;gap:16px;min-width:0}
 .scfg-sec{display:grid;gap:12px;padding:14px;border:1px solid var(--line);border-radius:16px;min-width:0}
 .scfg-cap{font-size:10.5px;color:var(--faint);margin:-2px 0 0 2px}
-.scfg-panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.scfg-panel{display:flex;align-items:center;justify-content:space-between;gap:2px;padding:8px 4px;border:1px solid var(--line-2);border-radius:12px;background:var(--surface);cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;min-width:0}
-.scfg-panel:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.scfg-pname{flex:1;min-width:0;text-align:center;font:600 13px/1.2 'Inter',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.scfg-panel.drag{opacity:.45}
-.scfg-panel.drop{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.scfg-panels.dragging{cursor:grabbing}
 .scfg-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .scfg-g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .scfg-done,.scfg-fmtdone{font-size:12px;color:var(--ok,#5ad17a);white-space:nowrap}
@@ -835,7 +712,6 @@ select.input:disabled{opacity:.5;cursor:default}
 .tmp-set .radios{display:grid;gap:8px;padding:0 0 14px}
 .tmp-set label{display:flex;align-items:center;gap:10px;font-size:12px;cursor:pointer}
 .tmp-set input{accent-color:var(--accent)}
-
 .toasts{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:70;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;max-width:calc(100vw - 32px)}
 .toast{position:relative;overflow:hidden;display:flex;align-items:center;gap:14px;pointer-events:auto;
   padding:11px 12px 13px 18px;border-radius:99px;background:#ecdfcf;color:#141414;font-size:12px;font-weight:400;box-shadow:var(--shadow);max-width:100%}
@@ -900,7 +776,6 @@ select.input:disabled{opacity:.5;cursor:default}
 /* Правки по скриншотам */
 body.light .toggle button.on{background:#ffde59;color:#141414}
 .home-note{margin-top:10px}
-
 
 /* ---------- Движение (этап 7.6, js/motion.js) ----------
    Только transform и opacity (у переключателя статуса ещё цвет); слайды (.sl-*) не анимируются никогда. */
@@ -1165,31 +1040,7 @@ body[data-screen="op"] .app-main{min-height:100vh;min-height:100dvh}
    Просмотр: поля правой панели и «Текст к слайду» серые, без рамки, текст приглушён, но читается; переключатели и выбранное
    в группах — тоже серые (правая панель и поле текста в просмотре — inert, lock.js). Правка: поля чуть светлее фона, с жёлтой рамкой.
    Слайды в ленте и на сцене одинаковые в обоих режимах */
-.sv .side .bbody .input,.sv .side .bbody .rich,.sv .side .bbody .dfield{border-color:color-mix(in srgb, var(--accent) 38%, transparent);background:#1d1c1a}
-.sv .side .bbody .input:hover,.sv .side .bbody .rich:hover,.sv .side .bbody .dfield:hover{border-color:color-mix(in srgb, var(--accent) 60%, transparent)}
-.sv .side .bbody .input:focus,.sv .side .bbody .rich:focus,.sv .side .bbody .dfield:focus-visible{border-color:var(--accent)}
-.sv .speech:has(.speech-text:not([inert])){border-color:color-mix(in srgb, var(--accent) 38%, transparent);background:#1a1918}
-.sv .speech:has(.speech-text:not([inert]):focus){border-color:var(--accent)}
-.sv .side .bbody[inert] .input,.sv .side .bbody[inert] .rich,.sv .side .bbody[inert] .dfield{background:var(--surface-3);border-color:transparent;color:#b9b0a4;box-shadow:none}
-.sv .side .bbody[inert] .input::placeholder,.sv .side .bbody[inert] .rich:empty::before{color:#6f685f}
-.sv .side .bbody[inert] select.input{background-image:none}
-.sv .side .bbody[inert] .toggle{background:var(--surface-3);border-color:transparent}
-.sv .side .bbody[inert] .toggle button{color:#8f877c}
-.sv .side .bbody[inert] .toggle button.on{background:#3d3b38;color:#d6ccbf}
-.sv .side .bbody[inert] .switch{color:#8f877c}
-.sv .side .bbody[inert] .sw{background:var(--surface-3);border-color:transparent}
-.sv .side .bbody[inert] .sw::after{background:#5c5750}
-.sv .side .bbody[inert] .switch input:checked + .sw{background:#4a4743}
-.sv .side .bbody[inert] .switch input:checked + .sw::after{background:#a39a8e}
-.sv .side .bbody[inert] .vchip{background:var(--surface-3);border-color:transparent;color:#8f877c}
-.sv .side .bbody[inert] .vchip.on{background:#4a4743;color:#e0d6c9}
-.sv .side .bbody[inert] .chip{background:var(--surface-3);border-color:transparent;color:#b9b0a4}
-.sv .side .bbody[inert] .chip.on{background:#4a4743;color:#e0d6c9}
-.sv .side .bbody[inert] .btn{background:var(--surface-3);border-color:transparent;color:#8f877c}
-.sv .speech:has(.speech-text[inert]){background:var(--surface-2);border-color:transparent}
-.sv .speech:has(.speech-text[inert]) .speech-head{border-bottom-color:var(--line-2)}
-.sv .rich.speech-text[inert]{color:#b9b0a4}
-.sv .rich.speech-text[inert]:empty::before{color:#6f685f}
+
 /* «Готово» в шапке — светлая кнопка (жёлтая «Редактировать» — в просмотре); под названием — «Правка · сохранено в 15:20» */
 .btn.hd-done{background:var(--text);border-color:var(--text);color:#141414;font-weight:600}
 .btn.hd-done:hover{background:#fff4e6;border-color:#fff4e6}
@@ -1323,23 +1174,7 @@ body.light .btn.hd-done:hover{background:#3a3834;border-color:#3a3834}
 .pg-body{display:flex;flex-direction:column;gap:6px}
 .st-pn{position:absolute;left:6px;bottom:6px;z-index:2;font:700 10px/1 'Inter',sans-serif;background:rgba(0,0,0,.6);color:var(--c-scripture);padding:3px 5px;border-radius:5px}
 /* справа: «Слайды отрывка», линии между стихами, список частей */
-.split-sec{display:flex;flex-direction:column;gap:8px}
-.split-sec .lbl{margin-bottom:0}
-.split-sec.off{opacity:.45}
-.split-sec .opt-row{display:flex;align-items:center;gap:10px}
-.split-sec .parts{display:flex;flex-direction:column;gap:2px}
-.part-row{display:flex;gap:4px;align-items:baseline;width:100%;padding:6px 8px;border:0;border-radius:8px;background:transparent;color:var(--muted);font:500 12px/1.3 'Inter',sans-serif;text-align:left;cursor:pointer}
-.part-row:hover{background:var(--surface)}
-.part-row.on{color:var(--text);background:color-mix(in srgb, var(--c-scripture) 14%, transparent)}
 .pr-n{font-weight:700;color:var(--c-scripture)}
-.verses.manual{gap:0}
-.verses.manual .verse{margin:4px 0}
-.vbreak{position:relative;display:block;width:100%;height:18px;margin:0;padding:0;border:0;background:transparent;cursor:pointer}
-.vbreak::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px dashed var(--line-2)}
-.vbreak:hover::before{border-top-color:var(--muted)}
-.vbreak.on::before,.vbreak.first::before{border-top:2px solid var(--c-scripture)}
-.vbreak.first{cursor:default}
-.vb-cap{position:absolute;left:8px;top:50%;transform:translateY(-50%);padding:0 6px;background:var(--surface);color:var(--c-scripture);font:700 9.5px/1.4 'Inter',sans-serif;letter-spacing:.1em;text-transform:uppercase}
 .stage-info .split-now{margin-left:8px;vertical-align:middle}
 /* «Текст»: части отрывка связаны полосой, над ними подпись; у каждой — плашка «Слайд 1 из 2 · на экране …» */
 .vs-part{display:inline-block;margin:6px 0 8px;padding:3px 9px;border-radius:99px;background:color-mix(in srgb, var(--c-scripture) 22%, transparent);font-size:calc(12px * var(--vs));font-weight:600}
@@ -1452,15 +1287,6 @@ body.light .btn.hd-done:hover{background:#3a3834;border-color:#3a3834}
 .tb-guide.v{top:0;bottom:0;width:1px}
 .tb-guide.h{left:0;right:0;height:1px}
 .ph-crop{z-index:4}
-.au-wrap{position:relative}
-.au-sugg{position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:30;display:grid;gap:2px;padding:4px;background:var(--surface);border:1px solid var(--line-2);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
-.au-sugg[hidden]{display:none}
-.au-item{display:flex;align-items:center;gap:10px;padding:5px 8px;border:0;border-radius:8px;background:none;color:var(--text);text-align:left;cursor:pointer;font:inherit}
-.au-item:hover,.au-item.on{background:var(--surface-2)}
-.au-item img{width:36px;height:36px;object-fit:contain;object-position:bottom;flex:none}
-.au-text{display:grid;min-width:0}
-.au-name{font-weight:600}
-.au-cap{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* Окно «Фотобанк» (этапы 10.5 и 10.5.2, photobank.js): люди карточками, под полями — их фото и «Добавить фото» */
 .pb-top{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:12px}
@@ -1492,7 +1318,6 @@ body.light .btn.hd-done:hover{background:#3a3834;border-color:#3a3834}
 .pb-add-acts{display:flex;justify-content:flex-end;gap:8px}
 /* Окно выбора фото у цитаты (этап 10.5.2, photopick.js) */
 .au-head{margin-bottom:6px}
-.au-noimg{width:36px;height:36px;flex:none;border-radius:8px;background:var(--surface-2)}
 .ph-panel .lbl-row{gap:8px}
 .ph-kind{display:block;font-weight:400;font-size:12px;color:var(--muted)}
 .pk-sheet{max-width:760px}
@@ -1596,18 +1421,13 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
 .sl-ptext.pt-framed{border:3px dashed currentColor;border-radius:12px;padding:.45em .7em}   /* 26.11: рамка пунктиром — как у цитаты и места Писания, цвета текста */
 .ly-card{border:1px solid var(--line-2);border-radius:12px;padding:8px 10px;display:grid;gap:10px}
 .ly-card.on{border-color:color-mix(in srgb, var(--accent) 60%, transparent)}
-.ly-head{display:flex;align-items:center;gap:8px;cursor:pointer;min-width:0}
 .ly-name{font-weight:600;white-space:nowrap}
-.ly-sub{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0}
 .grp{border:1px solid var(--line-2);border-radius:14px;padding:12px 14px 14px;background:rgba(255,255,255,.025);display:flex;flex-direction:column;gap:12px}   /* этап 10.9.6.3: блоки настроек цитаты */
 .grp-head{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);padding-bottom:8px;border-bottom:1px solid var(--line-2)}
 .grp .ph-panel{border:0;padding:0;background:transparent;margin:0}
 .grp-head:has(> *){display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;padding-bottom:6px}   /* 26.11: кнопка или переключатель справа в заголовке */
 .grp-head > .btn,.grp-head > .switch{text-transform:none;letter-spacing:0;font-weight:500;color:var(--text)}
 .grp-head > .switch{font-size:12.5px;color:var(--muted)}
-.q-bar{flex-wrap:wrap}.q-bar .step{margin:0}
-.q-place-sec{display:grid;gap:8px}.q-place-sec > .lbl{margin:0}
-.q-place-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .q-places{display:flex;gap:8px}
 .q-place{position:relative;width:58px;height:34px;padding:0;border:1px solid var(--line-2);border-radius:7px;background:var(--surface-2);cursor:pointer}
 .q-place:hover{border-color:var(--muted)}
@@ -1617,38 +1437,9 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
 .q-mini-p{position:absolute;top:6px;bottom:6px;width:14px;border-radius:3px;background:#3d5a6b}
 .q-place-left .q-mini-t{right:26px}.q-place-left .q-mini-p{right:6px}
 .q-place-right .q-mini-t{left:26px}.q-place-right .q-mini-p{left:6px}
-.q-in{display:block;border:1px solid var(--line-2);border-radius:10px;padding:6px 10px 4px;background:var(--surface-2)}
-.q-in:focus-within{border-color:var(--accent)}
-.q-in-lbl{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.q-in .input{border:0;background:transparent;padding:2px 0;height:auto;min-height:0;box-shadow:none;width:100%}
 .ph-cur .ph-change{margin-left:auto}
-.side .grp-author .grid-2{grid-template-columns:1fr 1fr;gap:8px}   /* 26.11: имя и фамилия в одну строку */
-.grp-layers .ly-list{display:flex;flex-direction:column;gap:10px}   /* этап 10.9.6.4: элементы слайда отдельным блоком */
 .pic-add{gap:8px}
-.ly-tile{display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px;border:1px dashed var(--line-2);border-radius:10px;background:none;color:var(--text);font:inherit;font-size:13px;cursor:pointer}
-.ly-tile .ic{width:18px;height:18px;color:var(--accent)}
-.ly-tile:hover,.ly-tile:focus-visible,.ly-tile.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,transparent)}
-.ly-tile:disabled{opacity:.5;cursor:default}
-.ly-empty{margin:0;padding:14px;border:1px dashed var(--line);border-radius:10px;text-align:center;color:var(--muted);font-size:13px}
-.ly-kind{width:30px;height:22px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:5px;background:var(--surface-3)}
-.ly-kind .ic{width:15px;height:15px}
 .ly-kind-pic{background:#3d5a6b;color:#dfe9ee}.ly-kind-text{color:var(--accent)}
-.ly-grip{flex:none;display:inline-grid;place-items:center;width:20px;height:28px;margin-left:-6px;color:var(--muted);cursor:grab;touch-action:none;border-radius:6px}
-.ly-grip:hover{color:var(--text);background:rgba(255,255,255,.06)}
-.ly-grip svg{width:16px;height:16px}
-.ly-list.sorting .ly-card{transition:transform .18s ease}
-.ly-list.sorting .ly-card.dragging{background:var(--surface);transition:none;position:relative;z-index:3;box-shadow:0 14px 30px rgba(0,0,0,.45);cursor:grabbing}
-.ly-list.sorting, .ly-list.sorting *{user-select:none;-webkit-user-select:none}
-.ly-tools{margin-left:auto;display:inline-flex;align-items:stretch;flex:none;border:1px solid var(--line-2);border-radius:10px;overflow:hidden;background:rgba(255,255,255,.03)}   /* этап 10.9.6.3: выше, ниже, удалить — одна плашка */
-.ly-tools button{width:32px;height:30px;display:grid;place-items:center;border:0;background:transparent;color:inherit;padding:0;cursor:pointer}
-.ly-tools button+button{border-left:1px solid var(--line-2)}
-.ly-tools button:hover:not(:disabled){background:rgba(255,255,255,.08)}
-.ly-tools button:disabled{opacity:.28;cursor:default}
-.ly-tools .ly-del:hover{color:#ef6b6b}
-.ly-tools svg{width:16px;height:16px}
-.ly-more{flex:none;width:32px;height:32px;display:grid;place-items:center;padding:0;border:0;border-radius:10px;background:none;color:var(--muted);cursor:pointer}   /* раскрыть или скрыть настройки элемента */
-.ly-more:hover{color:var(--text);background:rgba(255,255,255,.08)}
-.ly-more svg{width:18px;height:18px}
 .pt-style{display:flex;gap:18px;flex-wrap:wrap}   /* «Жирный» и «Курсив» рядом */
 /* Этап 10.9.6.6: строка текста как в редакторе — размер, Ж К, выравнивание, цвет */
 .pt-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -1750,18 +1541,12 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
 .hb-img.ready{opacity:1}
 .hb-img.plain{background:linear-gradient(180deg,#191715 0%,var(--bg) 70%)}   /* у пространства свой фон по умолчанию: картинка со стандартным фоном была бы «чужой» */
 @media (max-width:760px){
-  /* поля не меньше 16 px: иначе iPhone увеличивает страницу при касании */
   input,select,textarea{font-size:16px!important}
-  .rich.speech-text{font-size:16px}
-  input,select,textarea,.rich{scroll-margin-top:130px;scroll-margin-bottom:24px}   /* поле в фокусе не прячется под липкой шапкой (phone.js) */
-
-  /* меню «⋯»: под шапкой, у правого края окна, с прокруткой; top и max-height — placeMenu (misc.js) */
+  input,select,textarea{scroll-margin-top:130px;scroll-margin-bottom:24px}   /* поле в фокусе не прячется под липкой шапкой (phone.js) */
   .menu{position:fixed;right:max(8px, env(safe-area-inset-right));top:56px;min-width:min(260px, calc(100vw - 16px));max-width:calc(100vw - 16px);overflow-y:auto;overscroll-behavior:contain}
   .menu button{padding:12px;font-size:15px}
   .menu button.only-sm{display:flex}
   .menu .menu-sep.only-sm{display:block}
-
-  /* главная: одна строка — знак, пространство, поиск, «⋯» */
   .topbar.is-home{flex-wrap:nowrap;gap:8px;min-height:56px;padding:8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left))}
   .topbar.is-home .logo .logo-t,.topbar.is-home .hd-help,.topbar.is-home .who{display:none}
   .topbar.is-home .grow{flex:1 1 0;min-width:0}
@@ -1773,16 +1558,12 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
   .topbar.is-home.sq-open .sq-close{display:inline-grid;flex:none;width:30px;height:30px;margin-right:-8px}
   .org-sel{min-width:0;flex:0 1 auto}
   .org-pick{max-width:46vw}
-
-  /* конспект: две строки. 1-я — назад, название, «⋯»; 2-я — вкладки (на телефоне их нет), статус, ↶ ↷, «Редактировать / Сохранить» */
   .topbar:not(.is-home){flex-wrap:wrap;gap:8px 6px;min-height:0;padding:8px max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left))}
   .topbar.is-doc:not(:has(.seg-no)) .hist,.topbar.is-doc :is(.hd-share,.hd-sub){display:none!important}
   .topbar.is-doc .hd-info{display:contents}
-  /* Без вкладок (этап 11.8) во второй строке есть место: ↶ ↷ под рукой — меню закрыло бы клавиатуру */
   .topbar.is-doc .hist{order:5;flex:none;gap:0;margin-left:auto}
   .topbar.is-doc .hist .icon-btn{width:40px;height:36px}
   .topbar.is-doc .hist + * ~ .hd-act{margin-left:0}
-  /* Почему не сохраняется или кто правит. В правке — поверх листа: он не сдвигается под пальцами */
   .topbar.is-doc .hd-save{display:block;text-align:left;order:7;flex:0 0 100%;max-width:none;font-size:13px;line-height:18px;white-space:normal}
   .topbar.is-doc .hd-save:empty{display:none}
   body:not(.ro) .topbar.is-doc .hd-save{position:absolute;z-index:6;top:100%;left:0;right:0;padding:7px 14px;background:linear-gradient(var(--warn-bg),var(--warn-bg)),var(--surface);color:var(--warn)}
@@ -1802,20 +1583,10 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
   .topbar:not(.is-home) .stdrop .dtext{overflow:hidden;text-overflow:ellipsis}
   .topbar:not(.is-home) .hd-act{order:6;flex:none;margin-left:auto;padding-left:10px;padding-right:10px}
   .topbar:not(.is-home) .hd-act .ic{display:none}
-  .jpg-btn,.speech-toggle,.stage-info{display:none!important}   /* выгрузку делает Виталий с компьютера; «Развернуть» не нужно: поле растёт по тексту */
-
-  /* «Текст к слайду» растёт по тексту, не меньше ~5 строк, без внутренней прокрутки */
-  .speech{min-height:0}
-  .rich.speech-text{line-height:1.6;min-height:calc(5 * 1.6em + 24px)}
-
-  /* окна по видимой части экрана, низ не под панелью Safari */
+  .jpg-btn,.stage-info{display:none!important}   /* выгрузку делает Виталий с компьютера; «Развернуть» не нужно: поле растёт по тексту */
   .overlay{padding:12px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left))}
   .sheet{max-height:calc(100vh - 24px - env(safe-area-inset-bottom));max-height:calc(100dvh - 24px - env(safe-area-inset-bottom));padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
-
-  /* «Из конспекта» и «Что доделать» (этап 11.4): название и подпись под ним */
   .dd-list button{min-height:44px}
-
-  /* окно «Пространства»: список пространств — полосой сверху; полосы прокручиваются вбок; строки таблиц — в две колонки, без шапки */
   .sheet.space-sheet{height:calc(100vh - 24px - env(safe-area-inset-bottom));height:calc(100dvh - 24px - env(safe-area-inset-bottom))}
   .spw{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px}
   .sp-bar{flex-wrap:wrap}
@@ -1841,13 +1612,11 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
   .sp-series .sp-row > :nth-child(4){display:none}   /* «В конспектах» на телефоне не видно */
 }
 @media (hover:none) and (pointer:coarse) and (max-width:760px){
-  /* скорость: стена — картинка (motion.js, homeBg), зерна и дымки нет; под окнами без размытия; зерно входа стоит */
   .hb-grain,.hb-haze{display:none}
   .overlay{background:rgba(5,7,12,.75);backdrop-filter:none;-webkit-backdrop-filter:none}
   .gate-grain{animation:none}
 }
 @media (max-width:760px){
-  /* отрывок в ленте-строке (этап 10.4): части рядом, скобка снизу слева, подпись над ними */
   .st-box.pgroup{width:auto;padding:0 0 0 9px}
   .pg-body{flex-direction:row}
   .pgroup .ppart{width:150px}

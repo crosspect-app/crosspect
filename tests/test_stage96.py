@@ -89,7 +89,7 @@ def test_field_lang_follows_scripture_translation_or_sermon_language(page):
       const b = newBlock('scripture'); b.items[0].lang = 'pl'; b.items.push(newTextItem());
       const t = newBlock('thesis'); state.blocks.push(b, t); renderMain(); selectBlock(b.id); }""")
     # на листе: стихи — на языке перевода, остальное — на языке проповеди
-    page.evaluate("""() => { const b = state.blocks.find(b => b.type === 'scripture'), it = b.items[0]; b.items.length = 1;
+    page.evaluate("""() => { const it = state.blocks.find(b => b.type === 'scripture').items[0];
       Object.assign(it, { book:41, chapter:4, sel:[3], verses:[{ num:'3', text:'Słuchajcie', orig:'Słuchajcie' }] }); change(); renderMain(); }""")
     page.wait_for_selector(".paper .v[lang=pl] .y")
     assert page.locator(".paper .rows").get_attribute("lang") == "ru"

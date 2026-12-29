@@ -198,8 +198,8 @@ def test_text_inside_scripture_is_edited(browser, base_url):
     b["items"][2]["html"] = "Пояснение <b>слова</b>"
     assert b == json.loads(old) and ok(pg)
     pg.keyboard.press("Enter")
-    pg.keyboard.type("---")   # в Писании линии с листа не ставят
-    assert pg.evaluate("blockById('cx').items.length") == 4 and pg.evaluate("blockById('cx').items[2].html").endswith("---")
+    pg.keyboard.type("---")   # этап 11.11: линия внутри места
+    assert pg.evaluate("blockById('cx').items.map(i => i.kind)") == ["scripture", "line", "text", "line", "scripture"]
     done(ctx, pg)
 
 

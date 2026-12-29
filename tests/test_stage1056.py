@@ -158,6 +158,7 @@ def test_each_text_block_has_its_own_size(browser, base_url):
 def test_old_outline_looks_as_before(browser, base_url):
     # у блока «Текст» нет размера (конспект до 10.5.6) → 100 %, слайд такой же, как был
     ctx, page = opened(browser, base_url, [SCR, text_item()])
+    page.wait_for_timeout(400)   # слайд дорисован
     assert page.evaluate("state.blocks[0].items[1].scale") == 100
     assert shown(stepper(page)) == "−100 %+"
     assert abs(em(page) - 1) < 0.01
@@ -168,7 +169,10 @@ def test_old_outline_looks_as_before(browser, base_url):
 def test_new_text_block_has_stepper_and_saves_scale(browser, base_url):
     ctx, page = opened(browser, base_url, [SCR])
     assert page.locator(".stage .sl-text").count() == 0
-    page.evaluate("addItem(state.blocks[0], Object.assign(newTextItem(), { html:'слово' }))")
+    page.evaluate("OL_EDITOR.focus('b1', { y:0, off:'end' })")
+    page.keyboard.press("Enter")   # новый стих
+    page.keyboard.press("Enter")   # пустой стих — в пустую строку блока: свой текст набирают на листе (этап 11.11)
+    page.keyboard.type("слово")
     page.wait_for_selector('.stage .sl [data-i="1"]')
     stepper(page).locator("button").nth(1).click()
     assert page.evaluate("state.blocks[0].items[1].scale") == 105

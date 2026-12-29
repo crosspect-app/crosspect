@@ -568,6 +568,8 @@ def test_all_translations(browser, base_url):
     for lang, n in (("RU", 6), ("UA", 5), ("PL", 7), ("EN", 4)):
         pg.locator(".lgs button", has_text=lang).click()
         codes = pg.evaluate("[...document.querySelectorAll('.stp button')].map(b => b.dataset.z.slice(2))")
+        assert codes[-1] == "__own"   # последняя ячейка — «Свой перевод»
+        codes = codes[:-1]
         assert len(codes) == n
         seen += codes
     assert sorted(seen) == sorted(pg.evaluate("Object.keys(OL_TR)")) and len(seen) == 22
@@ -583,7 +585,7 @@ def test_all_translations(browser, base_url):
     pg.locator(".stp button").first.click()
     pg.locator(".trb").click()
     pg.locator(".lgs button", has_text="RU").click()
-    pg.wait_for_function("document.querySelectorAll('.stp button').length === 4")
+    pg.wait_for_function("document.querySelectorAll('.stp button').length === 5")   # четыре перевода и «Свой»
     done(ctx, pg)
 
 
@@ -596,7 +598,7 @@ def test_book_file_unavailable(browser, base_url):
     keys(pg, "мк 4 3")
     pg.wait_for_selector(".op .fail")
     pg.keyboard.press("Enter")
-    assert "Текст не загрузился" in texts(pg, ".sc .v")[0]
+    pg.wait_for_function("[...document.querySelectorAll('.sc .v')].some(n => n.innerText.replace(/\\u00a0/g, ' ').includes('Текст не загрузился'))")   # курсор вышел из строки выбора — текст пробуют загрузить ещё раз
     pg.unroute("**/data/bible/ru/41.json*")
     pg.evaluate("window.dispatchEvent(new Event('online'))")
     pg.wait_for_function("OL_EDITOR.doc().rows[1].verses.length === 1")

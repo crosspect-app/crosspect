@@ -335,7 +335,11 @@ def test_enter_closes_scripture(browser, base_url, size):
     pg.wait_for_selector(".stp button")
     keys(pg, "мк 4 3")
     pg.wait_for_selector(".op .v p")
-    pg.keyboard.press("Enter")
+    pg.keyboard.press("Enter")   # после стиха — пустая строка внутри блока (этап 11.11)
+    pg.wait_for_function("!!TX_ROWS.blank && !document.querySelector('.bar')")
+    assert pg.locator("#opts").is_hidden() and kinds(pg)[:2] == ["splash", "scripture"]
+    pg.keyboard.press("Enter")   # ещё раз — в текст проповеди, без ряда
+    pg.wait_for_function("!TX_ROWS.blank")
     assert state(pg) == ([2, 0], False) and kinds(pg) == ["splash", "scripture", "text"]
     done(ctx, pg)
 

@@ -268,6 +268,7 @@ def test_counter_and_idle(sh):
 
 def test_resize_relayouts_slides(sh):
     only_chromium("полный экран в Firefox и WebKit без монитора (CI) работает иначе — проверяется руками, docs/arch/browsers.md")
+    sh.evaluate("Element.prototype.requestFullscreen = undefined; Element.prototype.webkitRequestFullscreen = undefined")   # полный экран, если он успел включиться, не даёт сменить ширину окна показа
     start(sh)
     sh.evaluate("""() => { const e = document.querySelector('.slideshow'); e.style.right = 'auto'; e.style.bottom = 'auto'; e.style.width = '800px'; e.style.height = '600px'; window.dispatchEvent(new Event('resize')); }""")
     sh.wait_for_function("Math.abs(document.querySelector('.show-slide.on').getBoundingClientRect().width - 800) < 2")

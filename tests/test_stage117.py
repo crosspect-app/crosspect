@@ -329,7 +329,7 @@ def test_verses_of_complex_slides_are_edited_too(browser, base_url):
     cx, own = (json.loads(json.dumps(b)) for b in RICH["blocks"][4:6])
     ctx, pg = opened(browser, base_url, book(cx, own))
     was = json.loads(pg.evaluate(DOC))["blocks"]
-    assert pg.locator(".cx .gap").count() == 0 and pg.locator(".cx .rf").count() == 3
+    assert pg.locator(".ps .gap").count() == 0 and pg.locator(".ps .plc").count() == 3
     verse(pg, 0, 0, id="cx")
     pg.keyboard.type("А ")
     verse(pg, 5, 0, id="cx")   # второе место того же слайда: между ними — поле «Текст»

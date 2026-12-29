@@ -20,11 +20,6 @@ function toManual(it){
   it.verses = (it.verses && it.verses.length ? it.verses : [{ num:'', text:'' }]).map(v => ({ num:String(v.num || ''), text:v.text || '' }));
   it.ref = manualRef(it);
 }
-/* Выбран «Свой перевод»: все поля пустые, проповедник вводит всё сам */
-function resetToOwn(it){
-  Object.keys(it).forEach(k => delete it[k]);
-  Object.assign(it, newPart());
-}
 function fromManual(it, lang){
   const bk = findBook(it.mBook), ch = +it.mChapter || 0, sel = parseSel(it.mVerses);
   Object.keys(it).forEach(k => delete it[k]);

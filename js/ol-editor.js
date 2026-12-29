@@ -45,12 +45,22 @@ const OL_EDITOR = (() => {
   const busyPic = new Set(), badPic = new Set(), noteOn = new Set();   // noteOn — у каких картинок и видео открыт «Комментарий»
 
   /* ----- Модель ----- */
-  const rows = () => o.rows, at = id => o.rows.findIndex(r => r.id === id), row = id => o.rows.find(r => r.id === id);
+  const rows = () => o.rows, at = id => o.rows.findIndex(r => r.id === id);
+  /* Место на слайде из нескольких частей: id — «строка#номер части». Для полосы выбора оно — такая же строка, как одно место на слайде */
+  const subOf = id => { const m = /^(.*)#(\d+)$/.exec(id || ''); return m ? { id:m[1], k:+m[2] } : null; }, baseOf = id => (subOf(id) || { id }).id;
+  const row = id => {
+    const s = subOf(id), r = o.rows.find(r => r.id === (s ? s.id : id)); if (!s) return r;
+    const p = r && r.ps && r.ps.find(x => x.k === s.k && !x.line && !x.tx); if (!p) return undefined;
+    const v = r.verses.slice(p.a, p.b), has = v.some(x => x.text.trim() || x.mg);
+    return p.man ? { id, type:'scripture', man:1, lang:bar.lastTr(), book:findBook(p.book), chapter:0, sel:[], verses:[] } : { id, type:'scripture', lang:p.lang, book:p.book, chapter:p.chapter, sel:p.sel, verses:has ? v : [] };
+  };
   /* Края листа — пустые строки нулевой высоты: без них «Выделить всё» в Chrome не выделяет ничего, если первой или последней стоит заставка или Писание */
   let C0, C1;
   const kids = () => [...R.childNodes].filter(n => n !== C0 && n !== C1);
-  const el = id => R && R.querySelector('.ln[data-id="' + CSS.escape(id) + '"]'), xOf = id => { const n = id === 't' ? T : el(id); return n && (id === 't' ? n : n.querySelector('.x')); };
-  function up(id, patch){ const i = at(id); if (i < 0) return null; const a = o.rows.slice(); a[i] = Object.assign({}, a[i], patch); o = Object.assign({}, o, { rows:a }); return a[i]; }
+  const ln = id => R && R.querySelector('.ln[data-id="' + CSS.escape(id) + '"]'), el = id => { const s = subOf(id), n = ln(s ? s.id : id); return s ? n && n.querySelector('.plc[data-s="' + s.k + '"]') : n; }, xOf = id => { const n = id === 't' ? T : el(id); return n && (id === 't' ? n : n.querySelector('.x')); };
+  function up(id, patch){
+    const s = subOf(id); if (s){ const r = row(s.id); if (!r) return null; up(s.id, { ps:r.ps.map(p => p.k === s.k ? Object.assign({}, p, { lang:patch.lang || p.lang, book:patch.book, chapter:patch.chapter, sel:patch.sel || [] }) : p) }); return row(id); }
+    const i = at(id); if (i < 0) return null; const a = o.rows.slice(); a[i] = Object.assign({}, a[i], patch); o = Object.assign({}, o, { rows:a }); return a[i]; }
   const setRows = a => { o = Object.assign({}, o, { rows:a }); };
   const splice = function(i, n){ const a = o.rows.slice(); a.splice.apply(a, arguments); setRows(a); };
   const textAfter = i => { const n = rows()[i + 1]; if (n && n.type === 'text') return n; const m = olRow('text'); splice(i + 1, 0, m); return m; };   // строка текста под слайдом: есть — она, нет — новая
@@ -62,7 +72,7 @@ const OL_EDITOR = (() => {
     const all = kin(id), vs = all[0].verses.slice(); vs[i] = Object.assign({}, vs[i], vs[i].tx || x.text.trim() ? x : { text:'', m:'' });
     setRows(rows().map(r => all.includes(r) ? Object.assign({}, r, { verses:vs }) : r)); all.forEach(r => sync(r.id));
   }
-  const paintFix = (r, n) => { const b = !r.k && (n || el(r.id)).querySelector('.rs'); if (b) b.hidden = !ctx.fixed(r); };
+  const paintFix = (r, n) => { const b = !r.k && !(r.ps && r.ps[0].man) && (n || el(r.id)).querySelector('.rs'); if (b) b.hidden = !ctx.fixed(r); };
   const yDone = id => { changed(); if (row(id)) kin(id).forEach(r => paintFix(r)); };
   /* Стих поменяли не с клавиатуры: само поле остаётся, иначе на телефоне закроется клавиатура */
   function putY(y, x, a, b){
@@ -88,7 +98,7 @@ const OL_EDITOR = (() => {
     const r = row(y.id), v = r.verses[y.i], p = clean(s), q = selY(y); if (!v.tx){ insertY(y, p.join(' ')); return; }
     if (!q || !p.length) return;
     const t = p.join('\n'), x = glue(part(v, 0, q[0]), { text:t }, part(v, q[1]));
-    if (!(r.type === 'thesis' && lines(r, y.i, x, p, q[0] + t.length))) putY(y, x, q[0] + t.length);
+    if (!((r.type === 'thesis' || r.ps) && lines(r, y.i, x, p, q[0] + t.length))) putY(y, x, q[0] + t.length);
   }
   /* Enter в части тезиса — новая строка, пункт списка продолжается; второй Enter подряд в конце — к следующей части или из тезиса */
   function enterP(y){
@@ -96,6 +106,7 @@ const OL_EDITOR = (() => {
     const [a, b] = q, s = a ? v.text.lastIndexOf('\n', a - 1) + 1 : 0, m = LIST.exec(v.text.slice(s, a));
     if (m && m[0].length === a - s && a === b){ putY(y, glue(part(v, 0, s), part(v, a)), s); return; }
     if (a === b && a && a === v.text.length && v.text[a - 1] === '\n'){ putY(y, part(v, 0, a - 1), a - 1); if (olHasVerse(row(y.id), y.i + 1)) goY(y, 1); else after(y.id); return; }
+    if (!v.text && row(y.id).ps){ after(y.id); return; }   // пустая строка внутри места: выход в текст проповеди
     const t = '\n' + (m ? m[1] === '•' ? '• ' : parseInt(m[1], 10) + 1 + '. ' : '');
     putY(y, glue(part(v, 0, a), { text:t }, part(v, b)), a + t.length);
   }
@@ -113,7 +124,7 @@ const OL_EDITOR = (() => {
     return true;
   }
   function dashes(){
-    const y = yAt(document.activeElement), r = row(y ? y.id : cur); if (!r || r.type !== 'thesis') return;
+    const y = yAt(document.activeElement), r = row(y ? y.id : cur); if (!r || !(r.type === 'thesis' || (r.ps && y && r.verses[y.i].tx))) return;
     if (y){ const p = selY(y); if (p && p[0] === p[1]) lines(r, y.i, r.verses[y.i], null, p[0]); return; }
     const q = r.cx === undefined && sel(); if (q && q.col && rows()[q.a.i] === r) lines(r, 0, part(r, 0), null, q.a.off);
   }
@@ -176,26 +187,46 @@ const OL_EDITOR = (() => {
   /* Слайд из нескольких частей (cx): \u0001n\u0001 — поле n (стих или текст), \u0002k\u0002 — линия, k — её место среди частей тезиса */
   const P = (r, i) => { const v = r.verses[i];
     return '<div class="pt"><span class="y' + (v.text ? '' : ' e') + '" data-ph="Текст"' + (mine ? ' contenteditable="true" role="textbox" aria-multiline="true" data-y="' + i + '" aria-label="Часть ' + (i + 1) + '"' : '') + '>' + rtxt(v) + '</span></div>'; };
+  const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
   const LA = l => ctx.lang && l ? ' lang="' + ctx.lang(l) + '"' : '';   // проверка правописания — на языке перевода
+  /* Слайд Писания из нескольких частей (ps, textrows.js): место — такая же шапка и стихи, как у одного места; свой текст и линии — между ними */
+  function PS(r){
+    let first = true;
+    return r.ps.map(p => {
+      if (p.line) return L(p.k);
+      if (p.tx) return P(r, p.n).replace('</div>', mine ? '<button type="button" class="opl" data-place="' + p.n + '" tabindex="-1">Место Писания</button></div>' : '</div>');
+      const id = r.id + '#' + p.k, top = first; first = false; let v = ''; for (let i = p.a; i < p.b; i++) v += p.man ? MY(r, i) : Y(r, i);
+      if (bar.ed === id) return '<div class="plc op" data-s="' + p.k + '"><div class="bar" tabindex="0" role="group" aria-label="Место Писания"></div><div class="v"></div></div>';
+      if (!p.man && !(p.sel.length && row(id).verses.length)) v = bar.VT(row(id));
+      const q = p.man ? null : { type:'scripture', lang:p.lang, book:p.book, chapter:p.chapter, sel:p.sel }, x = top || !mine ? '' : '<button type="button" class="px" data-px="' + p.k + '" tabindex="-1" aria-label="Убрать место">' + CROSS + '</button>';
+      return '<div class="plc" data-s="' + p.k + '"><div class="row">' + (p.man ? MAN(p) : header(q, top && ctx.cut ? RS : '')) + x + '</div>' + (p.man ? '<div class="row mtr">' + (!mine ? '<span class="mtn">' + esc(p.tr) + '</span>' : '<input data-mf="tr" aria-label="Название перевода" placeholder="Название перевода" autocomplete="off" maxlength="120" value="' + esc(p.tr) + '">') + '</div>' : '') + (v ? '<div class="v"' + LA(p.lang) + '>' + v + '</div>' : '') + '</div>';
+    }).join('');
+  }
+  /* Место, введённое вручную: книга, глава, стихи и номер каждого стиха — поля */
+  const mf = (f, label, ph, v, w) => '<input data-mf="' + f + '" aria-label="' + label + '" placeholder="' + ph + '" autocomplete="off"' + (w ? ' class="' + w + '"' : '') + ' maxlength="80" value="' + esc(v) + '">';
+  const MAN = p => mine ? mf('book', 'Книга', 'Книга', p.book) + mf('chapter', 'Глава', 'Глава', p.chapter, 'n') + mf('vs', 'Стихи', 'Стихи', p.vs, 'n vs') + '<button type="button" class="mini tr" data-tr aria-label="Перевод: Свой">Свой</button>'
+    : '<span class="rt">' + esc(manualRef({ mBook:p.book, mChapter:p.chapter, mVerses:p.vs }) || 'Место не\u00a0указано') + '</span>';
+  const MY = (r, i) => { const v = r.verses[i]; return '<p class="vy my">' + (mine ? '<input class="vn" data-vn="' + i + '" aria-label="Номер стиха" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="№" value="' + esc(v.num) + '">' : '<i>' + esc(v.num) + '</i>')
+    + '<span class="y' + (v.text ? '' : ' e') + '" data-ph="Текст стиха"' + (mine ? ' contenteditable="true" role="textbox" data-y="' + i + '" aria-label="Стих ' + esc(v.num) + '"' : '') + '>' + rtxt(v) + '</span></p>'; };
+  /* Шапка места: название и перевод */
+  function header(r, rs){
+    const t = '<span class="l">' + esc(olTrName(r.lang)) + '</span><span class="s">' + esc(olTrShort(r.lang)) + '</span>', nm = esc(r.chapter ? olRef(r) : olRef(r) ? olRef(r) + '\u00a0— глава не\u00a0выбрана' : 'Место не\u00a0выбрано');
+    return mine ? '<button type="button" class="rt" data-ed aria-label="Изменить место: ' + nm + '">' + nm + '</button>' + rs + '<button type="button" class="mini tr" data-tr aria-label="Перевод: ' + esc((LANGS[r.lang] || {}).label || r.lang) + '">' + t + '</button>'
+      : '<span class="rt">' + nm + '</span><span class="mini tr">' + t + '</span>';
+  }
   const L = k => '<div class="hl"><i></i>' + (mine ? '<button type="button" class="lx" data-line="' + k + '" tabindex="-1" aria-label="Убрать линию"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>' : '') + '</div>';
   const CX = r => r.cx.replace(/\u0001(\d+)\u0001/g, (m, i) => r.verses[i].tx ? P(r, +i) : Y(r, +i)).replace(/\u0002(\d+)\u0002/g, (m, k) => L(+k));
   function inner(r){
     if (r.type === 'text') return X(r);
     const name = OL_KINDS[r.type] || 'Строка', first = r.type === 'splash' && rows()[0] === r;
     let a, b = '';
+    if (r.ps) return '<div class="box ps">' + PS(r) + (mine ? '<button type="button" class="rm" data-rm tabindex="-1" aria-label="Удалить: писание">' + CROSS + '</button>' : '') + '</div>';
     if (r.type === 'splash') a = mine ? '<button type="button" class="fix">Заставка</button>' : '<span class="fix">Заставка</span>';
     else if (r.cx !== undefined && r.type === 'thesis') a = '<div class="pts"' + N + '>' + CX(r) + '</div>';
-    else if (r.cx !== undefined){
-      a = (mine ? '<button type="button" class="fix">' : '<span class="fix">') + esc(r.nm || name) + (mine ? '</button>' : '</span>');
-      if (mine && r.type === 'scripture') a += RS;
-      b = '<div class="v cx"' + N + '>' + CX(r) + '</div>';
-    }
     else if (r.type === 'scripture' && r.k) return '<div class="box"><div class="cut">' + (mine ? '<button type="button" data-cut aria-label="Убрать деление">×</button>' : '') + '</div><div class="v"' + LA(r.lang) + '>' + VY(r) + '</div></div>';
     else if (r.type === 'scripture'){
       if (bar.ed === r.id) return '<div class="box op"><div class="bar" tabindex="0" role="group" aria-label="Место Писания"></div><div class="v"></div></div>';
-      const t = '<span class="l">' + esc(olTrName(r.lang)) + '</span><span class="s">' + esc(olTrShort(r.lang)) + '</span>', place = esc(r.chapter ? olRef(r) : olRef(r) ? olRef(r) + '\u00a0— глава не\u00a0выбрана' : 'Место не\u00a0выбрано');
-      a = mine ? '<button type="button" class="rt" data-ed aria-label="Изменить место: ' + place + '">' + place + '</button>' + (ctx.cut ? RS : '') + '<button type="button" class="mini tr" data-tr aria-label="Перевод: ' + esc((LANGS[r.lang] || {}).label || r.lang) + '">' + t + '</button>'
-        : '<span class="rt">' + place + '</span><span class="mini tr">' + t + '</span>';
+      a = header(r, ctx.cut ? RS : '');
       b = '<div class="v"' + LA(r.lang) + '>' + VY(r) + '</div>';
     }
     else if (r.type === 'video' && !mine && isUrl(r.text)) a = '<a class="x vl" target="_blank" rel="noopener" href="' + esc(r.text.trim()) + '">' + esc(r.text.trim()) + '</a>';
@@ -264,7 +295,7 @@ const OL_EDITOR = (() => {
     pics();
   }
   /* Лист уже такой, каким станет после правки: перерисовывать нечего */
-  const sync = id => { const n = el(id), r = row(id); if (n && r) n._h = inner(r); };
+  const sync = id => { id = baseOf(id); const n = el(id), r = row(id); if (n && r) n._h = inner(r); };
   const paintWho = () => { const l = D.querySelector('.by'); if (!l) return; l.textContent = olName(o) || (ctx.who && mine ? 'Автор' : ''); l.previousSibling.textContent = l.textContent ? ' · ' : ''; };
   function paintDate(){
     const l = D.querySelector('.dt'), s = olDay(o.date) || 'Дата'; if (!l || l.textContent === s) return;
@@ -342,7 +373,7 @@ const OL_EDITOR = (() => {
   const trim = q => { if (q.b.i > q.a.i && q.b.off === 0){ const i = q.b.i - 1, r = rows()[i]; return { a:q.a, b:{ i, off:isTxt(r) ? r.text.length : 1, x:q.b.x } }; } return q; };
 
   function setCur(id){
-    armed = null;
+    armed = null; id = id && baseOf(id);
     if (cur === id) return;
     const was = cur && row(cur);
     cur = id; grp = null;
@@ -355,6 +386,7 @@ const OL_EDITOR = (() => {
   function fEl(id, f){ if (f === 'note' && !noteOn.has(id)){ noteOn.add(id); draw(); } const x = el(id).querySelector('[data-f="' + f + '"]'); if (x && f === 'note') growNote(x); return x; }
   function growNote(t){ t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
   function focus(id, pos, still){
+    id = id && baseOf(id);
     if (id === 't'){ setCur(null); T.focus({ preventScroll:true }); setCaret(T, pos === 'end' ? o.title.length : pos || 0); car = { id:'t', off:pos === 'end' ? o.title.length : pos || 0 }; place(); return; }
     const r = row(id), n = el(id); if (!r || !n) return;
     setCur(id);
@@ -369,7 +401,7 @@ const OL_EDITOR = (() => {
       if (document.activeElement !== R) R.focus({ preventScroll:true });
       setCaret(n.querySelector('.x'), k); car = { id, off:k };
     }
-    else { const b = n.querySelector('button.fix,button.rt,.bar'); if (b) b.focus({ preventScroll:true }); car = { id, off:0 }; }
+    else { const b = n.querySelector('button.fix,button.rt,.bar') || n.querySelector('[data-mf],.y[data-y]'); if (b) b.focus({ preventScroll:true }); car = { id, off:0 }; }
     if (!still) see(id); place();
   }
   const caretRect = x => { const s = getSelection(); if (!s.rangeCount || !x || !x.contains(s.focusNode)) return null; const g = document.createRange(); g.setStart(s.focusNode, s.focusOffset); return g.getClientRects()[0] || nearRect(s.focusNode, s.focusOffset); };
@@ -543,15 +575,16 @@ const OL_EDITOR = (() => {
     act(() => up(r.id, glue(part(r, 0, p.off), { text:t }, part(r, p.off))), () => r.id, p.off + t.length);
   }
   function toText(id){
+    const u = subOf(id); if (u){ bar.stop(); ctx.dropPlace(u.id, u.k, true); return; }   // место внутри блока: вместо него — снова пустая строка
     const r = row(id), n = olRow('text', ctx.step ? {} : { id }); if (r.k) return;   // часть отрывка: убирают деление, а не строку
-    if (bar.ed === id) bar.stop();
+    if (baseOf(bar.ed) === id) bar.stop();
     act(() => { splice(at(id), 1, n); rest(r); }, () => n.id);
   }
   const rest = r => { if (r.of) setRows(rows().filter(x => x.of !== r.of)); };   // место удалили — и все его части
   function drop(id){
     const i = at(id), here = D.contains(document.activeElement) && document.activeElement !== T;
     const r = row(id);
-    act(() => { if (bar.ed === id) bar.stop(); splice(i, 1); rest(r); if (cur === id) cur = null; if (rows().length < 2) splice(1, 0, olRow('text')); });
+    act(() => { if (baseOf(bar.ed) === id) bar.stop(); splice(i, 1); rest(r); if (cur === id) cur = null; if (rows().length < 2) splice(1, 0, olRow('text')); });
     if (here && !cur){ const n = rows()[i] || rows()[i - 1]; if (isTxt(n)) focus(n.id, rows()[i] ? 0 : 'end'); }
   }
   /* Backspace в начале строки */
@@ -759,6 +792,31 @@ const OL_EDITOR = (() => {
       if (/^[-*]$/.test(r.text.slice(s, q.a.off))){ no(); act(() => up(r.id, glue(part(r, 0, s), { text:'• ' }, part(r, q.a.off))), () => r.id, s + 2); }
     }
   }
+  /* Enter в стихе — к следующему, в конце места — пустая строка внутри блока; у места, разделённого по стихам, — сразу в текст проповеди */
+  function enterY(y){
+    const r = row(y.id), v = r.verses[y.i]; if (v.tx){ enterP(y); return; }
+    const p = r.ps && r.ps.find(p => !p.line && !p.tx && y.i >= p.a && y.i < p.b);
+    if (p && p.man){ const q = selY(y); if (!v.text && y.i > p.a && y.i === p.b - 1) ctx.manual(r.id, p.k, 'drop', y.i - p.a); else if (q && q[0] === v.text.length && y.i + 1 < p.b && !r.verses[y.i + 1].text) goY(y, 1); else if (q) ctx.manual(r.id, p.k, 'split', y.i - p.a, part(v, 0, q[0]), part(v, q[1])); return; }
+    if (y.i + 1 < (p ? p.b : r.vs ? r.vs[1] : r.verses.length)) goY(y, 1); else if (r.of || !ctx.more) after(y.id); else ctx.more(r.id, p ? p.k : 0);
+  }
+  /* Backspace в начале поля: перед ним линия — убрать её, поле пустое — убрать его; стих, введённый вручную, соединить с прежним */
+  function backP(y, r){
+    const j = r.ps.findIndex(p => p.tx && p.n === y.i), prev = r.ps[j - 1];
+    if (j < 0){ const p = r.ps.find(p => p.man && y.i > p.a && y.i < p.b); if (p) ctx.manual(r.id, p.k, 'join', y.i - p.a); return; }
+    if (prev && prev.line){ ctx.unline(r, prev.k); return; }
+    if (!r.verses[y.i].text && y.i){ goY(y, -1); return; }   // пустая строка исчезнет сама, как только из неё ушли
+    if (!r.verses[y.i].text) focus(r.id, 0);
+  }
+  /* Ушли из пустой строки внутри места — её больше нет. Пока нажата кнопка мыши — ждём: иначе строки поехали бы под указателем */
+  let held = false;
+  document.addEventListener('pointerdown', () => { held = true; }, true);
+  ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => setTimeout(() => { held = false; }, 30), true));
+  function leave(id, f){
+    const r = row(id); if (!r || !r.ps || !ctx.tidy || !f.dataset || f.dataset.y === undefined) return;
+    const v = r.verses[+f.dataset.y]; if (!v || !v.tx || v.text.trim()) return;
+    const go = () => { if (!R || !row(id)) return; if (held){ setTimeout(go, 30); return; } const a = document.activeElement; if (a === f || (a && a.closest && a.closest('.ln') === ln(id) && yAt(a) && !row(id).verses[yAt(a).i].text.trim() && row(id).verses[yAt(a).i].tx)) return; if (bar.ed && baseOf(bar.ed) === id) return; ctx.tidy(id); };
+    setTimeout(go);
+  }
   /* Строка кончалась заглавными («АА»), Enter — первая буква новой тоже заглавная: дальше отметку продолжает сам браузер */
   const capNext = (x, a) => a > 1 && x.text[a - 1] === '\n' && (a === x.text.length || x.text[a] === '\n') && !!(richBits((x.m || '')[a - 2]) & RICH.up), UPS = s => ({ text:s, m:RICH.up.toString(32).repeat(s.length) });
   function beforeY(e, y){
@@ -769,10 +827,10 @@ const OL_EDITOR = (() => {
     if (/^format/.test(t) || t === 'insertFromDrop' || t === 'deleteByDrag'){ no(); return; }
     if (/^insertFrom(Paste|Yank)/.test(t)){ no(); pasteY(y, data); return; }
     if (!e.cancelable) return;
-    if (t === 'insertParagraph' || t === 'insertLineBreak' || (t === 'insertText' && /^\r?\n$/.test(data))){ no(); if (row(y.id).verses[y.i].tx) enterP(y); else if (olHasVerse(row(y.id), y.i + 1)) goY(y, 1); else after(y.id); return; }   // Enter — к следующему стиху
+    if (t === 'insertParagraph' || t === 'insertLineBreak' || (t === 'insertText' && /^\r?\n$/.test(data))){ no(); enterY(y); return; }
     const q = selY(y); if (!q){ no(); return; }
     if (/^delete/.test(t)){   // край стиха или части: соседнюю не трогаем; перед частью тезиса линия — убирается она
-      if (q[0] === q[1] && (/Forward/.test(t) ? q[0] >= row(y.id).verses[y.i].text.length : !q[0])){ no(); const r = row(y.id), k = !/Forward/.test(t) && r.type === 'thesis' && new RegExp('\u0002(\\d+)\u0002\u0001' + y.i + '\u0001').exec(r.cx); if (k) ctx.unline(r, +k[1]); }
+      if (q[0] === q[1] && (/Forward/.test(t) ? q[0] >= row(y.id).verses[y.i].text.length : !q[0])){ no(); const r = row(y.id), k = !/Forward/.test(t) && r.type === 'thesis' && new RegExp('\u0002(\\d+)\u0002\u0001' + y.i + '\u0001').exec(r.cx); if (k) ctx.unline(r, +k[1]); else if (r.ps && !/Forward/.test(t)) backP(y, r); }
       return;
     }
     if (/\n/.test(data)){ no(); pasteY(y, data); return; }
@@ -795,10 +853,18 @@ const OL_EDITOR = (() => {
       if (f === 'note'){ growNote(e.target); n.querySelector('.cmb').classList.toggle('has', !!e.target.value.trim()); }
       else { const m = e.target.parentElement; m.dataset.v = e.target.value || e.target.placeholder; m.className = nmCls(f, e.target.value); if (f !== 'caption') suggest(n.dataset.id, e.target); }
       sync(n.dataset.id); car = { id:n.dataset.id, f, off:e.target.selectionStart }; changed(); return; }
+    if (e.target.dataset && (e.target.dataset.mf || e.target.dataset.vn !== undefined)){ onMan(e.target); return; }
     if (e.target !== R) return;
     reconcile(); caretSync();
     if (cur) see(cur);
     if (typed) dashes();
+  }
+  /* Поля места, введённого вручную */
+  function onMan(t){
+    const id = t.closest('.ln').dataset.id, r = row(id), f = t.dataset.mf; group('man' + (f || t.dataset.vn), id);
+    if (f){ const k = +t.closest('.plc').dataset.s; up(id, { ps:r.ps.map(p => p.k === k ? Object.assign({}, p, { [f]:t.value }) : p) }); }
+    else { const vs = r.verses.slice(), i = +t.dataset.vn; vs[i] = Object.assign({}, vs[i], { num:t.value }); up(id, { verses:vs }); }
+    sync(id); changed();
   }
   /* Где курсор сейчас: текущая строка, выделение, ряд вариантов */
   function caretSync(){
@@ -836,6 +902,12 @@ const OL_EDITOR = (() => {
     if (e.isComposing || e.keyCode === 229) return;
     const t = e.target, k = e.key, stop = () => e.preventDefault(), plain = !e.ctrlKey && !e.metaKey && !e.altKey;
     if (t.classList && t.classList.contains('bar')){ bar.key(e); return; }
+    if (t.dataset && (t.dataset.mf || t.dataset.vn !== undefined)){   // место вручную: Enter — в следующее поле
+      if (k !== 'Enter') return; stop();
+      const n = t.closest('.plc'), a = [...n.querySelectorAll('[data-mf]')], q = a[a.indexOf(t) + 1];
+      if (t.dataset.vn !== undefined) focus(t.closest('.ln').dataset.id, { y:+t.dataset.vn, off:0 }); else if (q) q.focus(); else { const y = n.querySelector('.y[data-y]'); if (y) focus(t.closest('.ln').dataset.id, { y:+y.dataset.y, off:'end' }); }
+      return;
+    }
     if (t.dataset && t.dataset.f){
       const id = t.closest('.ln').dataset.id, f = t.dataset.f, p = t.selectionStart === t.selectionEnd ? t.selectionStart : -1;
       if (SG && SG.key(e)) return;
@@ -862,6 +934,8 @@ const OL_EDITOR = (() => {
     }
     const y = yAt(t), fk = ctx.rich && (t === R || y) && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && { KeyB:'b', KeyI:'i', KeyU:'u' }[e.code];
     if (fk){ stop(); format(fk); return; }   // сами: Firefox на Ctrl+B beforeinput присылает не всегда
+    if (y && k === 'ArrowRight' && plain && !readX(y.f)){ const p = y.f.parentElement.querySelector('.opl'); if (p){ stop(); p.focus(); return; } }
+    if (t.classList && t.classList.contains('opl')){ if (k === 'ArrowLeft' || k === 'Escape'){ stop(); focus(t.closest('.ln').dataset.id, { y:+t.dataset.place, off:0 }); } return; }
     if (y){
       if (!/^Arrow/.test(k) || e.shiftKey || !plain || !getSelection().isCollapsed) return;
       const p = selY(y), len = readX(y.f).length; if (!p) return;
@@ -878,9 +952,11 @@ const OL_EDITOR = (() => {
     if (t === T){ if ((k === 'ArrowDown' || (k === 'ArrowRight' && car && car.off >= o.title.length)) && !e.shiftKey && plain){ const r = caretRect(T); if (k === 'ArrowRight' || !r || T.getBoundingClientRect().bottom - r.bottom < 24){ stop(); focus(rows()[0].id); } } return; }
     const b = t.closest && t.closest('.fix,.rt'), isl = b ? row(b.closest('.ln').dataset.id) : t === R && cur && isle(row(cur)) && getSelection().isCollapsed ? row(cur) : null;
     if (isl){
-      if (k === 'Enter' && plain){ stop(); if (isl.type === 'scripture' && b) bar.open(isl.id); else after(isl.id); }
+      const pl = b && b.closest('.plc'), sid = pl ? isl.id + '#' + pl.dataset.s : isl.id, ps = pl && isl.ps.find(p => p.k === +pl.dataset.s);
+      if (k === 'Enter' && plain){ stop(); if (isl.type === 'scripture' && b) bar.open(sid); else after(isl.id); }
+      else if ((k === 'Backspace' || k === 'Delete') && plain && ps && isl.ps.find(p => !p.line && !p.tx) !== ps){ stop(); ctx.dropPlace(isl.id, ps.k); }
       else if ((k === 'Backspace' || k === 'Delete') && plain){ stop(); if (rows()[0] !== isl || isl.type !== 'splash') toText(isl.id); }
-      else if (/^Arrow/.test(k) && !e.shiftKey && plain){ stop(); const d = k === 'ArrowUp' || k === 'ArrowLeft' ? -1 : 1; if (d > 0 && b && yEl(isl.id, 0)) focus(isl.id, { y:0, off:0 }); else step(isl.id, d); }
+      else if (/^Arrow/.test(k) && !e.shiftKey && plain){ stop(); const d = k === 'ArrowUp' || k === 'ArrowLeft' ? -1 : 1; if (ps && (d > 0 ? yEl(isl.id, ps.a) : ps.a)) focus(isl.id, { y:d > 0 ? ps.a : ps.a - 1, off:d > 0 ? 0 : 'end' }); else if (d > 0 && b && !ps && yEl(isl.id, 0)) focus(isl.id, { y:0, off:0 }); else step(isl.id, d); }
       else if (k === ' ' && b && isl.type !== 'scripture') stop();
       return;
     }
@@ -908,7 +984,7 @@ const OL_EDITOR = (() => {
     if (!t && mine && e.target.classList.contains('auth')){ focus(id, { f:'last', off:'end' }); return; }   // пустое место рядом с автором
     if (!t && mine && ctx.step && between(e)) return;
     if (!t){ if (mine && ((e.target === W && !(ctx.wide && ctx.wide())) || e.target === D || e.target === R)) miss(e); return; }
-    const d = t.dataset;
+    const d = t.dataset, plc = t.closest('.plc'), sid = plc ? id + '#' + plc.dataset.s : id;
     if (d.f && t.closest('#fmt')){ format(d.f); return; }
     if (d.z){ bar.tap(d.z, e.shiftKey); return; }
     if (d.add) add(d.add);
@@ -921,8 +997,10 @@ const OL_EDITOR = (() => {
     }
     else if (d.line !== undefined) ctx.unline(row(id), +d.line);
     else if (d.reset !== undefined) ctx.reset(row(id));
-    else if (d.tr !== undefined) bar.open(id, true);
-    else if (d.ed !== undefined) bar.open(id);
+    else if (d.tr !== undefined) bar.open(sid, true);
+    else if (d.ed !== undefined) bar.open(sid);
+    else if (d.px !== undefined) ctx.dropPlace(id, +d.px);
+    else if (d.place !== undefined) ctx.addPlace(id, +d.place);
     else if (d.file !== undefined){ pend = id; FILE.value = ''; FILE.click(); }
     else if (d.note !== undefined){ const on = noteOn.has(id); on ? noteOn.delete(id) : noteOn.add(id); draw(); if (!mine) return; if (on) focus(id, 'end'); else focus(id, { f:'note', off:'end' }); }
     else if (t.classList.contains('fix')) focus(id);
@@ -954,12 +1032,16 @@ const OL_EDITOR = (() => {
     if (e.target.closest('input, textarea')) return;
     e.preventDefault();
     if (document.activeElement === T){ const p = clean(cd.getData('text/plain')).join(' '); if (p) typeTitle(p); return; }
-    const y = yAt(document.activeElement); if (y){ pasteY(y, cd.getData('text/plain') || html(cd.getData('text/html'))); return; }
+    const y = yAt(document.activeElement); if (y){ pasteY(y, cd.getData('text/plain') || html(cd.getData('text/html'))); numY(y); return; }
     if (document.activeElement !== R) return;
     const plainText = cd.getData('text/plain'), own = cd.getData('application/x-crosspect-rows'), r = row(cur);
     if (own && pasteRows(own)) return;
     if (f && !plainText){ if (r && (r.type === 'image' || (r.type === 'text' && !r.text))) picture(f, r.id); return; }
     paste(plainText || html(cd.getData('text/html')));
+  }
+  /* Вставили стих с номером в место, введённое вручную, а номера у него ещё нет — номер уходит в своё поле */
+  function numY(y){
+    const r = row(y.id), p = r.ps && r.ps.find(p => p.man && y.i >= p.a && y.i < p.b); if (p && !r.verses[y.i].num && /^\s*\d{1,3}[\s.:)]/.test(r.verses[y.i].text)) ctx.manual(r.id, p.k, 'num', y.i - p.a);
   }
   const html = s => { if (!s) return ''; const d = new DOMParser().parseFromString(s, 'text/html'); d.querySelectorAll('script,style').forEach(x => x.remove()); d.querySelectorAll('br,p,div,li,h1,h2,h3,h4,h5,h6,tr').forEach(x => x.after('\n')); return d.body ? d.body.textContent : ''; };
   function typeTitle(s){
@@ -976,7 +1058,10 @@ const OL_EDITOR = (() => {
     picture(f, r.id);
   }
 
-  const E = { rows, row, el, up, group, changed, sync, draw, focus, after, step, toText, setCur, place, get W(){ return W; }, get src(){ return ctx && ctx.bible; }, keep:id => !!(ctx && ctx.keep && ctx.keep(id)), put:a => { setRows(a); draw(true); }, on:() => !!o && !!R && mine, blank:id => splice(at(id), 1, olRow('text', { id })) };
+  const E = { rows, row, el, up, group, changed, sync, draw, focus, after:id => after(baseOf(id)), step:(id, d) => step(baseOf(id), d), toText, setCur, place, get W(){ return W; }, get src(){ return ctx && ctx.bible; }, keep:id => !!(ctx && ctx.keep && ctx.keep(id)), put:a => { setRows(a); draw(true); }, on:() => !!o && !!R && mine, blank:id => { const u = subOf(id); if (u) ctx.dropPlace(u.id, u.k); else splice(at(id), 1, olRow('text', { id })); },
+    /* Место выбрано, Enter — пустая строка внутри блока; разделено по стихам или главы ещё нет — дальше по проповеди */
+    next:id => { const u = subOf(id), r = row(baseOf(id)), p = row(id); if (!ctx.more || !r || r.of || !p || !p.sel.length) after(baseOf(id)); else { ctx.more(r.id, u ? u.k : 0, true); bar.fillAll(); } },
+    own:id => { const u = subOf(id) || { id, k:0 }; ctx.manual(u.id, u.k, 'on'); }, unown:(id, t) => { const u = subOf(id); if (u){ ctx.manual(u.id, u.k, 'off', t); bar.fillAll(); } } };
   const bar = olBar(E);
 
   /* ----- Лист ----- */
@@ -999,6 +1084,7 @@ const OL_EDITOR = (() => {
     D.addEventListener('compositionstart', e => { comp = true; O.hidden = true; if (e.target === R){ const q = whole(); if (q && !q.col && q.a.i !== q.b.i) cut(q); } });
     D.addEventListener('compositionend', () => { comp = false; setTimeout(() => { if (!R || comp) return; const y = yAt(document.activeElement); if (y) readY(y); else reconcile(); caretSync(); if (!later) dashes(); if (later){ const x = later; later = null; update(x); } }); });
     D.addEventListener('paste', onPaste);
+    D.addEventListener('change', e => { if (e.target.dataset.mf === 'vs') ctx.manual(e.target.closest('.ln').dataset.id, +e.target.closest('.plc').dataset.s, 'sync'); });
     D.addEventListener('copy', e => { if (document.activeElement === R){ const q = whole(); if (q && !q.col) copyOut(e, q); } });
     D.addEventListener('cut', e => { if (document.activeElement === R){ const q = whole(); if (q && !q.col && copyOut(e, q)) cut(q); } });
     D.addEventListener('dragstart', e => e.preventDefault());
@@ -1008,10 +1094,11 @@ const OL_EDITOR = (() => {
     D.addEventListener('focusout', e => { const n = e.target.closest('.ln'), id = n ? n.dataset.id : null; setTimeout(() => {
       if (!R) return;
       const v = document.activeElement;
-      if (id && bar.ed === id && !(el(id) && el(id).contains(v)) && document.hasFocus()) bar.fold(cur !== id ? cur : null);
+      if (id && baseOf(bar.ed) === id && !(el(bar.ed) && el(bar.ed).contains(v)) && document.hasFocus()) bar.fold(cur !== id ? cur : null);
+      if (id) leave(id, e.target);
       place();
     }); });
-    W.addEventListener('mousedown', e => { down = e.target; drag = !e.target.closest('#fmt,#opts'); if (e.target.closest('#opts,#fmt,.bar,.rm,.rt,.tr,.mini,.gap,.cut')) e.preventDefault(); });
+    W.addEventListener('mousedown', e => { down = e.target; drag = !e.target.closest('#fmt,#opts'); if (e.target.closest('#opts,#fmt,.bar,.rm,.rt,.tr,.mini,.gap,.cut,.px,.opl')) e.preventDefault(); });
     W.addEventListener('click', onClick);
     if (matchMedia('(hover:hover)').matches){
       R.addEventListener('pointerover', e => { const n = e.target.closest('.ln'), r = n && row(n.dataset.id); over = r && r.type === 'scripture' ? grpOf(r) : null; heat(); });
@@ -1055,7 +1142,7 @@ const OL_EDITOR = (() => {
   function update(doc, c){
     if (!R) return;
     if (comp){ later = doc; return; }
-    const a = document.activeElement, here = !!c || D.contains(a), inR = !c && (a === R || !!yAt(a)), wide = inR && !getSelection().isCollapsed; if (inR) caretSync(); c = c || car;   // выделено несколько букв — выделение не трогаем
+    const a = document.activeElement, here = !!c || D.contains(a), inR = !c && (a === R || !!yAt(a)), wide = inR && !getSelection().isCollapsed; if (wide || (inR && a === R)) caretSync(); c = c || car;   // выделено несколько букв — выделение не трогаем
     const wip = bar.ed && row(bar.ed), p = c && spot(c.id), q = W.getBoundingClientRect(), near = !p || (p.bottom > q.top && p.top < q.bottom);   // отлистнули — лист остаётся где был
     o = doc; hist = []; redoS = []; c = live(c);
     if (wip && olNoPlace(wip)) setRows(rows().map(r => r.id === wip.id && r.type === 'text' && !r.text ? wip : r));   // здесь как раз выбирают место: в облаке это пока пустая строка
@@ -1075,5 +1162,5 @@ const OL_EDITOR = (() => {
     W = D = T = R = O = F = C0 = C1 = FILE = ctx = o = null; mine = false;
     ['--vh', '--vt'].forEach(k => document.documentElement.style.removeProperty(k));
   }
-  return { ICO, open, update, close, undo, redo, drop(id){ bar.stop(); E.blank(id); draw(true); changed(); }, focus, select, edit(id){ const r = row(id); if (!mine || !r) return; if (r.type === 'scripture' && r.cx === undefined) bar.open(id); else focus(id, 0); }, doc:() => o, car:() => car, node:el, on:() => !!R };
+  return { ICO, open, update, close, undo, redo, drop(id){ bar.stop(); E.blank(id); draw(true); changed(); }, focus, select, edit(id){ const r = row(id); if (!mine || !r) return; if (r.type === 'scripture' && !/#/.test(id) && r.ps){ focus(id, 0); return; } if (r.type === 'scripture') bar.open(id); else focus(id, 0); }, bar:id => bar.open(id), doc:() => o, car:() => car, node:el, on:() => !!R };
 })();

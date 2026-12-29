@@ -49,7 +49,7 @@ function syncSlides(){
 /* Слайд выбрали на листе: лента, слайд справа и меню — за ним */
 function slidesPick(){
   if (!inSlides()) return;
-  markFilm(); filmReveal(selId); closeTrPanel(); renderStage(); renderSide();
+  markFilm(); filmReveal(selId); renderStage(); renderSide();
 }
 function markFilm(){ filmEl.querySelectorAll('.st').forEach(x => x.classList.toggle('on', x.dataset.id === selId)); }
 
@@ -525,13 +525,9 @@ function renderSide(){
   const n = slideNums()[b.id];
   sideEl.className = 'side t-' + b.type;
   sideEl.style.setProperty('--tc', 'var(--c-' + b.type + ')');
-  const body = h('div', { class:'bbody' });
-  if (BODY[b.type]) BODY[b.type](srcOf(b), body, n);   // у части отрывка правится весь отрывок
-  if (readOnly()) body.inert = true;   // просмотр: поля серые (CSS по [inert]), щелчок подсвечивает «Редактировать» (lock.js); плашки «Только просмотр» нет с этапа 9.8
   const rows = underRows(b);
-  put(sideEl, rows.length ? h('div', { class:'under' }, rows) : null, body.firstChild ? body : null, checksCard());
+  put(sideEl, rows.length ? h('div', { class:'under' }, rows) : null, checksCard());
   // «доработать» — кнопкой над слайдом (stageBar); переставляют, дублируют и удаляют слайды в ленте слева
-  growAll(sideEl);   // «Дублировать» и «Удалить» — значками на миниатюре в ленте (этап 7.4)
   sideEl._key = sideKey(b); sideEl._b = b;
 }
 function syncSide(){
@@ -577,9 +573,9 @@ function checksLater(){ clearTimeout(checksT); checksT = setTimeout(() => { cons
 
 /* ----- Обновление после правки ----- */
 /* Перерисовать настройки и панель выбранного слайда; миниатюра и предпросмотр обновляются сразу, без паузы */
-function rerender(b, focusKey, offset){
+function rerender(b){
   if (!inSlides()) return;
-  if (b.type === 'scripture'){ rerenderPassage(srcOf(b), focusKey, offset); return; }
+  if (b.type === 'scripture'){ rerenderPassage(srcOf(b)); return; }
   if (b.id === selId){
     const bar = stageEl.querySelector('.stage-bar');
     if (bar) bar.replaceWith(stageBar(b, slideNums()[b.id]));
@@ -589,10 +585,9 @@ function rerender(b, focusKey, offset){
   refreshThumb(b);
   if (PREVIEW[b.type]){ clearTimeout(previewTimers[b.id]); runPreview(b); }
   else updateCounter(b);
-  if (focusKey) focusRich(focusKey, offset);
 }
 /* Писание (и отрывок): части могли появиться, пропасть или сдвинуться — лента и сцена точечно, справа — заново */
-function rerenderPassage(b, focusKey, offset){
+function rerenderPassage(b){
   const cur = curBlock();
   syncFilm();
   if (cur && srcOf(cur) === b){
@@ -603,7 +598,6 @@ function rerenderPassage(b, focusKey, offset){
     stageEl._fp = thumbFp(u);
   }
   unitsOf(b).forEach(u => { clearTimeout(previewTimers[u.id]); runPreview(u); });
-  if (focusKey) focusRich(focusKey, offset);
 }
 /* Данные слайда изменились: пересчитать предпросмотр, подпись и заглушку */
 function updateCounter(b){

@@ -151,7 +151,7 @@ def test_rows_show_what_the_slides_hold(browser, base_url):
     t = pg.inner_text(".rows") + pg.evaluate("[...document.querySelectorAll('.rows input')].map(i => i.value).join(' ') + state.blocks.filter(b => b.type === 'image' || b.type === 'video').map(b => b.desc).join(' ')")   # комментарии на листе свёрнуты
     for s in ("Марка 4:3–6", "Пояснение слова", "Место не выбрано", "ВЕРХ", "Низ", "Просто христианство", "Своё название", "1:30–до конца", "Карта"):
         assert s.replace(" ", "") in t.replace("\u00a0", " ").replace(" ", ""), s   # «Верх» — прежний caps: на листе заглавными
-    assert "Десницкий" in t
+    assert pg.locator(".rows [data-mf=tr]").input_value() == "Десницкий"
     assert pg.locator(".rows .v mark").count() >= 1 and pg.locator(".rows .v b").count() >= 1   # оформление стихов видно
     done(ctx, pg)
 
@@ -424,7 +424,7 @@ def test_both_tabs_see_each_other(browser, base_url):
             pg.wait_for_selector(".paper .rows")
     pg.evaluate("setView('text')")
     pg.wait_for_selector(".paper .rows")
-    assert not pg.evaluate("canUndo()") and pg.evaluate("canon({ meta:state.meta, b:state.blocks })").replace("Синодальный перевод", "Синодальный") == start.replace("Синодальный перевод", "Синодальный") and pg.evaluate(SHEET) == ""
+    assert not pg.evaluate("canUndo()") and pg.evaluate("canon({ meta:state.meta, b:state.blocks })") == start and pg.evaluate(SHEET) == ""
     for _ in range(steps):
         pg.locator(".hist-redo").click()
     assert pg.evaluate("s => { const k = x => canon(JSON.parse(x).blocks); return k(s) === k(JSON.stringify(state)); }", end) and pg.evaluate(SHEET) == ""

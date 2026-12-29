@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from conftest import cloud_page
+from conftest import only_chromium, cloud_page
 from test_stage116 import GOOD, ME, MEMBERS, caret, done, opened, passage, record, sermon
 
 UP = lambda s: '<span class="up">' + s + '</span>'
@@ -126,6 +126,7 @@ def test_aa_on_selection_there_and_back(browser, base_url):
 
 
 def test_typing_continues_capitals(browser, base_url):
+    only_chromium("в Firefox после Enter буквы обычные: «АА» включают ещё раз")
     ctx, pg = sheet(browser, base_url, thesis("t1", part("Мысль", caps=True)))
     caret(pg, "t1", 2)
     pg.keyboard.type("э")

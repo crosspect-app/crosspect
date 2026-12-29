@@ -185,7 +185,6 @@ function renderAll(){
   renderMain();
 }
 function renderMain(){
-  closeTrPanel();
   txPage(screen === 'sermon' && !!state);   // конспект — светлый или тёмный по теме, остальное тёмное (texttab.js)
   document.body.dataset.screen = screen;
   document.body.classList.toggle('wall-on', screen === 'home' && !cloudGate() && !wallHold);   // стена слайдов на фоне — только за списком (этап 9.2)

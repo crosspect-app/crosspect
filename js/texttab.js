@@ -77,7 +77,7 @@ function txScreen(){
 }
 function txOpen(old){
   const mine = !readOnly(), L = TX.leave, back = L && L.id === state.id ? L : null;
-  TX.leave = null; TX.id = state.id; TX.mine = mine; TX.mark = ''; TX_ROWS.fresh.clear();
+  TX.leave = null; TX.id = state.id; TX.mine = mine; TX.mark = ''; TX_ROWS.fresh.clear(); TX_ROWS.blank = null;
   const rows = TX_ROWS.rows = txDerive(old);
   OL_EDITOR.open(TX.host, txDoc(rows), Object.assign({ id:state.id, mine }, TX_CTX));
   OL_PANELS.fit(); OL_PANELS.fresh();
@@ -123,7 +123,16 @@ const TX_CTX = {
   step:key => histStep(key, txCarOf(OL_EDITOR.car(), OL_EDITOR.doc().rows)), undo:() => undo(), redo:() => redo(),
   keep:id => !!blockById(id) && !TX_ROWS.fresh.has(id),
   pack:txPack, unpack:txUnpack,
-  line:(r, i, a, k, off) => txParts(r, b => txLine(b, i, a, k, off)), unline:(r, k) => txParts(r, b => txUnline(b, k)),
+  line:(r, i, a, k, off) => txParts(r, b => txLine(b, i, a, k, off), b => txScrLine(b, i, a, k, off)), unline:(r, k) => txParts(r, b => txUnline(b, k), b => txScrUnline(b, k)),
+  /* Слайд Писания из нескольких частей: пустая строка после части k (go — если дальше уже есть свой текст, курсор — в него), место, «Свой перевод» */
+  more(id, k, go){
+    const b = blockById(id); if (!b || readOnly()) return; const n = b.items[k + 1];
+    TX.car = Object.assign({ u:b.id, k:-1 }, go && n && n.kind === 'text' ? { y:txFieldAt(b, k + 1), off:0 } : txBlank(b, k + 1)); txSync();
+  },
+  tidy(id){ const b = blockById(id); if (!b || b.type !== 'scripture') return; if (txTidyScr(b)){ histStep('tidy|' + id); TX.busy = true; change(); TX.busy = false; if (triOn()) syncSlides(); } txSync(); },
+  addPlace:(id, n) => txPart(id, b => { const i = txItemOf(b, n), f = txFields(b)[n]; TX_ROWS.blank = null; b.items.splice(i, f && f.o ? 1 : 0, newScripture(curLang())); return () => OL_EDITOR.bar(id + '#' + i); }),
+  dropPlace:(id, k, blank) => txPart(id, b => { b.items.splice(k, 1); k = txOneLine(b, k); if (!b.items.length) b.items.push(newScripture(curLang())); if (blank) return txBlank(b, k); const y = txFieldAt(b, Math.max(0, k - 1)); return { y:Math.max(0, y), off:'end' }; }),
+  manual:(id, k, what, j, x, y) => txPart(id, b => txManual(b, k, what, j, x, y)),
   cut:(r, i, on) => txScrEdit(r, b => txCut(b, i, on)), reset:r => txScrEdit(r, txReset), fixed:r => txFixed(blockById(srcId(r.id))),
   plain:r => { const b = blockById(r.id); return !b ? '' : b.type === 'scripture' ? slideText(b) : plain(b.text); },
   clip:() => !triOn(),   // слайда рядом нет — картинку прикрепляют к строке
@@ -146,11 +155,20 @@ const TX_CTX = {
   bible:{
     lastTr:() => OL_TR[curLang()] ? curLang() : 'ru', setTr:() => {},   // последний перевод — в самом конспекте: его ставит и выбор места в «Слайдах»
     load:r => bibleData(r.lang) ? Promise.resolve() : bookText(r.lang, r.book),
-    fill:() => { state.blocks.forEach(b => { const it = txScr(b); if (it && it.sel.length && !it.verses.some(v => plain(v.text).trim())) syncVerses(it); }); passageTidyAll(); histQuiet(); if (editing() || !cloudSermon()) change(); txSync(); }
+    fill:() => { state.blocks.forEach(b => { if (b.type === 'scripture') b.items.forEach(it => { if (it.kind === 'scripture' && !it.manual && it.sel.length && !(it.verses || []).some(v => plain(v.text).trim())) syncVerses(it); }); }); passageTidyAll(); histQuiet(); if (editing() || !cloudSermon()) change(); txSync(); }
   }
 };
 /* Линия в тезисе: части блока меняются, курсор — в ту же часть. Один шаг отмены */
-function txParts(r, f){
+/* Части слайда Писания: f возвращает, куда поставить курсор, или что сделать, когда лист обновится */
+function txPart(id, f){
+  const b = blockById(id); if (!b || b.type !== 'scripture' || readOnly()) return;
+  histStep('', txCarOf(OL_EDITOR.car(), OL_EDITOR.doc().rows));
+  const at = f(b); TX.busy = true; change(); TX.busy = false;
+  if (at && typeof at !== 'function') TX.car = Object.assign({ u:b.id, k:-1 }, at);
+  txSync(); if (triOn()) syncSlides(); if (typeof at === 'function') at();
+}
+function txParts(r, f, g){
+  if (r.type === 'scripture'){ txPart(r.id, g); return; }
   const b = blockById(r.id); if (!b || b.type !== 'thesis' || readOnly()) return;
   histStep('', txCarOf(OL_EDITOR.car(), OL_EDITOR.doc().rows));
   const at = f(b); if (!at){ hist.step = undefined; return; }

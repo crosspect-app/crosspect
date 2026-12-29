@@ -93,7 +93,8 @@ def test_text_view(page, sermon):
     assert "v=" not in page.evaluate("location.hash")   # «Текст» — вкладка по умолчанию (этап 11.6)
     body = page.inner_text("main").lower()
     assert "включить свет в зале" in body      # заметка оператору
-    assert "иоанна 3:16" in body               # место Писания
+    mf = [page.locator(".paper [data-mf=%s]" % f).input_value() for f in ("book", "chapter", "vs")]
+    assert mf == ["Иоанна", "3", "16"]         # место Писания, введённое вручную, — полями
     assert page.locator(".film").count() == 0   # в «Тексте» ленты слайдов нет
     page.locator(".seg button", has_text="Слайды").click()
     page.wait_for_function("view === 'slides'")
