@@ -81,7 +81,7 @@ def test_model_keeps_upload_fields_and_drops_bad_ones(page):
 
 def test_upload_shrinks_to_webp_and_puts_it_on_slide(page, sermon, tmp_path):
     open_img(page, sermon)
-    assert page.locator(".stage .sl-pic").count() == 0 and page.locator(".stage .im-plus").is_visible()   # пока нет картинки — место под неё
+    assert page.locator(".stage .sl-pic").count() == 0 and page.locator(".stage .im-empty").is_visible()   # пока нет картинки — место под неё
     upload(page, png(tmp_path, 3200, 1600))
     b = blk(page)
     assert b["mode"] == "upload" and b["imageId"].startswith("p") and (b["imgW"], b["imgH"]) == (2560, 1280)

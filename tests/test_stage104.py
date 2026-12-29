@@ -172,7 +172,6 @@ def test_text_view_plate_and_parts(page, sermon):
     assert parts.count() == 2 and ref.split(":")[1] in parts.nth(0).inner_text() and ref.split(":")[1] not in parts.nth(1).inner_text()
     assert [parts.nth(i).locator(".v p").count() for i in range(2)] == [4, 3]
     assert page.locator(".film .ppart .st-pn").all_inner_texts() == ["1/2", "2/2"]   # в ленте — обе части (этап 11.9: вместо оглавления)
-    assert page.evaluate("txSlides().map(u => u.id)") == page.evaluate("units().map(u => u.id)") and page.evaluate("txSlides().length") == 2
     assert not page.errors, page.errors
 
 

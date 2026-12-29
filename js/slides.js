@@ -445,7 +445,7 @@ function renderStage(){
   put(stageEl, stageBar(b, n),
     h('div', { class:'stage-view' }, stageVisual(b, n), h('div', { class:'stage-info' })),
     TYPES[b.type].slide && !triOn() ? speechBox(b) : null);   // рядом с листом поле не нужно: текст — на листе
-  stageEl._id = b.id; stageEl._fp = thumbFp(b);
+  stageEl._id = b.id; stageEl._fp = thumbFp(b); stageEl._ro = readOnly();
   if (slideDrawn(b)){ clearTimeout(previewTimers[b.id]); runPreview(b); }   // и картинка — сразу, а не через 90 мс после ResizeObserver (этап 10.9.6.8)
   stageHold(b, prev);
 }
@@ -473,9 +473,9 @@ function syncStage(){
   if (stageEl._id !== b.id){ renderStage(); return; }
   const n = slideNums()[b.id];
   const bar = stageEl.querySelector('.stage-bar'); if (bar) bar.replaceWith(stageBar(b, n));
-  const fp = thumbFp(b);
-  if (stageEl._fp !== fp){
-    stageEl._fp = fp;
+  const fp = thumbFp(b), ro = readOnly();
+  if (stageEl._fp !== fp || (b.type === 'image' && stageEl._ro !== ro)){   // «+» на пустой картинке — только в правке
+    stageEl._fp = fp; stageEl._ro = ro;
     if (b.type === 'image') imageStage(b, n);
     else if (PREVIEW[b.type]){ clearTimeout(previewTimers[b.id]); runPreview(b); }
     else { const v = stageEl.querySelector('.ph-big, .note-plate'); if (v) v.replaceWith(stageVisual(b, n)); }

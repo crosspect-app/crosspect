@@ -526,6 +526,7 @@ function ptAdd(id){
   setTimeout(() => { const el = sideEl && sideEl.querySelector('.pic-panel textarea.pt-text'); if (el) el.focus(); }, 0);
 }
 function layerMove(id, lid, d){
+  picUI.sel.set(id, lid);   // верхний элемент выбран и без щелчка: переставили — выбран он же
   picLayersSet(id, L => { const i = L.findIndex(l => l.id === lid), j = i + d; if (i < 0 || j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; });
 }
 function layerRemove(id, lid){

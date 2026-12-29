@@ -1622,7 +1622,7 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
 .ph-cur .ph-change{margin-left:auto}
 .side .grp-author .grid-2{grid-template-columns:1fr 1fr;gap:8px}   /* 26.11: имя и фамилия в одну строку */
 .grp-layers .ly-list{display:flex;flex-direction:column;gap:10px}   /* этап 10.9.6.4: элементы слайда отдельным блоком */
-.pic-add{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}   /* 26.11: плитки добавления над списком */
+.pic-add{gap:8px}
 .ly-tile{display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px;border:1px dashed var(--line-2);border-radius:10px;background:none;color:var(--text);font:inherit;font-size:13px;cursor:pointer}
 .ly-tile .ic{width:18px;height:18px;color:var(--accent)}
 .ly-tile:hover,.ly-tile:focus-visible,.ly-tile.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,transparent)}

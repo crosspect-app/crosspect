@@ -10,9 +10,9 @@ SERMON = {
     "app": "swp-sermon", "v": 2, "id": "nj", "meta": {"title": "Проверочная проповедь", "date": "2026-12-27", "firstName": "Андрей", "lastName": "Матвиенко"},
     "settings": {"lang": "ru"},
     "blocks": [
-        {"id": "th", "type": "thesis", "parts": [{"kind": "text", "html": "", "caps": True}, {"kind": "text", "html": ""}]},
-        {"id": "qt", "type": "quote", "text": "", "first": "Корри", "last": "тен Бум"},
-        {"id": "sc", "type": "scripture", "items": [
+        {"id": "th", "type": "thesis", "speech": "Раз", "parts": [{"kind": "text", "html": "", "caps": True}, {"kind": "text", "html": ""}]},
+        {"id": "qt", "type": "quote", "speech": "Два", "text": "", "first": "Корри", "last": "тен Бум"},
+        {"id": "sc", "type": "scripture", "speech": "Три", "items": [
             {"kind": "scripture", "manual": True, "mBook": "Иакова", "mChapter": "1", "mVerses": "1-12", "translation": "свой", "verses": [V(n) for n in range(1, 13)]},
             {"kind": "text", "html": ""}]},
     ],
@@ -85,7 +85,7 @@ def test_bar_dim_without_caret_and_works_from_idle(page):
     assert page.locator(".fmtbar.on").count() == 1
     page.keyboard.type("Вера")
     assert "<b>Вера</b>" in page.evaluate("state.blocks.find(b => b.id === 'th').parts[0].html")
-    page.locator(".stage-bar .cap").click()
+    page.evaluate("document.activeElement.blur()")   # щелчок по серому фону колонок курсор не забирает (ol-panels.js, cols)
     page.wait_for_timeout(100)
     assert page.locator(".fmtbar.on, .fbtn.on").count() == 0 and bar.is_visible()
     assert not page.errors, page.errors

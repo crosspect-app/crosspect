@@ -25,7 +25,7 @@
 :where(.cols) :where(*){box-sizing:border-box}
 :where(.paper,.pan) :where(*){min-width:0}
 :where(.paper) :where(p,h1,h2){margin:0}
-.cols [hidden]{display:none!important}
+.cols [hidden]:not(.pic-pane){display:none!important}
 :where(.cols) :where(a){color:inherit}
 :where(.cols) :focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 :where(.cols) .icon{flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:none;color:var(--mut)}

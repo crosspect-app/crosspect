@@ -130,7 +130,7 @@ def test_buttons_stop_at_settings_range(browser, base_url):
     minus, plus = st.locator("button").nth(0), st.locator("button").nth(1)
     minus.click()
     assert page.evaluate("state.blocks[0].items[1].scale") == 98 and minus.is_disabled() and not plus.is_disabled()
-    plus.click(); plus.click(); plus.click()
+    plus.click(); plus.click()   # шаг — 5: 98 → 100 → 101
     assert page.evaluate("state.blocks[0].items[1].scale") == 101 and plus.is_disabled() and not minus.is_disabled()
     assert not page.errors, page.errors
     ctx.close()
