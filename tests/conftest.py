@@ -68,6 +68,15 @@ def browser(_pw):
     b.close()
 
 
+@pytest.fixture(autouse=True)
+def _close_contexts(request):
+    """Тест упал, не дойдя до ctx.close(), — его вкладки закрываем сами: иначе копят память и тормозят остальные."""
+    yield
+    if "browser" in request.fixturenames:
+        for c in request.getfixturevalue("browser").contexts:
+            c.close()
+
+
 @pytest.fixture
 def sermon():
     return json.loads((FIXTURES / "sermon.json").read_text(encoding="utf-8"))
@@ -162,7 +171,7 @@ def start_blank(page):
     page.evaluate("newSermon()")
     page.wait_for_selector(".sheet[aria-label='О проповеди']")
     page.evaluate("closeSettings(true); setView('slides')")   # новая открывается на «Тексте» (этап 11.6)
-    page.wait_for_function("screen === 'sermon' && view === 'slides' && !document.querySelector('.paper')")
+    page.wait_for_function("screen === 'sermon' && view === 'slides' && (triOn() || !document.querySelector('.paper'))")
 
 
 def cfg_tab(page, name):

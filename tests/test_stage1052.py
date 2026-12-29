@@ -59,12 +59,12 @@ def test_person_has_photos_in_order_and_hint_puts_first(page, sermon):
     assert not page.errors, page.errors
 
 
-# ---------- «Из фотобанка» ----------
+# ---------- «Фото автора» ----------
 
 def test_from_bank_button_search_pick_and_undo(page, sermon):
     open_q(page, sermon, first="Пётр", last="Петров", caption="своя подпись")
     btn = page.locator(".side .au-bank")
-    assert btn.inner_text() == "Из фотобанка" and page.locator(".side .ph-panel").count() == 0   # есть и без фото
+    assert btn.inner_text().strip() == "Фото автора" and btn.get_attribute("title") == "Выбрать фото из фотобанка" and page.locator(".side .ph-panel").count() == 0   # есть и без фото
     btn.click()
     sh = page.locator(".pk-sheet")
     sh.wait_for()

@@ -55,15 +55,14 @@ def test_pipette_and_any_color_for_outline(page, sermon):
     one_pic(page, sermon)
     page.evaluate(FAKE_DROPPER)
     page.locator(".stage .pic-hit").click()
-    page.locator(".side .ly-card.on .ly-more").click()   # настройки скрыты, пока их не раскроют (25 декабря 2026)
     page.evaluate("picPanelRefresh('i1')")
-    page.locator(".side .ly-card.on .pic-tab[data-tab='out']").click()
-    assert page.locator(".side .ly-card.on .ph-color").count() == 1
-    page.locator(".side .ly-card.on .ph-pipette").click()
+    page.locator(".side .ly-body .pic-tab[data-tab='out']").click()
+    assert page.locator(".side .ly-body .ph-color").count() == 1
+    page.locator(".side .ly-body .ph-pipette").click()
     page.wait_for_function("(blockById('i1').layers[0].pic || {}).outline")
     o = layers(page)[0]["pic"]["outline"]
     assert o["color"] == "#12ab34" and o["w"] == 0   # этап 10.9.6.3: цвет не меняет толщину
-    assert page.locator(".side .ly-card.on .ph-color").input_value() == "#12ab34"
+    assert page.locator(".side .ly-body .ph-color").input_value() == "#12ab34"
     assert not page.errors, page.errors
 
 
@@ -71,17 +70,16 @@ def test_no_pipette_button_without_eyedropper_api(page, sermon):
     one_pic(page, sermon)
     page.evaluate("delete window.EyeDropper")
     page.locator(".stage .pic-hit").click()
-    page.locator(".side .ly-card.on .ly-more").click()   # настройки скрыты, пока их не раскроют (25 декабря 2026)
     page.evaluate("picPanelRefresh('i1')")
-    assert page.locator(".side .ly-card.on .ph-pipette").count() == 0 and page.locator(".side .ly-card.on .ph-color").count() == 1
+    assert page.locator(".side .ly-body .ph-pipette").count() == 0 and page.locator(".side .ly-body .ph-color").count() == 1
 
 
 def test_pipette_for_text_color(page, sermon):
     text_page(page, sermon)
     page.evaluate(FAKE_DROPPER)
-    page.locator(".side .ly-card[data-l='t1'] .ly-head").click()
+    page.locator(".side .ly-card[data-l='t1']").click()
     page.evaluate("picPanelRefresh('i1')")
-    page.locator(".side .ly-card.on .pt-color-btn").click()   # этап 10.9.6.6: палитра по кружку
-    page.locator(".side .ly-card.on .ph-pipette").click()
+    page.locator(".side .ly-body .pt-color-btn").click()   # этап 10.9.6.6: палитра по кружку
+    page.locator(".side .ly-body .ph-pipette").click()
     page.wait_for_function("blockById('i1').layers.find(l => l.id === 't1').color === '#12ab34'")
     assert not page.errors, page.errors

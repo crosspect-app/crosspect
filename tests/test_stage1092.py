@@ -58,11 +58,13 @@ def test_model_layers_and_modes(page):
     assert not page.errors, page.errors
 
 
-def test_mode_switch_has_two_options(page, sermon):
+def test_ask_slide_has_no_mode_switch(page, sermon):
+    """Этап 11.9: переключателя «Попросить редактора / Загрузить» нет — добавить картинку и описать её можно сразу."""
     open_sermon(page, img_sermon(sermon, mode="ask"))
     page.evaluate("selectBlock('i1')")
-    page.wait_for_selector(".side .toggle")
-    assert page.locator(".side .toggle").first.locator("button").all_text_contents() == ["Попросить редактора", "Загрузить"]
+    page.wait_for_selector(".side .pic-panel")
+    assert page.locator(".side .toggle").count() == 0
+    assert page.locator(".side .pic-pick").is_enabled() and page.locator(".side .pt-add").is_enabled()
     assert page.locator(".side textarea").first.is_visible()
     assert not page.errors, page.errors
 
@@ -92,14 +94,16 @@ def test_layer_order_up_down_and_jpeg(page, sermon):
     assert blue(jpeg_px(page, [[960, 540]])[0])   # синяя сверху
     # в панели сверху — верхний слой; «Ниже» у синей
     assert page.locator(".side .ly-card").first.get_attribute("data-l") == "b"
-    page.locator(".side .ly-card[data-l='b'] .ly-down").click()
+    page.locator(".side .ly-down").click()
     assert [l["id"] for l in layers(page)] == ["b", "a"]
     assert page.evaluate("[...document.querySelectorAll('.stage .sl-pic img')].map(x => x.dataset.l)") == ["b", "a"]
     assert red(jpeg_px(page, [[960, 540]])[0])
-    page.locator(".side .ly-card[data-l='b'] .ly-up").click()
+    page.locator(".side .ly-card[data-l='b']").click()   # синяя теперь внизу — выбираем её
+    page.locator(".side .ly-up").click()
     assert [l["id"] for l in layers(page)] == ["a", "b"]
     # удалить верхнюю — снова красная; слайд остаётся
-    page.locator(".side .ly-card[data-l='b'] .ly-del").click()
+    assert page.locator(".side .ly-card.on").get_attribute("data-l") == "b"
+    page.locator(".side .ly-del").click()
     assert [l["id"] for l in layers(page)] == ["a"]
     assert red(jpeg_px(page, [[960, 540]])[0])
     assert not page.errors, page.errors
@@ -191,7 +195,6 @@ def test_shadow_slider_from_zero(page, sermon):
     put_image(page, "fixture-0001", "psh", 800, 600)
     open_img(page, sermon, imageId="psh", imgW=800, imgH=600, todo=False)
     page.wait_for_function("!!document.querySelector('.stage .sl-pic img[src]')")
-    page.locator(".side .ly-card.on .ly-more").click()   # настройки скрыты, пока их не раскроют (25 декабря 2026)
     assert page.locator(".side .sh-on").count() == 0   # этап 10.9.6.3: без галочки
     rng = ".side .sh-range"
     assert page.eval_on_selector(rng, "r => [r.min, r.value, r.disabled]") == ["0", "0", False]

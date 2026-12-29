@@ -8,12 +8,11 @@ def one_pic(page, sermon):
     open_img(page, sermon, todo=False, layers=[{"kind": "pic", "id": "a", "imageId": "p63", "imgW": 800, "imgH": 600, "place": {"x": 0.5, "y": 0.5, "w": 0.3}}])
     page.wait_for_function("document.querySelectorAll('.stage .sl-pic img[src]').length === 1")
     page.locator(".stage .pic-hit").click()
-    page.locator(".side .ly-card.on .ly-more").click()   # настройки скрыты, пока их не раскроют (25 декабря 2026)
 
 def set_range(page, sel, v):
     page.evaluate("([s, v]) => { const r = document.querySelector(s); r.value = v; r.dispatchEvent(new Event('input', { bubbles:true })); }", [sel, v])
 
-def card(page): return ".side .ly-card.on "
+def card(page): return ".side .ly-body "
 
 
 def test_picture_card_like_quote_photo(page, sermon):
@@ -53,10 +52,10 @@ def test_outline_color_independent_of_width(page, sermon):
 
 def test_layer_tools_plate(page, sermon):
     two_pics(page, sermon)
-    t = page.locator(".side .ly-card[data-l='b'] .ly-tools")
-    assert t.count() == 1 and t.locator("button").count() == 3 and t.locator("svg").count() == 3
-    assert [t.locator("button").nth(i).get_attribute("aria-label") for i in range(3)] == ["Выше", "Ниже", "Удалить"]
-    t.locator(".ly-del").click()
+    t = page.locator(".side .ub .ly-up, .side .ub .ly-down, .side .ub .ly-del")   # этап 11.9: кнопки выбранного элемента — в строке меню
+    assert t.count() == 3 and t.locator("svg").count() == 3
+    assert [t.nth(i).get_attribute("aria-label") for i in range(3)] == ["Выше", "Ниже", "Убрать со слайда"]
+    page.locator(".side .ly-del").click()
     assert [l["id"] for l in layers(page)] == ["a"]
     assert not page.errors, page.errors
 
@@ -65,7 +64,7 @@ def test_quote_settings_in_groups(page, sermon):
     from test_stage1053 import open_quote
     open_quote(page, sermon, photo={"id": "lewis-cs"})
     heads = page.evaluate("[...document.querySelectorAll('.side .grp > .grp-head')].map(e => e.firstChild.textContent)")
-    assert heads == ["Текст", "Автор", "Фото"]   # 26.11: «Расположение» — внутри «Текста»
+    assert heads == ["Фото", "Текст", "Автор"]   # этап 11.9: фото — в меню под слайдом, поля — ниже
     assert page.locator(".side .grp-photo .ph-panel").count() == 1 and page.locator(".side .grp-author .au-wrap").count() == 1
     # тень у фото цитаты — ползунок от 0, над обводкой
     from test_stage105 import select_photo

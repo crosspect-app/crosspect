@@ -17,7 +17,7 @@
 .cols.tri .film-count{padding:0 4px}
 .sv:not(.cols .sv) .film-top{display:none}
 .cols.tri .st:hover{background:var(--hov)}
-.cols.tri .st.on{background:var(--pl);box-shadow:none}body.ro .cols.tri .st.on{background:var(--soft);box-shadow:none}   /* жёлтый — «можно править», как и на листе */
+.cols.tri .st.on{background:var(--pl);box-shadow:none}body.ro .cols.tri .st.on{background:var(--card);box-shadow:none}   /* жёлтый — «можно править», как и на листе */
 .cols.tri .st.on .st-n{color:var(--text)}
 .cols.tri .st-thumb{box-shadow:0 1px 5px rgba(50,40,20,.2)}
 .cols.tri .st-cap{font-size:13.5px;line-height:18px}

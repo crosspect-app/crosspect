@@ -49,7 +49,8 @@ def test_opens_read_only_and_edit_takes_lock(browser, base_url):
     open_sermon(page, "s1")
     assert viewing(page)
     assert page.evaluate("readOnly()")
-    assert page.evaluate("document.querySelector('.side .bbody').inert")
+    off = "[...document.querySelectorAll('.side .under button')].map(b => b.disabled || !!b.closest('[inert]'))"   # меню под слайдом (этап 11.9)
+    assert page.evaluate(off) and all(page.evaluate(off))
     assert not page.locator(".film-end").count()
     assert "null" not in page.inner_text("#film-count")
     # правка в просмотре не проходит: без сообщения внизу, подсвечивается «Редактировать» (этап 9.8)
@@ -61,7 +62,7 @@ def test_opens_read_only_and_edit_takes_lock(browser, base_url):
     lock = page.evaluate("fakeCloud.db().sermons.s1.lock")
     assert lock["email"] == "admin@x.pl" and lock["name"] == "Админ"
     assert page.get_by_role("button", name="Сохранить", exact=True).is_visible()
-    assert not page.evaluate("document.querySelector('.side .bbody').inert")
+    assert not all(page.evaluate(off))
     assert page.locator(".film-end").count() == 1
     assert not page.errors, page.errors
     ctx.close()

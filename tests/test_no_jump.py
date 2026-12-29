@@ -18,7 +18,7 @@ SERMON = {
     ],
 }
 # места всех видимых элементов: шапка, правая панель, сцена (в «Тексте» — все строки листа). Само поле и слайд не считаем: в них меняется текст
-RECTS = """() => [...document.querySelectorAll('.topbar *, .side *, .stage-bar *, .speech, .speech *, .cols .rows > *, .cols .toc *')]
+RECTS = """() => [...document.querySelectorAll('.topbar *, .side *, .stage-bar *, .cols .rows > *, .cols > .film *')]
   .filter(e => !e.closest('.sl') && !e.closest('.rich *') && !e.closest('.count') && !e.closest('svg') && !e.closest('.prose-box > .fmtbar') && e.id !== 'hd-sub')
   .map(e => { const r = e.getBoundingClientRect(); return [e.tagName + '.' + e.className, r.x, r.y, r.width, r.height].map(v => typeof v === 'number' ? Math.round(v * 2) / 2 : v.replace(/ (on|off)\\b/g, '')); })"""
 
@@ -57,15 +57,17 @@ def test_nothing_moves_while_typing(browser, base_url, size):
         page.wait_for_timeout(300)
         for i in range(n):
             press_steps(page, page.locator(".side .bbody .rich").nth(i if bid != "sc" else (0, 11, 12)[i]), "%s, поле %d" % (bid, i + 1))
-        press_steps(page, page.locator(".speech .rich"), bid + ", «Текст к слайду»")
-    page.evaluate("setView('text')")
-    page.wait_for_selector(".paper .rows")
+    page.wait_for_selector(".paper .rows")   # три колонки (этап 11.9): текст к слайду набирают на листе, поля справа нет
     page.wait_for_timeout(300)
     lines = page.locator(".paper .ln.t .x")
     assert lines.count() == 3   # под каждым из трёх слайдов — свой текст
     for i in range(3):
-        press_steps(page, lines.nth(i), "«Текст», абзац %d" % (i + 1))
-    press_steps(page, page.locator(".paper .ln[data-id=qt] .x"), "«Текст», цитата")
+        page.evaluate("id => selectBlock(id)", ("th", "qt", "sc")[i])   # слайд выбран заранее: щелчок по строке не меняет меню справа
+        page.wait_for_timeout(300)
+        press_steps(page, lines.nth(i), "лист, абзац %d" % (i + 1))
+    page.evaluate("selectBlock('qt')")
+    page.wait_for_timeout(300)
+    press_steps(page, page.locator(".paper .ln[data-id=qt] .x"), "лист, цитата")
     assert not page.errors, page.errors
     ctx.close()
 

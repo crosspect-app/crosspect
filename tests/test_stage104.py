@@ -56,15 +56,14 @@ def test_select_part_stage_bar_and_own_speech(page, sermon):
     pid = page.evaluate("state.blocks[0].id + '~1'")
     page.locator(f".st[data-id='{pid}']").click()
     assert "отрывок, слайд 2 из 2" in page.inner_text(".stage-bar .cap").lower()
-    page.locator(".speech .rich").click()
+    page.evaluate("id => OL_EDITOR.focus(id, 'end')", pid)   # текст к части набирают на листе под ней (этап 11.9)
+    page.keyboard.press("Enter")
     page.keyboard.type("Вторая")
     r = page.evaluate("() => { const b = state.blocks[0]; return [b.speech, b.split.speech[1]]; }")
     assert r == ["Первая", "Вторая"]
-    # правая панель — весь отрывок, текущая часть подсвечена в списке
-    rows = page.locator(".split-sec .part-row")
-    page.wait_for_function("document.querySelectorAll('.split-sec .part-row').length === 2")   # панель перерисовывается после ввода — ждём, а не проверяем сразу
-    assert rows.count() == 2 and "on" in rows.nth(1).get_attribute("class")
-    assert "3 стиха" in rows.nth(1).inner_text()
+    # меню под слайдом — весь отрывок, текущая часть подсвечена в ленте
+    assert "on" in page.locator(".film .ppart .st").nth(1).get_attribute("class")
+    assert page.locator(".under .ub-per .ub-v").inner_text() == "3"
     assert not page.errors, page.errors
 
 
@@ -84,17 +83,15 @@ def test_fewer_parts_moves_speech_to_previous(page, sermon):
 def test_manual_breaks_follow_verses(page, sermon):
     open_sermon(page, sermon)
     put_blocks(page, "P => [P(6, { split:{ mode:'verses', per:2 } })]")   # стихи 3–8, части 3–4, 5–6, 7–8
-    page.locator(".split-sec .toggle button", has_text="Вручную").click()
+    assert page.locator(".rows [data-cut]").count() == 2   # деление вручную — на листе (этап 11.9): два разрыва
+    # «Разделить здесь» перед стихом 4 — новый слайд, деление стало ручным с теми же разрывами; «×» — убрал
+    page.locator(".rows .v").first.hover()
+    page.locator('.rows [data-gap="1"]').click()
     assert page.evaluate("state.blocks[0].split.mode") == "manual"
-    assert page.evaluate("state.blocks[0].split.breaks") == [5, 7]   # линии там, где были разрывы
-    lines = page.locator(".verses.manual .vbreak")
-    assert lines.count() == 6   # над первым стихом и между стихами
-    assert page.locator(".verses.manual .vbreak.on").count() == 2
-    assert page.locator(".verses.manual .vb-cap").all_inner_texts() == ["СЛАЙД 1", "СЛАЙД 2", "СЛАЙД 3"]
-    # нажал на линию перед стихом 4 — новый слайд; ещё раз — убрал
-    page.locator(".verses.manual .vbreak").nth(1).click()
     assert page.evaluate("state.blocks[0].split.breaks") == [4, 5, 7]
-    page.locator(".verses.manual .vbreak").nth(1).click()
+    assert page.locator(".rows [data-cut]").count() == 3 and page.locator(".film .ppart").count() == 4
+    page.locator(".rows .v").first.hover()
+    page.locator(".rows [data-cut]").first.click()
     assert page.evaluate("state.blocks[0].split.breaks") == [5, 7]
     # сняли стих 5 — линия у стиха 6; сняли 6 — у 7 уже есть: одна линия; сняли 7, 8 — после линии стихов нет
     js = "n => { const it = state.blocks[0].items[0]; it.sel = it.sel.filter(x => x !== n); it.verses = it.verses.filter(v => +v.num !== n); change(); return state.blocks[0].split.breaks; }"
@@ -110,9 +107,9 @@ def test_split_disabled_for_complex_slide(page, sermon):
     open_sermon(page, sermon)
     put_blocks(page, "P => { const b = P(5, { split:{ mode:'verses', per:2 } }); b.items.push(newTextItem()); return [b]; }")
     assert page.evaluate("units().length") == 1
-    sec = page.locator(".split-sec")
-    assert "off" in sec.get_attribute("class")
-    assert "одно место Писания" in sec.get_attribute("title")
+    page.wait_for_selector(".under .ub-size")
+    assert page.locator(".under").get_by_role("button", name="Разделить: по нескольку стихов на слайде").count() == 0
+    assert page.locator(".rows [data-gap]").count() == 0 and page.locator(".film .ppart").count() == 0
     assert not page.errors, page.errors
 
 
@@ -121,20 +118,24 @@ def test_split_hides_add_buttons(page, sermon):
     open_sermon(page, sermon)
     put_blocks(page, "P => [P(4)]")
     chips = page.locator(".bbody > .chips .chip")
-    mode = page.locator(".split-sec")
-    names = ["Место Писания", "Текст", "Линия", "Продолжить на новом слайде"]
-    assert [t.strip() for t in chips.all_inner_texts()] == names
-    for m in ("По стихам", "Вручную"):
-        mode.get_by_text(m, exact=True).click()
-        page.wait_for_function("!document.querySelector('.bbody > .chips')")
-    mode.get_by_text("Целиком", exact=True).click()
+    under = page.locator(".under")
+    cont = under.get_by_role("button", name="Следующий стих — новым слайдом")   # «Продолжить…» — под слайдом (этап 11.9)
+    assert [t.strip() for t in chips.all_inner_texts()] == ["Место Писания", "Текст", "Линия"] and cont.count() == 1
+    under.get_by_role("button", name="Разделить: по нескольку стихов на слайде").click()
+    page.wait_for_function("!document.querySelector('.bbody > .chips')")
+    assert cont.count() == 0
+    page.locator(".rows .v").first.hover()
+    page.locator(".rows [data-gap]").first.click()   # деление вручную — на листе
+    page.wait_for_function("state.blocks[0].split.mode === 'manual'")
+    assert page.locator(".bbody > .chips").count() == 0 and cont.count() == 0
+    under.get_by_role("button", name="Убрать деление").click()
     page.wait_for_function("!!document.querySelector('.bbody > .chips')")
-    assert chips.count() == 4
+    assert chips.count() == 3 and cont.count() == 1
     # остался один стих — разбивать нечего, кнопки на месте; старый конспект с «Текстом» при включённой разбивке — тоже
     put_blocks(page, "P => [P(1, { split:{ mode:'manual', breaks:[] } })]")
-    assert chips.count() == 4
+    assert chips.count() == 3
     put_blocks(page, "P => { const b = P(4, { split:{ mode:'manual', breaks:[5] } }); b.items.push(newTextItem()); return [b]; }")
-    assert chips.count() == 4
+    assert chips.count() == 3
     assert not page.errors, page.errors
 
 
@@ -170,7 +171,7 @@ def test_text_view_plate_and_parts(page, sermon):
     parts = page.locator(".paper .ln.sc")   # части — одна плашка: место один раз, стихи — у своей части
     assert parts.count() == 2 and ref.split(":")[1] in parts.nth(0).inner_text() and ref.split(":")[1] not in parts.nth(1).inner_text()
     assert [parts.nth(i).locator(".v p").count() for i in range(2)] == [4, 3]
-    assert page.locator(".toc .it.kid .lb").all_inner_texts() == ["4:3–6", "4:7–9"]
+    assert page.locator(".film .ppart .st-pn").all_inner_texts() == ["1/2", "2/2"]   # в ленте — обе части (этап 11.9: вместо оглавления)
     assert page.evaluate("txSlides().map(u => u.id)") == page.evaluate("units().map(u => u.id)") and page.evaluate("txSlides().length") == 2
     assert not page.errors, page.errors
 

@@ -41,7 +41,7 @@ function saveLook(key, v){
 function setLayout(o){
   layout = normLayout(o);
   LS.set('swp-layout', JSON.stringify(layout));
-  if (triOn() && inSlides()) filmHead();
+  if (state && triOn() && inSlides()) filmHead();
   applyLayout();
 }
 function saveLayout(){
@@ -76,7 +76,7 @@ function applyLayout(){
   if (!c.querySelector('.sv-resize')) ['film', 'paper'].forEach(k => c.append(h('div', { class:'sv-resize', 'data-k':k, role:'separator', 'aria-orientation':'vertical', title:'Потяните, чтобы изменить ширину' })));
   const [a, b] = c.querySelectorAll('.sv-resize'); a.style.left = px.film + 'px'; a.hidden = layout.nav === 'hide'; b.style.left = px.film + px.paper + 'px';
 }
-window.addEventListener('resize', () => { if (triOn()) applyLayout(); });
+window.addEventListener('resize', () => { if (state && triOn()) applyLayout(); });
 
 /* ----- Тянуть границу ----- */
 mainEl.addEventListener('pointerdown', e => {

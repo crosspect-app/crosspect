@@ -86,6 +86,7 @@ def test_draft_survives_reload(page, sermon, base_url):
 
 
 def test_text_view(page, sermon):
+    page.set_viewport_size({"width": 940, "height": 800})   # вкладки — только в узком окне (этап 11.9)
     open_sermon(page, sermon)
     page.locator(".seg button", has_text="Текст").click()
     page.wait_for_function("view === 'text'")

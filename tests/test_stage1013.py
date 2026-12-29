@@ -94,11 +94,13 @@ def test_view_mode_meta_read_only_neutral_status_gray_frame(page, sermon):
     sheet.get_by_role("button", name="Закрыть").last.click()
     assert not sheet.is_visible()
     page.evaluate("selectBlock(state.blocks[1].id)")
-    frame = "getComputedStyle(document.querySelector('.film .st.on')).boxShadow"
-    assert "143, 138, 128" in page.evaluate(frame)   # серая рамка
+    mark = "getComputedStyle(document.querySelector('.film .st.on')).backgroundColor.match(/\\d+/g).map(Number)"
+    r, g, b = page.evaluate(mark)[:3]
+    assert r - b < 20, (r, g, b)   # серый фон
     page.locator("#app").get_by_role("button", name="Редактировать", exact=True).click()
     page.wait_for_function("ed.mode === 'edit' && !ed.busy")
-    assert "255, 222, 89" in page.evaluate(frame)   # жёлтая рамка
+    r, g, b = page.evaluate(mark)[:3]
+    assert r - b > 80 and g - b > 60, (r, g, b)   # жёлтый фон
     assert not page.errors, page.errors
 
 
@@ -151,11 +153,11 @@ def test_no_null_text_on_main_screens(page, sermon):
         assert page.evaluate(NULL_NODES) == [], page.evaluate("i => state.blocks[i].type", i)
     page.evaluate("openMeta()")
     assert page.evaluate(NULL_NODES) == []
-    page.evaluate("closeSettings(true); setView('text')")
+    page.evaluate("closeSettings(true)")
     page.wait_for_selector(".paper .rows")
-    page.get_by_role("button", name="Развернуть все превью").click()
-    page.wait_for_selector(".toc .sl")
-    assert page.evaluate(NULL_NODES) == []
+    for name in ("Списком", "Скрыть слайды", "Показать слайды", "Миниатюрами"):   # этап 11.9: вместо оглавления — виды ленты
+        page.get_by_role("button", name=name).click()
+        assert page.evaluate(NULL_NODES) == [], name
     assert not page.errors, page.errors
 
 
@@ -190,11 +192,17 @@ def test_done_button_readable_in_text_view(page, sermon):
 
 
 def test_placeholder_text_twice_as_big(page, sermon):
-    open_sermon(page, sermon)
-    page.evaluate("selectBlock(state.blocks.find(b => b.type === 'image').id)")
+    open_sermon(page, sermon)   # этап 11.9: у «Картинки» на сцене — место под картинку, заглушка с текстом осталась у видео
+    page.evaluate("selectBlock('b6')")
     page.wait_for_selector(".stage .ph-big")
-    assert page.evaluate("parseFloat(getComputedStyle(document.querySelector('.stage .ph-name')).fontSize)") == 40
-    assert page.evaluate("parseFloat(getComputedStyle(document.querySelector('.film .ph-thumb')).fontSize)") == 20
+    name = "parseFloat(getComputedStyle(document.querySelector('.stage .ph-name')).fontSize)"
+    assert page.evaluate(name) == 22   # три колонки: правая узкая, заглушка мельче
+    assert page.evaluate("parseFloat(getComputedStyle(document.querySelector('.film .st[data-id=b6] .ph-thumb')).fontSize)") == 20
+    page.set_viewport_size({"width": 940, "height": 900})   # узкое окно со вкладками — как прежде, вдвое крупнее
+    page.wait_for_selector(".topbar .seg")
+    page.evaluate("setView('slides'); selectBlock('b6')")
+    page.wait_for_selector(".stage .ph-big")
+    assert page.evaluate(name) == 40
 
 
 VERSE_SCRIPT = """mode => {

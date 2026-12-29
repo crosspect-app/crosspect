@@ -81,8 +81,7 @@ def test_model_keeps_upload_fields_and_drops_bad_ones(page):
 
 def test_upload_shrinks_to_webp_and_puts_it_on_slide(page, sermon, tmp_path):
     open_img(page, sermon)
-    assert page.locator(".side .toggle button", has_text="Загрузить").get_attribute("class").find("on") >= 0
-    assert page.locator(".stage .sl-pic").count() == 0   # пока нет картинки — заглушка
+    assert page.locator(".stage .sl-pic").count() == 0 and page.locator(".stage .im-plus").is_visible()   # пока нет картинки — место под неё
     upload(page, png(tmp_path, 3200, 1600))
     b = blk(page)
     assert b["mode"] == "upload" and b["imageId"].startswith("p") and (b["imgW"], b["imgH"]) == (2560, 1280)
@@ -112,7 +111,6 @@ def test_edits_rotate_outline_filter_crop(page, sermon):
     put_image(page, "fixture-0001", "pedit", 1600, 900, "#dc1e1e")
     open_img(page, sermon, imageId="pedit", imgW=1600, imgH=900)
     page.wait_for_function("!!document.querySelector('.stage .sl-pic img[src]')")
-    page.locator(".side .ly-card.on .ly-more").click()   # настройки скрыты, пока их не раскроют (25 декабря 2026)
     page.locator(".side .pic-tab[data-tab='filter']").click()   # этап 10.9.6.5: вкладки
     page.evaluate("picFxSet('i1', picLayers(blockById('i1'))[0].id, q => { q.rot = 90; })")   # этап 10.9.6.4: кнопок ↺ ↻ нет, поворот — ручкой
     assert blk(page)["pic"] == {"rot": 90}
@@ -170,7 +168,8 @@ def test_view_mode_cannot_upload(page, sermon):
     open_sermon(page, img_sermon(sermon), edit=False)
     page.evaluate("selectBlock('i1')")
     page.wait_for_selector(".side .pic-panel")
-    assert page.locator(".side .pic-pick").count() == 0   # 26.11: в просмотре плиток добавления нет
+    assert page.locator(".side .pic-pick").is_disabled() and page.locator(".side .pt-add").is_disabled()   # этап 11.9: в просмотре кнопки неактивны
+    assert page.locator(".stage .im-plus").count() == 0
     assert not page.errors, page.errors
 
 
@@ -193,14 +192,16 @@ def test_jpeg_pptx_and_zip_include_picture(page, sermon):
 
 
 def test_switching_mode_swaps_placeholder_and_slide(page, sermon):
+    """Этап 11.9: переключателя режимов нет; картинку, скрытую прежним «Попросить редактора», возвращает «Вернуть картинку»."""
     put_image(page, "fixture-0001", "pswap", 400, 300)
-    open_img(page, sermon, imageId="pswap", imgW=400, imgH=300)
-    page.wait_for_function("!!document.querySelector('.stage .sl-pic img[src]')")
-    page.locator(".side .toggle button", has_text="Попросить редактора").click()
-    page.wait_for_selector(".stage .ph-big")
+    open_img(page, sermon, mode="ask", layers=[{"kind": "pic", "id": "a", "imageId": "pswap", "imgW": 400, "imgH": 300}])
+    page.wait_for_selector(".stage .im-empty")
     assert page.locator(".stage .sl-pic").count() == 0
-    page.locator(".side .toggle button", has_text="Загрузить").click()
+    page.locator(".side .under button", has_text="Вернуть картинку").click()
     page.wait_for_function("!!document.querySelector('.stage .sl-pic img[src]')")
+    assert page.locator(".stage .im-empty").count() == 0 and blk(page)["mode"] == "upload"
+    page.evaluate("undo()")
+    page.wait_for_selector(".stage .im-empty")
     assert not page.errors, page.errors
 
 

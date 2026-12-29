@@ -1,5 +1,5 @@
 """Этап 10.5.6: размер текста у блока «Текст» на слайде Писания.
-Строка «Писание: текст» в настройках слайдов (kinds.scrText), кнопки «− 100 % +» в шапке блока (it.scale),
+Строка «Писание: текст» в настройках слайдов (kinds.scrText), кнопки «− 100 % +» под слайдом у выбранной части (it.scale; этап 11.9, шаг 5),
 границы из настроек, старые конспекты и настройки — как раньше, у каждого блока свой размер, JPEG совпадает с редактором."""
 from conftest import cfg_tab, cloud_page
 from test_cloud import MEMBERS, rec
@@ -27,14 +27,23 @@ def opened(browser, base_url, items, slides=None):
     open_sermon(page, "s1")
     start_edit(page)
     page.evaluate("selectBlock('b1')")
-    page.wait_for_selector(".side .item-head")
+    page.wait_for_selector(".under .ub-size")
     if slides:
         page.evaluate("s => { setSlidesBase(s); rerender(state.blocks[0]); }", slides)
     return ctx, page
 
 
-def steppers(page):
-    return page.locator(".side .item-head .step")
+def stepper(page, i=1):
+    """Нажать на часть i на слайде (если ещё не выбрана) — под слайдом размер только этой части"""
+    if page.evaluate("partPick") != i:
+        r = page.locator('.stage .sl [data-i="%d"]' % i).first.bounding_box()
+        page.mouse.click(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2)
+        page.wait_for_function("i => partPick === i", arg=i)
+    return page.locator(".under .ub-size")
+
+
+def shown(st):
+    return st.inner_text().replace("\n", "").strip()
 
 
 def em(page, i=0):
@@ -92,19 +101,23 @@ def test_settings_row_writes_kinds_and_changes_slide(browser, base_url):
     ctx.close()
 
 
-# ---------- Кнопки в конспекте ----------
+# ---------- Кнопки под слайдом ----------
 
 def test_buttons_write_model_and_resize(browser, base_url):
     ctx, page = opened(browser, base_url, [SCR, text_item()])
-    assert steppers(page).count() == 1 and steppers(page).first.inner_text().replace("\n", "").strip() == "−100%+"
+    st = stepper(page)
+    assert st.count() == 1 and shown(st) == "−100 %+"
     assert abs(em(page) - 1) < 0.01   # по умолчанию как стихи
-    plus, minus = steppers(page).first.locator("button").nth(1), steppers(page).first.locator("button").nth(0)
+    minus, plus = st.locator("button").nth(0), st.locator("button").nth(1)
     plus.click(); plus.click(); plus.click()
-    assert page.evaluate("state.blocks[0].items[1].scale") == 103
-    assert abs(em(page) - 1.03) < 0.01
-    minus.click(); minus.click(); minus.click(); minus.click(); minus.click()
-    assert page.evaluate("state.blocks[0].items[1].scale") == 98
-    assert abs(em(page) - 0.98) < 0.01
+    assert page.evaluate("state.blocks[0].items[1].scale") == 115
+    page.wait_for_timeout(200)
+    assert abs(em(page) - 1.15) < 0.01
+    for _ in range(5):
+        minus.click()
+    assert page.evaluate("state.blocks[0].items[1].scale") == 90
+    page.wait_for_timeout(200)
+    assert abs(em(page) - 0.90) < 0.01
     # стихи и название места Писания не изменились
     assert page.evaluate("getComputedStyle(document.querySelector('.stage .sl-verse')).fontSize") == page.evaluate("getComputedStyle(document.querySelector('.stage .sl-content')).fontSize")
     assert not page.errors, page.errors
@@ -113,7 +126,7 @@ def test_buttons_write_model_and_resize(browser, base_url):
 
 def test_buttons_stop_at_settings_range(browser, base_url):
     ctx, page = opened(browser, base_url, [SCR, text_item(scale=99)], slides={"kinds": {"scrText": {"min": 98, "max": 101}}})
-    st = steppers(page).first
+    st = stepper(page)
     minus, plus = st.locator("button").nth(0), st.locator("button").nth(1)
     minus.click()
     assert page.evaluate("state.blocks[0].items[1].scale") == 98 and minus.is_disabled() and not plus.is_disabled()
@@ -126,17 +139,18 @@ def test_buttons_stop_at_settings_range(browser, base_url):
 def test_value_beyond_range_is_clamped_on_show(browser, base_url):
     # в конспекте 200 %, в настройках потолок 130 %: показывается и рисуется 130 %
     ctx, page = opened(browser, base_url, [SCR, text_item(scale=200)])
-    assert steppers(page).first.inner_text().replace("\n", "").strip() == "−130%+"
+    assert shown(stepper(page)) == "−130 %+"
     assert abs(em(page) - 1.3) < 0.01
     ctx.close()
 
 
 def test_each_text_block_has_its_own_size(browser, base_url):
     ctx, page = opened(browser, base_url, [SCR, text_item("первый", scale=80), text_item("второй", scale=120)])
-    assert steppers(page).count() == 2
     assert abs(em(page, 0) - 0.8) < 0.01 and abs(em(page, 1) - 1.2) < 0.01
-    steppers(page).nth(0).locator("button").nth(1).click()
-    assert page.evaluate("state.blocks[0].items.slice(1).map(i => i.scale)") == [81, 120]
+    assert shown(stepper(page, 2)) == "−120 %+" and shown(stepper(page, 1)) == "−80 %+"
+    stepper(page, 1).locator("button").nth(1).click()
+    assert page.evaluate("state.blocks[0].items.slice(1).map(i => i.scale)") == [85, 120]
+    page.wait_for_timeout(200)
     assert abs(em(page, 1) - 1.2) < 0.01
     ctx.close()
 
@@ -145,7 +159,7 @@ def test_old_outline_looks_as_before(browser, base_url):
     # у блока «Текст» нет размера (конспект до 10.5.6) → 100 %, слайд такой же, как был
     ctx, page = opened(browser, base_url, [SCR, text_item()])
     assert page.evaluate("state.blocks[0].items[1].scale") == 100
-    assert steppers(page).first.inner_text().replace("\n", "").strip() == "−100%+"
+    assert shown(stepper(page)) == "−100 %+"
     assert abs(em(page) - 1) < 0.01
     assert page.evaluate("getComputedStyle(document.querySelector('.stage .sl-text')).letterSpacing") == page.evaluate("getComputedStyle(document.querySelector('.stage .sl-verse')).letterSpacing")
     ctx.close()
@@ -153,11 +167,11 @@ def test_old_outline_looks_as_before(browser, base_url):
 
 def test_new_text_block_has_stepper_and_saves_scale(browser, base_url):
     ctx, page = opened(browser, base_url, [SCR])
-    assert steppers(page).count() == 0
-    page.evaluate("addItem(state.blocks[0], newTextItem())")
-    page.wait_for_selector(".side .item-head .step")
-    steppers(page).first.locator("button").nth(1).click()
-    assert page.evaluate("state.blocks[0].items[1].scale") == 101
+    assert page.locator(".stage .sl-text").count() == 0
+    page.evaluate("addItem(state.blocks[0], Object.assign(newTextItem(), { html:'слово' }))")
+    page.wait_for_selector('.stage .sl [data-i="1"]')
+    stepper(page).locator("button").nth(1).click()
+    assert page.evaluate("state.blocks[0].items[1].scale") == 105
     ctx.close()
 
 
@@ -165,9 +179,9 @@ def test_thesis_stepper_still_works(page):
     from conftest import start_blank
     start_blank(page)
     page.evaluate("addBlock('thesis', 0)")
-    page.wait_for_selector(".side .step")
-    page.locator(".side .step button").nth(1).click()
-    assert page.evaluate("state.blocks[0].parts[0].scale") == 101
+    page.wait_for_selector(".under .ub-size")
+    page.locator(".under .ub-size button").nth(1).click()
+    assert page.evaluate("state.blocks[0].parts[0].scale") == 105
 
 
 # ---------- JPEG ----------
