@@ -23,26 +23,26 @@
    Строки не меняются на месте: up(id, поля) ставит новую — на этом держатся отмена (снимки) и сравнение версий. */
 const OL_EDITOR = (() => {
   const TOUCH = matchMedia('(pointer:coarse)').matches;
-  const CLS = { splash:'sp', scripture:'sc', thesis:'th', quote:'qu', image:'im', video:'vi', free:'fr', note:'nt' };
-  const PH = { text:'', thesis:'Тезис', quote:'Цитата', image:'Описание картинки', video:'Ссылка или описание видео', free:'Что показать на экране', note:'Заметка оператору' };
-  const ADD = ['splash', 'scripture', 'thesis', 'quote', 'image', 'video', 'free', 'note'], SOFT = ['scripture', 'thesis', 'quote', 'free', 'note'];
+  const CLS = { splash:'sp', scripture:'sc', thesis:'th', quote:'qu', image:'im', video:'vi', note:'nt' };
+  const PH = { text:'', thesis:'Тезис', quote:'Цитата', image:'Название', video:'Ссылка на видео', note:'Заметка оператору' };
+  const ADD = ['splash', 'scripture', 'thesis', 'quote', 'image', 'video', 'note'], SOFT = ['scripture', 'thesis', 'quote', 'note'];
   const ICO = { splash:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 12h8"/>', scripture:'<path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14"/>',
     thesis:'<path d="M9 17.5h6M10 21h4"/><path d="M9 17.5c0-2.3-3.2-3.6-3.2-7.5a6.2 6.2 0 0 1 12.4 0c0 3.9-3.2 5.2-3.2 7.5"/>', quote:'<path d="M10 7c-3 1-5 3-5 7v3h5v-5H7M20 7c-3 1-5 3-5 7v3h5v-5h-3"/>',
     image:'<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m20.5 15.5-4.5-4.5-8.5 8.5"/>', video:'<rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="m10.5 9.5 4 2.5-4 2.5z"/>',
-    free:'<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>', note:'<path d="M12 3.8 21 19.5H3z"/><path d="M12 10v4.5"/><path d="M12 17.3v.2"/>' };
-  const PLAY = '<svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="21" fill="none" stroke="#ffde59" stroke-width="2"/><path d="m18 14 13 8-13 8z" fill="#ffde59"/></svg>';
+    note:'<path d="M12 3.8 21 19.5H3z"/><path d="M12 10v4.5"/><path d="M12 17.3v.2"/>' };
+  const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H10l-5 4z"/></svg>';
   const CLIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="p" d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/><circle class="r" cx="12" cy="12" r="8"/></svg>';
   const N = ' contenteditable="false"', isUrl = s => /^\s*https?:\/\/\S+\s*$/.test(s);
-  const isTxt = r => !!r && r.type in PH && r.cx === undefined, isle = r => !isTxt(r), more = r => !!(r.imageId || r.file || r.url || r.first || r.last);
+  const isTxt = r => !!r && r.type in PH && r.cx === undefined, isle = r => !isTxt(r), more = r => !!(r.imageId || r.file || r.note || r.first || r.last || r.caption);
 
-  const TIC = { thesis:1, image:1, video:1, free:1 };   // вид слайда — значком перед текстом; у остальных он понятен и так
+  const TIC = { thesis:1, image:1, video:1 };   // вид слайда — значком перед текстом; у остальных он понятен и так
   const CAN_FMT = { text:1, thesis:1, quote:1 }, LIST = /^\s*(•|\d{1,2}[.)])\s+/;
   const FMT = [['b', 'Жирный', '<b>Ж</b>'], ['i', 'Курсив', '<i>К</i>'], ['u', 'Подчеркнуть', '<u>Ч</u>'], ['mark', 'Выделить цветом', '<span class="mk"></span>'], ['up', 'Все прописные', 'АА'],
     ['•', 'Список с точками', '•'], ['1', 'Нумерованный список', '1.'], ['clear', 'Убрать оформление', 'Т<sub>×</sub>']];
   let W, D, T, R, O, F, FILE, ctx = null, mine = false, o = null, cur = null, saved = null, car = null, off = null, armed = null, pend = null, shift = false, comp = false, later = null, inUndo = false;
   let hot = null, over = null, marked = null;
   let hist = [], redoS = [], grp = null, hi = -1, down = null;
-  const busyPic = new Set(), badPic = new Set();
+  const busyPic = new Set(), badPic = new Set(), noteOn = new Set();   // noteOn — у каких картинок и видео открыт «Комментарий»
 
   /* ----- Модель ----- */
   const rows = () => o.rows, at = id => o.rows.findIndex(r => r.id === id), row = id => o.rows.find(r => r.id === id);
@@ -157,10 +157,10 @@ const OL_EDITOR = (() => {
   /* ----- Отрисовка: меняются только те строки, которые изменились ----- */
   const txt = s => esc(s) + (!s || s.endsWith('\n') ? '<br>' : '');
   const rtxt = r => r.m ? richHTML(r.text, r.m, '\n') + (r.text.endsWith('\n') ? '<br>' : '') : txt(r.text);
-  const X = r => '<div class="x' + (r.text ? '' : ' e') + '" data-ph="' + (r.type !== 'text' && (r.imageId || r.file || r.url || r.named) ? 'Название' : PH[r.type]) + '">' + rtxt(r) + '</div>';
+  const X = r => '<div class="x' + (r.text ? '' : ' e') + '" data-ph="' + PH[r.type] + '">' + rtxt(r) + '</div>';
   /* Автор цитаты: ширину поля держит невидимая копия текста (data-v → ::after), поэтому вид в цитате и вне её совпадает до пикселя */
-  const nmCls = (f, v) => 'nm ' + (f === 'first' ? 'f' : 'l') + (v ? '' : ' e');
-  const inp = (r, f, label) => '<span class="' + nmCls(f, r[f]) + '" data-v="' + esc(r[f] || label) + '"><input data-f="' + f + '" aria-label="' + label + ' автора" placeholder="' + label + '" autocomplete="off" autocapitalize="words" enterkeyhint="next" maxlength="100" value="' + esc(r[f]) + '"></span>';
+  const nmCls = (f, v) => 'nm ' + (f === 'first' ? 'f' : f === 'last' ? 'l' : 'c') + (v ? '' : ' e');
+  const inp = (r, f, label) => '<span class="' + nmCls(f, r[f]) + '" data-v="' + esc(r[f] || label) + '"><input data-f="' + f + '" aria-label="' + (f === 'caption' ? 'Подпись под именем' : label + ' автора') + '" placeholder="' + label + '" autocomplete="off" autocapitalize="words" enterkeyhint="next" maxlength="100" value="' + esc(r[f]) + '"></span>';
   /* Стих: номер, поле, между стихами — «Разделить здесь» */
   const RS = '<button type="button" class="mini rs" data-reset hidden aria-label="Сбросить правки"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg><span>Сбросить правки</span></button>';
   const GAP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 8V3M9.500 5.500 12 3l2.500 2.500M12 16v5M9.500 18.500 12 21l2.500-2.500"/></svg>';
@@ -197,22 +197,27 @@ const OL_EDITOR = (() => {
         : '<span class="rt">' + place + '</span><span class="mini tr">' + t + '</span>';
       b = '<div class="v">' + VY(r) + '</div>';
     }
+    else if (r.type === 'video' && !mine && isUrl(r.text)) a = '<a class="x vl" target="_blank" rel="noopener" href="' + esc(r.text.trim()) + '">' + esc(r.text.trim()) + '</a>';
     else if (isTxt(r)) a = X(r);
     else a = '<span class="fix">' + esc(r.text || name) + '</span>';   // вид строки из новой версии: показать, что есть, и не трогать
     if (TIC[r.type]) a = '<svg class="tic" viewBox="0 0 24 24" role="img" aria-label="' + name + '"' + N + '>' + ICO[r.type] + '</svg>' + a;
     if (r.cx !== undefined){}
-    else if (r.type === 'quote') b = mine ? '<div class="auth"' + N + '><div class="au">' + inp(r, 'first', 'Имя') + inp(r, 'last', 'Фамилия') + '</div></div>' : r.first || r.last ? '<div class="auth"><p class="sig">' + esc(r.first) + ' <b class="up">' + esc(r.last) + '</b></p></div>' : '';
+    else if (r.type === 'quote') b = mine ? '<div class="auth"' + N + '><div class="au">' + inp(r, 'first', 'Имя') + inp(r, 'last', 'Фамилия') + '</div><div class="au cp">' + inp(r, 'caption', 'Книга, год') + '</div></div>'
+      : r.first || r.last || r.caption ? '<div class="auth"><p class="sig">' + esc(r.first) + ' <b class="up">' + esc(r.last) + '</b></p>' + (r.caption ? '<p class="sig cp">' + esc(r.caption) + '</p>' : '') + '</div>' : '';
+    if ((r.type === 'image' || r.type === 'video') && (mine || (r.note || '').trim())){   // комментарий: значок справа, поле открывается и сворачивается
+      const on = noteOn.has(r.id), has = !!(r.note || '').trim();
+      a += '<button type="button" class="mini cmb' + (has ? ' has' : '') + '" data-note' + N + ' aria-label="Комментарий" aria-expanded="' + on + '">' + NOTE + '</button>';
+      if (on) b = mine ? '<div class="cm"' + N + '><textarea data-f="note" rows="1" aria-label="Комментарий" placeholder="Комментарий" maxlength="4000">' + esc(r.note || '') + '</textarea></div>' : '<p class="cm">' + esc(r.note) + '</p>';
+    }
     if (r.type === 'image'){
       const busy = busyPic.has(r.id), has = !!(r.imageId || r.file), on = !busy && !!r.imageId && !badPic.has(r.imageId);
-      if (r.many){}   // картинок на слайде несколько: какую менять, видно только в «Слайдах»
+      if (r.many || !ctx.clip()){}   // рядом стоит сам слайд — картинку ставят на нём; картинок несколько — какую менять, видно только там
       else if (mine) a += '<button type="button" class="mini clip' + (on ? ' on' : '') + (busy ? ' busy' : '') + '" data-file' + N + (busy ? ' disabled' : '') + ' aria-label="' + (busy ? 'Загружаю…' : has ? 'Заменить файл' : 'Прикрепить файл') + '">' + CLIP + '</button>';
-      else if (on) a += '<span class="mini clip on" role="img" aria-label="Файл прикреплён">' + CLIP + '</span>';
+      else if (on && ctx.clip()) a += '<span class="mini clip on" role="img" aria-label="Файл прикреплён">' + CLIP + '</span>';
       if (r.imageId && !ctx.pics){}
       else if (r.imageId) b = '<div' + N + '>' + (badPic.has(r.imageId) ? '<p class="fnm">' + esc(r.file || 'Картинка') + '</p>' : '<img class="pic" data-pic="' + esc(r.imageId) + '" alt="' + esc(r.text || 'Картинка') + '" style="aspect-ratio:' + (r.w || 16) + '/' + (r.h || 9) + ';width:min(100%,' + (r.w || 640) + 'px)">') + '</div>';
       else if (r.file) b = '<p class="fnm"' + N + '>' + esc(r.file) + '</p>';
     }
-    if (r.type === 'video' && r.url && r.cx === undefined) b = mine ? '<button type="button" class="tile" data-url' + N + ' aria-label="Изменить ссылку">' + PLAY + '<span>' + esc(r.url) + '</span></button>'
-      : '<a class="tile" target="_blank" rel="noopener" href="' + esc(isUrl(r.url) ? r.url : '#') + '">' + PLAY + '<span>' + esc(r.url) + '</span></a>';
     (r.extra || []).forEach(t => { b += '<p class="fnm"' + N + '>' + esc(t) + '</p>'; });
     a = (r.type === 'note' ? '<div class="ntag" data-l="Оператору"' + N + '><svg viewBox="0 0 24 24" aria-hidden="true">' + ICO.note + '</svg></div>' : '') + '<div class="row">' + a + '</div>';
     return '<div class="box">' + a + b + (first || !mine ? ''   // справа — только крестик, и только в правке
@@ -341,10 +346,12 @@ const OL_EDITOR = (() => {
     cur = id; grp = null;
     heat();
     if (ctx.onCur) ctx.onCur(id);
-    if (was && was.type === 'video') link(was.id);
     D.querySelectorAll('.ln').forEach(n => n.classList.toggle('cur', n.dataset.id === id));
   }
   /* pos: число, 'end' или { f:'first' | 'last', off } — поле автора */
+  /* Поле строки по имени; комментарий свёрнут — открыть */
+  function fEl(id, f){ if (f === 'note' && !noteOn.has(id)){ noteOn.add(id); draw(); } const x = el(id).querySelector('[data-f="' + f + '"]'); if (x && f === 'note') growNote(x); return x; }
+  function growNote(t){ t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
   function focus(id, pos, still){
     if (id === 't'){ setCur(null); T.focus({ preventScroll:true }); setCaret(T, pos === 'end' ? o.title.length : pos || 0); car = { id:'t', off:pos === 'end' ? o.title.length : pos || 0 }; place(); return; }
     const r = row(id), n = el(id); if (!r || !n) return;
@@ -354,7 +361,7 @@ const OL_EDITOR = (() => {
       const k = pos === 'end' || (pos && pos.off === 'end') ? readX(yf).length : (pos && pos.off) || 0;
       yf.focus({ preventScroll:true }); setCaret(yf, k); car = { id, g:grpOf(r), y:+yf.dataset.y, off:k };
     }
-    else if (pos && pos.f){ const i = n.querySelector('input[data-f=' + pos.f + ']'); if (i){ i.focus({ preventScroll:true }); const k = pos.off === 'end' ? i.value.length : pos.off || 0; i.setSelectionRange(k, k); car = { id, f:pos.f, off:k }; } }
+    else if (pos && pos.f){ const i = fEl(id, pos.f); if (i){ i.focus({ preventScroll:true }); const k = pos.off === 'end' ? i.value.length : pos.off || 0; i.setSelectionRange(k, k); car = { id, f:pos.f, off:k }; } }
     else if (isTxt(r)){
       const k = pos === 'end' ? r.text.length : Math.min(pos || 0, r.text.length);
       if (document.activeElement !== R) R.focus({ preventScroll:true });
@@ -600,7 +607,7 @@ const OL_EDITOR = (() => {
     const q = whole(); if (!q) return;
     const at0 = q.col ? q.a : cut(q), r = rows()[at0.i];
     if (r.type === 'thesis' && isTxt(r)){ const t = p.join('\n'); if (lines(r, 0, glue(part(r, 0, at0.off), { text:t }, part(r, at0.off)), p, at0.off + t.length)) return; }
-    if (!isTxt(r) || (r.type !== 'text' && p.length > 1) || p.length === 1){ insert(at0, p.join(r.type === 'thesis' || !isTxt(r) ? '\n' : ' ')); const n = row(cur); if (n && n.type === 'video') link(n.id); return; }
+    if (!isTxt(r) || (r.type !== 'text' && p.length > 1) || p.length === 1){ insert(at0, p.join(r.type === 'thesis' || !isTxt(r) ? '\n' : ' ')); return; }
     const o2 = p.slice(1).map(t => olRow('text', { text:t })), l = o2[o2.length - 1], n = l.text.length;
     Object.assign(l, glue(l, part(r, at0.off)));
     act(() => splice.apply(null, [at0.i, 1, Object.assign({}, r, glue(part(r, 0, at0.off), { text:p[0] }))].concat(o2)), () => l.id, n);
@@ -624,15 +631,31 @@ const OL_EDITOR = (() => {
     q = trim(q);
     const pt = rows().slice(q.a.i, q.b.i + 1).map((r, k, a) => isTxt(r) ? Object.assign({}, r, part(r, k ? 0 : q.a.off, k === a.length - 1 ? q.b.off : undefined)) : r);
     if (pt.length < 2) return false;
-    e.clipboardData.setData('text/plain', pt.map(r => r.type === 'splash' ? '' : r.cx !== undefined ? ctx.plain(r) : r.type === 'scripture' ? (r.k ? [] : [olRef(r)]).concat((r.vs ? r.verses.slice(r.vs[0], r.vs[1]) : r.verses).map(v => v.text)).join('\n') : [r.text, [r.first, r.last].filter(Boolean).join(' '), r.url].filter(Boolean).join('\n')).filter((s, i) => s || pt[i].type === 'text').join('\n'));
+    e.clipboardData.setData('text/plain', pt.map(r => r.type === 'splash' ? '' : r.cx !== undefined ? ctx.plain(r) : r.type === 'scripture' ? (r.k ? [] : [olRef(r)]).concat((r.vs ? r.verses.slice(r.vs[0], r.vs[1]) : r.verses).map(v => v.text)).join('\n') : [r.text, [r.first, r.last].filter(Boolean).join(' '), r.caption, r.note].filter(Boolean).join('\n')).filter((s, i) => s || pt[i].type === 'text').join('\n'));
     e.clipboardData.setData('application/x-crosspect-rows', JSON.stringify({ id:ctx.id, rows:ctx.pack ? ctx.pack(pt) : pt }));
     e.preventDefault();
     return true;
   }
-  /* Ссылка на видео — плитка: адрес отдельно, подпись отдельно */
-  function link(id){
-    const r = row(id); if (!r || r.type !== 'video' || r.url || (!isUrl(r.text) && r.was === undefined)) return;
-    up(id, Object.assign(isUrl(r.text) ? { url:r.text.trim(), text:r.was || '' } : { text:r.text.trim() || r.was }, r.was === undefined ? {} : { was:undefined })); draw(true); changed();
+  /* ----- Имена из фотобанка, пока печатают автора цитаты. Выбрали — имя, фамилия и подпись из банка ----- */
+  let SG = null;
+  function suggest(id, input){
+    const close = () => { if (SG){ SG.box.remove(); SG = null; } };
+    if (!ctx.authors) return;
+    ctx.authors(id, input.value).then(list => {
+      close(); if (!R || document.activeElement !== input || !list.length) return;
+      let hi = -1; const pick = p => { close(); ctx.author(id, p); if (row(id)) focus(id, { f:'caption', off:'end' }); };
+      const box = h('div', { class:'sg', role:'listbox', 'aria-label':'Авторы из фотобанка', contenteditable:'false' }, list.map(p => h('button', { type:'button', role:'option', tabindex:'-1', onmousedown:e => e.preventDefault(), onclick:e => { e.stopPropagation(); pick(p); } },
+        h('b', { text:[p.first, p.last].filter(Boolean).join(' ') }), p.caption ? h('span', { text:p.caption }) : null)));
+      D.append(box); const a = input.closest('.auth').getBoundingClientRect(), d = D.getBoundingClientRect(); box.style.left = a.left - d.left + 'px'; box.style.top = input.closest('.au').getBoundingClientRect().bottom - d.top + 4 + 'px';
+      const mark = n => { hi = (n + list.length) % list.length; [...box.children].forEach((x, i) => x.classList.toggle('on', i === hi)); };
+      SG = { box, close, key(e){
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); mark(hi + (e.key === 'ArrowDown' ? 1 : hi < 0 ? 0 : -1)); return true; }
+        if (e.key === 'Enter' && hi >= 0){ e.preventDefault(); pick(list[hi]); return true; }
+        if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); close(); return true; }
+        return false;
+      } };
+      input.addEventListener('blur', () => setTimeout(close), { once:true });
+    });
   }
 
   /* ----- Картинка: сжимает и хранит форма (ctx.file) ----- */
@@ -706,6 +729,8 @@ const OL_EDITOR = (() => {
     if (!e.cancelable) return;   // составной ввод Android: разберётся reconcile
     const q = whole(); if (!q) return;
     const many = q.a.i !== q.b.i;
+    { const r = rows()[q.a.i];   // название картинки — имя файла: без запрещённых знаков и не длиннее, чем в «Настройках слайдов»
+      if (!many && r.type === 'image' && /^insert(Text|Composition)/.test(t) && data && data !== '\n' && (data.replace(BAD_CHARS, '') !== data || (q.col && r.text.length >= slidesCfg().names.maxLength))){ no(); return; } }
     if (t === 'insertParagraph' || t === 'insertLineBreak' || (t === 'insertText' && /^\r?\n$/.test(data))){
       no();
       const p = q.col ? q.a : cut(q);
@@ -759,7 +784,11 @@ const OL_EDITOR = (() => {
       return;
     }
     const f = e.target.dataset && e.target.dataset.f, n = e.target.closest('.ln');
-    if (f && n){ group('who' + f, n.dataset.id); up(n.dataset.id, { [f]:e.target.value }); const m = e.target.parentElement; m.dataset.v = e.target.value || e.target.placeholder; m.className = nmCls(f, e.target.value); sync(n.dataset.id); car = { id:n.dataset.id, f, off:e.target.selectionStart }; changed(); return; }
+    if (f && n){
+      group('who' + f, n.dataset.id); up(n.dataset.id, { [f]:e.target.value });
+      if (f === 'note'){ growNote(e.target); n.querySelector('.cmb').classList.toggle('has', !!e.target.value.trim()); }
+      else { const m = e.target.parentElement; m.dataset.v = e.target.value || e.target.placeholder; m.className = nmCls(f, e.target.value); if (f !== 'caption') suggest(n.dataset.id, e.target); }
+      sync(n.dataset.id); car = { id:n.dataset.id, f, off:e.target.selectionStart }; changed(); return; }
     if (e.target !== R) return;
     reconcile(); caretSync();
     if (cur) see(cur);
@@ -803,13 +832,25 @@ const OL_EDITOR = (() => {
     if (t.classList && t.classList.contains('bar')){ bar.key(e); return; }
     if (t.dataset && t.dataset.f){
       const id = t.closest('.ln').dataset.id, f = t.dataset.f, p = t.selectionStart === t.selectionEnd ? t.selectionStart : -1;
+      if (SG && SG.key(e)) return;
+      if (f === 'note'){   // комментарий — несколько строк: Enter — новая строка
+        if (k === 'Escape' || (k === 'Backspace' && !t.value)){ stop(); noteOn.delete(id); focus(id, 'end'); draw(); }
+        else if (k === 'ArrowUp' && plain && !p){ stop(); focus(id, 'end'); }
+        else if (k === 'ArrowDown' && plain && p === t.value.length){ stop(); step(id, 1); }
+        return;
+      }
+      if (f === 'caption'){
+        if (k === 'Enter' || (k === 'ArrowDown' && plain)){ stop(); if (k === 'Enter') after(id); else step(id, 1); }
+        else if ((k === 'Backspace' && !t.value) || (plain && !e.shiftKey && (k === 'ArrowUp' || (k === 'ArrowLeft' && !p)))){ stop(); focus(id, { f:'last', off:'end' }); }
+        return;
+      }
       if (k === 'Enter'){ stop(); if (f === 'first') focus(id, { f:'last', off:'end' }); else after(id); }
       else if (k === 'Backspace' && !t.value){ stop(); if (f === 'last') focus(id, { f:'first', off:'end' }); else focus(id, 'end'); }
       else if (!e.shiftKey && plain){
         if (k === 'ArrowUp' || (k === 'ArrowLeft' && !p && f === 'first')){ stop(); focus(id, 'end'); }
         else if (k === 'ArrowLeft' && !p){ stop(); focus(id, { f:'first', off:'end' }); }
-        else if (k === 'ArrowRight' && p === t.value.length){ stop(); if (f === 'first') focus(id, { f:'last', off:0 }); else step(id, 1); }
-        else if (k === 'ArrowDown'){ stop(); step(id, 1); }
+        else if (k === 'ArrowRight' && p === t.value.length){ stop(); if (f === 'first') focus(id, { f:'last', off:0 }); else focus(id, { f:'caption', off:0 }); }
+        else if (k === 'ArrowDown'){ stop(); focus(id, { f:'caption', off:0 }); }
       }
       return;
     }
@@ -877,8 +918,7 @@ const OL_EDITOR = (() => {
     else if (d.tr !== undefined) bar.open(id, true);
     else if (d.ed !== undefined) bar.open(id);
     else if (d.file !== undefined){ pend = id; FILE.value = ''; FILE.click(); }
-    else if (d.url !== undefined){ const r = row(id); act(() => up(id, Object.assign({ text:r.url, url:'' }, ctx.rich ? { was:r.text } : {})), () => id, 'end');   // was — подпись: вернётся, когда ссылку поправят
-    }
+    else if (d.note !== undefined){ const on = noteOn.has(id); on ? noteOn.delete(id) : noteOn.add(id); draw(); if (!mine) return; if (on) focus(id, 'end'); else focus(id, { f:'note', off:'end' }); }
     else if (t.classList.contains('fix')) focus(id);
   }
   /* «Текст»: щелчок в промежуток между двумя слайдами — строка для текста между ними */
@@ -905,7 +945,7 @@ const OL_EDITOR = (() => {
   }
   function onPaste(e){
     const cd = e.clipboardData, f = [...(cd && cd.files) || []].find(x => /^image\//.test(x.type));
-    if (e.target.closest('input')) return;
+    if (e.target.closest('input, textarea')) return;
     e.preventDefault();
     if (document.activeElement === T){ const p = clean(cd.getData('text/plain')).join(' '); if (p) typeTitle(p); return; }
     const y = yAt(document.activeElement); if (y){ pasteY(y, cd.getData('text/plain') || html(cd.getData('text/html'))); return; }
@@ -963,7 +1003,6 @@ const OL_EDITOR = (() => {
       if (!R) return;
       const v = document.activeElement;
       if (id && bar.ed === id && !(el(id) && el(id).contains(v)) && document.hasFocus()) bar.fold(cur !== id ? cur : null);
-      if (!D.contains(v)){ const r = cur && row(cur); if (r && r.type === 'video') link(r.id); }
       place();
     }); });
     W.addEventListener('mousedown', e => { down = e.target; drag = !e.target.closest('#fmt,#opts'); if (e.target.closest('#opts,#fmt,.bar,.rm,.rt,.tr,.mini,.gap,.cut')) e.preventDefault(); });
@@ -997,7 +1036,7 @@ const OL_EDITOR = (() => {
   window.addEventListener('resize', () => { fit(); if (R && o) pics(); });
 
   function open(host, doc, c){
-    ctx = c; mine = !!c.mine; o = doc; cur = saved = car = off = armed = pend = grp = later = hot = over = marked = null; hist = []; redoS = []; comp = false; busyPic.clear(); badPic.clear(); bar.stop();
+    ctx = c; mine = !!c.mine; o = doc; cur = saved = car = off = armed = pend = grp = later = hot = over = marked = SG = null; noteOn.clear(); hist = []; redoS = []; comp = false; busyPic.clear(); badPic.clear(); bar.stop();
     if (mine && !ctx.step && o.rows.length < 2) splice(1, 0, olRow('text'));   // писать есть где всегда
     build(host); draw(); fit(); tellHist();
     if (!mine) return;
@@ -1025,11 +1064,10 @@ const OL_EDITOR = (() => {
     if (mine && o){
       const id = bar.ed; bar.stop();
       if (id && row(id) && olNoPlace(row(id)) && !E.keep(id)){ E.blank(id); changed(); }
-      rows().forEach(r => link(r.id));   // адрес видео набран, а из строки не вышли
     }
     urls.forEach(p => p.then(u => { if (u) URL.revokeObjectURL(u); }, () => {})); urls.clear();
     W = D = T = R = O = F = C0 = C1 = FILE = ctx = o = null; mine = false;
     ['--vh', '--vt'].forEach(k => document.documentElement.style.removeProperty(k));
   }
-  return { ICO, open, update, close, undo, redo, drop(id){ bar.stop(); E.blank(id); draw(true); changed(); }, focus, select, edit(id){ const r = row(id); if (!mine || !r) return; if (r.type === 'scripture' && r.cx === undefined) bar.open(id); else focus(id, 0); }, commit(){ if (o && mine) rows().forEach(r => link(r.id)); }, doc:() => o, car:() => car, node:el, on:() => !!R };
+  return { ICO, open, update, close, undo, redo, drop(id){ bar.stop(); E.blank(id); draw(true); changed(); }, focus, select, edit(id){ const r = row(id); if (!mine || !r) return; if (r.type === 'scripture' && r.cx === undefined) bar.open(id); else focus(id, 0); }, doc:() => o, car:() => car, node:el, on:() => !!R };
 })();

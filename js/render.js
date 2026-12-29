@@ -89,8 +89,6 @@ function area(obj, key, ph, rows){
   t.value = obj[key] || '';
   return t;
 }
-/* Описание картинки, видео, свободного слайда: заглушка на сцене и миниатюра меняются сразу */
-function descArea(b, ph, rows){ const t = area(b, 'desc', ph, rows); t.addEventListener('input', () => updateCounter(b)); return t; }
 function input(obj, key, ph, extra){
   return h('input', Object.assign({ class:'input', placeholder:ph, value:obj[key] || '', oninput:e => { obj[key] = e.target.value; change(); } }, extra || {}));
 }
@@ -99,24 +97,6 @@ function sw(label, checked, fn){
 }
 function toggle(opts, cur, fn){
   return h('div', { class:'toggle' }, opts.map(o => h('button', { type:'button', class:o[0] === cur ? 'on' : '', onclick:() => { if (o[0] !== cur) fn(o[0]); } }, o[1])));
-}
-
-/* Время видео: три поля — часы, минуты, секунды (25 декабря). Вставили «1:23:45» — разложится по полям; 90 минут станут 1 ч 30 мин.
-   videoTill — слайды, где в «По» выбрано «Время», но оно ещё не введено */
-const videoTill = new Set();
-function timeInputs(b, key, label){
-  const ins = [['ч', 'часы'], ['мин', 'минуты'], ['сек', 'секунды']].map(([u, full]) => [u, h('input', { class:'input', type:'text', inputmode:'numeric', autocomplete:'off', placeholder:'0', 'aria-label':label + ', ' + full })]);
-  const val = i => +ins[i][1].value || 0, total = () => val(0) * 3600 + val(1) * 60 + val(2);
-  const show = sec => [Math.floor(sec / 3600), Math.floor(sec / 60) % 60, sec % 60].forEach((v, i) => { ins[i][1].value = v ? String(v) : ''; });
-  const save = () => { b[key] = fmtDur(total()); change(); };
-  ins.forEach(([, el]) => {
-    el.addEventListener('input', () => { const v = el.value.replace(/\D/g, '').slice(0, 2); if (v !== el.value) el.value = v; save(); });
-    el.addEventListener('focus', () => el.select());
-    el.addEventListener('change', () => show(total()));
-    el.addEventListener('paste', e => { const sec = parseTime(e.clipboardData && e.clipboardData.getData('text')); if (sec == null) return; e.preventDefault(); show(sec); save(); });
-  });
-  show(parseTime(b[key]) || 0);
-  return h('div', { class:'vt vt-' + key, role:'group', 'aria-label':label }, ins.map(([u, el]) => h('label', { class:'vt-u' }, el, h('span', { text:u }))));
 }
 
 function rich(value, o){
@@ -479,46 +459,6 @@ function autoName(html){
 function syncAutoName(b){
   if (b.type !== 'thesis') return;
   b.name = autoName(b.text);   // с 9.5 поля нет: название всегда из первых слов (старые ручные названия в данных не трогаем, их не показываем)
-  const inp = b.id === selId && sideEl ? sideEl.querySelector('.namebox input') : null;
-  if (inp && document.activeElement !== inp){ inp.value = b.name; inp.dispatchEvent(new Event('sync')); }
-}
-
-/* Название слайда: номер [N] стоит слева и не стирается; недопустимые для файлов символы не вводятся */
-const NAME_PH = { thesis:'Сформируется само из первых слов текста', image:'Фото Десмонд Досс', video:'История Николаса Винтона', free:'Значения слова АГАПЕ' };
-function nameField(b, n){
-  const cfg = slidesCfg().names;
-  const cnt = h('span', { class:'count' }), err = h('div', { class:'name-err' }), box = h('div', { class:'namebox' });
-  const show = () => {
-    const len = (b.name || '').length;
-    cnt.textContent = len + ' / ' + cfg.maxLength;
-    cnt.classList.toggle('warn', len > cfg.maxLength);
-    const miss = !cleanName(b.name);
-    box.classList.toggle('missing', flagMissing && miss);
-    if (['image', 'video', 'free'].includes(b.type)) updateCounter(b); else refreshThumb(b);   // у заглушки на сцене название крупно — меняется вместе с полем
-  };
-  const inp = h('input', { class:'input', value:b.name || '', maxlength:String(cfg.maxLength), autocomplete:'off', spellcheck:'true', lang:textLang(b),
-    'aria-label':'Название слайда', placeholder:NAME_PH[b.type] || '',
-    oninput:e => {
-      const raw = e.target.value, clean = raw.replace(BAD_CHARS, '');
-      if (clean !== raw){
-        const p = Math.max(0, (e.target.selectionStart || clean.length) - (raw.length - clean.length));
-        e.target.value = clean; e.target.setSelectionRange(p, p);
-        err.textContent = 'В названии нельзя использовать символы \\ / : * ? " < > |';
-      } else err.textContent = '';
-      b.name = clean; if (b.type === 'thesis') b.nameAuto = !clean.trim(); show(); change();
-    },
-    onblur:e => {
-      let c = cleanName(e.target.value);
-      if (!c && b.type === 'thesis'){ b.nameAuto = true; c = autoName(b.text); }   // стёрли название — снова берём первые слова текста
-      if (c !== e.target.value){ e.target.value = c; b.name = c; change(); }
-      show();
-    } });
-  inp.addEventListener('sync', show);
-  box.append(h('span', { class:'name-pre', text:'[' + n + ']', title:'Номер слайда ставится сам' }), inp);
-  requestAnimationFrame(show);
-  return h('div', null,
-    h('div', { class:'lbl-row' }, h('span', { class:'lbl', text:'Название слайда' }), cnt),
-    box, err);
 }
 
 /* ----- Списки в тезисе: строки, начинающиеся с «• » или «1. » -----
@@ -603,77 +543,7 @@ const BODY = {
     // вид стихов (в строку / с новой строки, рамка, заглавные, перевод, выравнивание) — общий для всех слайдов, в «Настройках слайдов»;
     // подсказка об этом — всплывающая у заголовка панели (slides.js, renderSide)
   },
-  splash(){},   // вид — в меню (under.js, underSplash); название, дату и автора меняют на листе
-  thesis(b, body, n){
-    const parts = b.parts, cnt = parts.length;
-    parts.forEach((p, i) => {
-      const moveP = d => { const j = i + d; if (j < 0 || j >= cnt) return; parts.splice(i, 1); parts.splice(j, 0, p); syncThesisText(b); syncAutoName(b); change(); rerender(b); };
-      const tools = h('div', { class:'itools' });
-      if (cnt > 1) tools.append(iconBtn('up', 'Выше', () => moveP(-1)), iconBtn('down', 'Ниже', () => moveP(1)),
-        iconBtn('close', 'Убрать', () => { parts.splice(i, 1); syncThesisText(b); syncAutoName(b); change(); rerender(b); }, 'danger'));
-      const box = h('div', { class:'item k-' + p.kind + (p.kind === 'text' ? ' fmt-zone' : '') },
-        h('div', { class:'item-head' }, h('span', { class:'half-tag', text:p.kind === 'line' ? 'Линия' : 'Текст' }), tools));
-      if (p.kind === 'line') box.append(h('div', { class:'line-demo', title:'Тонкая линия во всю ширину текста' }));
-      else {
-        box.append(fmtBar(true), rich(p.html, { key:b.id + ':p' + i, lists:true, ph:i ? 'Ещё текст на этом слайде' : 'Мысль, пункт плана или пояснение слова',
-          onInput:v => { p.html = v; syncThesisText(b); syncAutoName(b); change(); updateCounter(b); }, onEnter:listEnter }));
-      }
-      if (i) body.append(h('div', { class:'divider', text:'на этом же слайде' }));
-      body.append(box);
-    });
-    body.append(h('div', { class:'chips' },
-      chip('plus', 'Текст', () => { parts.push(newThesisPart()); change(); rerender(b); focusRich(b.id + ':p' + (parts.length - 1), 0); }),
-      chip('plus', 'Линия', () => { parts.push(newLineItem()); change(); rerender(b); })));
-  },
-  quote(b, body){
-    // 26.11: три блока — «Текст» (строка кнопок как у текста на слайде, поле, «Расположение»), «Автор», «Фото»
-    const outer = body, grp = (title, cls) => { const g = h('section', { class:'grp ' + cls }, h('div', { class:'grp-head', text:title })); outer.append(g); return g; };
-    body = grp('Текст', 'grp-text');
-    body.classList.add('fmt-zone');
-    body.append(fmtBar(), rich(b.text, { key:b.id + ':t', ph:'Текст цитаты, без кавычек. Enter — новая строка', onInput:v => { b.text = v; change(); updateCounter(b); } }));
-    // этап 10.5: имя и фамилия отдельно (на слайде фамилия жирным); пока печатают — подсказки из фотобанка (photos.js)
-    const who = () => { change(); updateCounter(b); };
-    const fi = input(b, 'first', 'Корри', { autocomplete:'off', oninput:e => { b.first = e.target.value; who(); } });
-    const la = input(b, 'last', 'тен Бум', { autocomplete:'off', oninput:e => { b.last = e.target.value; who(); } });
-    const sugg = h('div', { class:'au-sugg', role:'listbox', 'aria-label':'Авторы из фотобанка' });
-    authorSuggest(b, fi, sugg); authorSuggest(b, la, sugg);
-    // этап 10.5.2: «Из фотобанка» — окно выбора человека и фото (photopick.js), есть всегда, даже без фото
-    body = grp('Автор', 'grp-author');
-    const inField = (label, inp) => h('label', { class:'q-in' }, h('span', { class:'q-in-lbl', text:label }), inp);
-    body.append(h('div', { class:'au-wrap' }, h('div', { class:'grid-2' }, inField('Имя', fi), inField('Фамилия', la)), sugg));
-    body.append(inField('Подпись под именем', input(b, 'caption', 'Книга, год, откуда цитата', { oninput:e => { b.caption = e.target.value; change(); updateCounter(b); } })));
-  },
-  image(b, body, n){
-    body.append(nameField(b, n));
-    body.append(field('Требования к картинке', descArea(b, 'Опишите картинку или отправьте её редактору в\u00a0Телеграм.')));
-  },
-  video(b, body, n){
-    body.append(nameField(b, n));
-    // 25 декабря: как у картинки — «Попросить редактора» (вместо «Пришлю отдельно») и «Указать ссылку»; время — часы, минуты, секунды
-    body.append(toggle([['ask', 'Попросить редактора'], ['link', 'Указать ссылку']], b.mode, v => { b.mode = v; change(); rerender(b); }));
-    if (b.mode !== 'link'){ body.append(field('Что должно быть на слайде', descArea(b, 'Опишите видео или отправьте его редактору в\u00a0Телеграм.'))); return; }   // время — только у ссылки
-    body.append(field('Ссылка на видео', input(b, 'url', 'https://…', { type:'url', inputmode:'url' })));
-    const row = (label, ...kids) => h('div', { class:'field' }, h('span', { class:'lbl', text:label }), h('div', { class:'vt-row' }, ...kids));
-    const till = !!b.to || videoTill.has(b.id);
-    body.append(row('Показать с', timeInputs(b, 'from', 'Показать с')));
-    body.append(row('По', toggle([['end', 'До конца'], ['time', 'Время']], till ? 'time' : 'end', v => {
-      if (v === 'time') videoTill.add(b.id); else { videoTill.delete(b.id); if (b.to){ b.to = ''; change(); } }
-      rerender(b);
-      const f = v === 'time' && document.querySelector('.side .vt-to input'); if (f) f.focus();
-    }), till ? timeInputs(b, 'to', 'По') : null));
-    body.append(field('Комментарий', descArea(b, 'Со звуком или без, что сказать перед видео…', 2)));
-  },
-  free(b, body, n){
-    body.append(nameField(b, n));
-    body.append(field('Что должно быть на слайде', descArea(b, 'Опишите словами: три перевода рядом, схема, особая вёрстка… Можно вставить тексты и ссылки', 4)));
-  },
-  note(b, body){
-    const t = area(b, 'text', 'Например: после слов «…и Он сказал им» запустить видео', 2);
-    t.addEventListener('input', () => updateCounter(b));   // жёлтая плашка на сцене и миниатюра меняются сразу
-    body.append(t);
-    t.title = 'Оператор увидит заметку крупно и заглавными буквами, даже если скроет текст проповеди';
-  }
-};
+};   // остальное пишут на листе
 
 /* ----- Действия с блоками ----- */
 /* Окно выбора нового слайда. Заголовок — номер, который получит слайд (этап 9.8): «Слайд 5» */
@@ -689,10 +559,7 @@ function addBlock(type, at){
   state.blocks.splice(at, 0, nb);
   closeSheet(); selId = nb.id;
   motionFilm(() => { change(); renderMain(); }, { add:nb.id, done:() => flash(nb.id) });   // новая миниатюра вырастает, соседи раздвигаются (motion.js)
-  if (txOn()){ if (matchMedia('(pointer:fine)').matches) OL_EDITOR.edit(nb.id); return; }   // рядом лист: пишут на нём
-  // тезис и цитата: курсор сразу в текст (название тезиса сформируется из него само)
-  const f = (type === 'thesis' || type === 'quote') ? sideEl.querySelector('.bbody .rich') : type === 'splash' ? stageEl.querySelector('.speech .rich') : sideEl.querySelector('.bbody input, .bbody textarea, .bbody .rich');
-  if (f && window.matchMedia('(pointer:fine)').matches) f.focus({ preventScroll:true });
+  if (txOn() && matchMedia('(pointer:fine)').matches) OL_EDITOR.edit(nb.id);   // рядом лист: пишут на нём
 }
 function addItem(b, it){
   b.items.push(it);
@@ -724,12 +591,11 @@ function continueScripture(b){
   toast('Новый слайд с тем же местом');
 }
 function move(b, dir){
-  const i = state.blocks.indexOf(b), last = state.blocks.length - 1;
+  const list = state.blocks.filter(x => x.type !== 'video'), i = list.indexOf(b), last = list.length - 1;
   const j = dir === -Infinity ? 0 : dir === Infinity ? last : i + dir;   // ±Infinity — в самый верх или низ
   if (j < 0 || j > last || j === i) return;
-  state.blocks.splice(i, 1); state.blocks.splice(j, 0, b);
-  selId = b.id;
-  motionFilm(() => { change(); renderMain(); }, { done:() => flash(b.id) });   // соседи плавно отъезжают, слайд доезжает на место
+  const next = list[j > i ? j + 1 : j];
+  moveTo(b, next ? state.blocks.indexOf(next) : state.blocks.length);   // соседи плавно отъезжают, слайд доезжает на место
 }
 /* Перетащили в ленте: поставить слайд перед блоком с номером at (at = длина — в конец) */
 function moveTo(b, at, o){
@@ -737,7 +603,9 @@ function moveTo(b, at, o){
   const i = state.blocks.indexOf(b); if (i < 0) return;
   const j = at > i ? at - 1 : at;
   if (j === i){ if (o.prep) motionFilm(o.prep, { lift:o.lift }); return; }
-  state.blocks.splice(i, 1); state.blocks.splice(j, 0, b);
+  const run = [b]; while (state.blocks[i + run.length] && state.blocks[i + run.length].type === 'video') run.push(state.blocks[i + run.length]);   // видео едет со своим слайдом
+  const rest = state.blocks.filter(x => !run.includes(x)), next = state.blocks.slice(at).find(x => !run.includes(x));
+  rest.splice(next ? rest.indexOf(next) : rest.length, 0, ...run); state.blocks = rest;
   selId = b.id;
   motionFilm(() => { if (o.prep) o.prep(); change(); renderMain(); }, { lift:o.lift, done:() => flash(b.id) });   // перетаскивание: слайд доезжает из-под указателя (slides.js)
 }
@@ -905,7 +773,7 @@ function slideText(b){
     case 'thesis':     return plain(b.text).trim();
     case 'quote':      return '«' + plain(b.text).trim() + '»' + (quoteAuthor(b) || b.caption ? '\n— ' + [quoteAuthor(b), b.caption].filter(Boolean).join(', ') : '');
     case 'splash':     return state.meta.title || '';
-    case 'video':      return [b.mode === 'link' && b.url, b.desc].filter(Boolean).join('\n');
+    case 'video':      return [b.url, b.desc].filter(Boolean).join('\n');
     default:           return b.desc || '';
   }
 }

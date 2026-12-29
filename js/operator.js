@@ -25,6 +25,7 @@ function opSnapshot(s){
   allUnits((s.blocks || []).filter(Boolean)).forEach(b => {   // части отрывка — отдельные слайды (этап 10.4)
     if (!b || !TYPES[b.type]) return;
     if (b.type === 'note'){ const t = String(b.text || '').trim(); if (t) blocks.push({ t:'note', text:t }); return; }
+    if (b.type === 'video'){ const url = String(b.url || '').trim(), text = String(b.desc || '').trim(); if (url || text) blocks.push({ t:'video', url, text }); return; }   // не слайд, без номера (этап 11.10)
     const o = { t:b.type, n:++n };
     switch (b.type){
       case 'scripture':
@@ -39,8 +40,7 @@ function opSnapshot(s){
         break;
       case 'thesis': o.html = opThesis(b); break;
       case 'quote': o.html = opText(b.text); o.author = quoteAuthor(b); o.caption = String(b.caption || ''); break;   // снимок для оператора — по-прежнему одной строкой (этап 10.5)
-      case 'video': o.name = cleanName(b.name); if (b.mode === 'link'){ o.from = String(b.from || ''); o.to = String(b.to || ''); } break;
-      case 'image': case 'free': o.name = cleanName(b.name); break;
+      case 'image': o.name = cleanName(b.name); break;
     }
     const sp = sanitize(b.speech);
     if (plain(sp).trim()) o.speech = sp;
@@ -361,8 +361,13 @@ function opBlock(b){
     const t = String(b.text || '').trim();
     return t ? h('div', { class:'opv-note' }, h('div', { class:'opv-note-tag', text:'⚠ Оператору' }), h('div', { class:'opv-note-body', text:t })) : null;
   }
-  const T = TYPES[b.t];
-  if (!T || b.t === 'note') return null;
+  if (b.t === 'video' && !b.n){
+    const url = String(b.url || ''), web = /^https?:\/\/\S+$/.test(url);
+    return h('div', { class:'opv-video' }, h('div', { class:'opv-play', text:'▶ Видео' }),
+      url ? web ? h('a', { class:'opv-url', href:url, target:'_blank', rel:'noopener', text:url }) : h('div', { class:'opv-url', text:url }) : null, b.text ? h('div', { class:'opv-vcm', text:String(b.text) }) : null);
+  }
+  const T = TYPES[b.t] || (b.t === 'free' ? TYPES.image : null);   // free, видео с номером — снимки до 11.10
+  if (!T) return null;
   const card = h('section', { class:'opv-slide' + (b.t === 'splash' ? ' cover' : ''), style:'--tc:' + (OP_COLORS[b.t] || '#ecdfcf') },
     h('div', { class:'opv-row' }, h('span', { class:'opv-num', text:pad(b.n || 0) }), h('span', { class:'opv-type', text:T.label })));
   switch (b.t){

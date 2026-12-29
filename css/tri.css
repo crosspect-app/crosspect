@@ -102,3 +102,5 @@ body.light .sv .st.on{background:#fff0b3;box-shadow:0 0 0 2px #d9a800}body.light
 body.light.ro .sv .st.on{background:var(--surface-2);box-shadow:0 0 0 2px #8f8a80}
 body.light .sv .st-pn{color:#ffde59}
 body.light :is(.pic-tab,.ph-tab).on{color:var(--text);background:#fff0b3}
+.stage-say{font-size:12px;color:var(--muted);text-align:center;margin-top:-6px}
+.cols.tri .im .fnm{display:none}   /* надписи «Картинки» видны на самом слайде */

@@ -892,6 +892,7 @@ select.input:disabled{opacity:.5;cursor:default}
 #print-op .op-thesis{font-size:10pt;font-weight:600;line-height:1.35;white-space:pre-wrap}
 #print-op .op-author{margin-top:1mm;font-size:7.5pt;color:#7a736b}
 #print-op .op-name{font-size:10.5pt;font-weight:600;line-height:1.3}
+#print-op .op-video{margin:2mm 0;padding:1.4mm 2.4mm;border-left:.9mm solid #cfc4b5}#print-op .op-video .op-play{margin:0}#print-op .op-url{font-size:8pt;overflow-wrap:anywhere}#print-op .op-vcm{font-size:8pt;white-space:pre-wrap}
 #print-op .op-play{margin-top:1mm;font-size:7.5pt;color:#5d5650}
 #print-op b{font-weight:700}
 #print-op mark{background:#ffe58a;color:inherit;padding:0 .6mm;border-radius:1mm}
@@ -1092,6 +1093,7 @@ body[data-screen="op"] .app-main{min-height:100vh;min-height:100dvh}
 .opv-thesis{font-weight:600;line-height:1.35;white-space:pre-wrap}
 .opv-author{margin-top:6px;font-size:.85em;color:var(--muted)}
 .opv-name{font-weight:600;line-height:1.3}
+.opv-video{padding:10px 14px;border-left:3px solid var(--c-video)}.opv-video .opv-play{margin:0}.opv-url{display:block;margin-top:4px;color:var(--text);overflow-wrap:anywhere}.opv-vcm{margin-top:4px;white-space:pre-wrap}
 .opv-play{margin-top:6px;font-size:.9em;color:var(--muted)}
 .opv-speech{margin:10px 2px 4px;padding-left:12px;border-left:3px solid var(--line-2);white-space:pre-wrap;font-weight:300;font-size:.92em;line-height:1.6;color:var(--muted)}
 .opv-note{padding:12px 14px 14px;border-radius:12px;background:#ffde59;color:#141414;border:1px solid #e0b300}

@@ -139,7 +139,7 @@ function makePPTX(slides, title){
   return new Blob([blob], { type:'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
 }
 
-/* Чёрный слайд: форма сама его не рисует — картинка, видео, свободный слайд или слайд, который редактор отметил «доработать».
+/* Чёрный слайд: форма сама его не рисует — картинка, которой ещё нет, или слайд, который редактор отметил «доработать».
    «Своя заставка» с этапа 10.1.3 — не чёрный слайд, а серая заглушка, как в форме (renderJPEG рисует её сам) */
 const pptxIsBlack = b => !slideDrawn(b) || (todoOn(b) && !(isCustomSplash(b) && !picOn(b)));   // загруженная картинка (этап 10.9.1) рисуется
 /* Заметки докладчика (этап 9.5): название файла слайда у каждого, у чёрных — ещё комментарии к заданию. Содержимого слайдов здесь нет */
@@ -149,14 +149,8 @@ function pptxNotes(b, n, black){
   const add = (label, v) => { v = String(v == null ? '' : v).trim(); if (v) out.push(label + v); };
   switch (b.type){
     case 'image':
-      if (b.mode === 'upload'){ if (!picOn(b)) out.push('Картинку не загрузили'); break; }   // этап 10.9.1
-      add('Описание: ', b.desc); break;
-    case 'video':
-      if (b.mode === 'link') add('Ссылка: ', b.url);
-      if (b.mode === 'link' && (b.from || b.to)) out.push('Отрезок: с ' + (b.from || '0:00') + ' до ' + (b.to || 'конца'));
-      add(b.mode === 'link' ? 'Комментарий: ' : 'Описание: ', b.desc); break;
-    case 'free':
-      add('Описание: ', b.desc); break;
+      if (!picOn(b) && b.mode === 'upload') out.push('Картинку не загрузили');   // этап 10.9.1
+      add('Комментарий: ', b.desc); break;
     case 'splash':
       if (isCustomSplash(b) && !picOn(b)) out.push('Заставку не загрузили'); break;
   }

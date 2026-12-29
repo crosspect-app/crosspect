@@ -28,9 +28,13 @@ function findFields(b){
       text(b.id + ':last', 'Фамилия автора цитаты', () => b.last || '', v => { b.last = v; });
       text(b.id + ':caption', 'Подпись цитаты', () => b.caption || '', v => { b.caption = v; });
       break;
-    case 'image': case 'video': case 'free':
+    case 'video':
+      text(b.id + ':url', 'Ссылка на видео', () => b.url || '', v => { b.url = v.trim(); b.mode = b.url ? 'link' : 'ask'; });
+      text(b.id + ':desc', 'Комментарий', () => b.desc || '', v => { b.desc = v; });
+      break;
+    case 'image':
       text(b.id + ':name', 'Название слайда', () => b.name || '', v => { b.name = cleanName(v); });
-      text(b.id + ':desc', 'Описание', () => b.desc || '', v => { b.desc = v; });
+      text(b.id + ':desc', 'Комментарий', () => b.desc || '', v => { b.desc = v; });
       break;
     case 'note':
       text(b.id + ':note', 'Заметка оператору', () => b.text || '', v => { b.text = v; });
@@ -86,9 +90,6 @@ function findClearMark(){ try { if (window.CSS && CSS.highlights) CSS.highlights
 function findShow(hit){
   findClearMark();
   const mainEl_ = document.querySelector('main') || document.body;
-  if (hit.fd.label === 'Текст к слайду' && !speechOpen){   // свёрнутый текст к слайду: развернуть, чтобы совпадение было видно
-    const tg = mainEl_.querySelector('.speech-head .btn'); if (tg) tg.click();
-  }
   const el = mainEl_.querySelector('[data-key="' + hit.fd.key + '"]');
   if (txOn()) findSheet(hit);
   if (!el){ return; }

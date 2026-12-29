@@ -129,8 +129,7 @@ function newBlock(type){
     case 'thesis':     return Object.assign({ id, type, name:'', nameAuto:true, text:'', valign:'center', scale:100, parts:[newThesisPart()] }, slide);
     case 'quote':      return Object.assign({ id, type, text:'', first:'', last:'', caption:'', photo:null, scale:100, half:'full', halfW:50, frame:false, textBox:null }, slide);   // frame — обводка текста пунктиром (этап 9.5)   // half: «Во всю ширину» / текст слева / текст справа (этап 9.3); halfW — ширина области текста при «слева / справа», % слайда (этап 9.5)
     case 'image':      return Object.assign({ id, type, name:'', mode:'ask', desc:'' }, slide);   // этап 10.9.2: «Попросить редактора»
-    case 'video':      return Object.assign({ id, type, name:'', mode:'ask', url:'', from:'', to:'', desc:'' }, slide);   // from, to — «1:30» или «1:02:30»; пусто — с начала и до конца
-    case 'free':       return Object.assign({ id, type, name:'', desc:'' }, slide);
+    case 'video':      return { id, type, name:'Видео', mode:'ask', url:'', from:'', to:'', desc:'' };   // этап 11.10: не слайд — ссылка (url) и комментарий (desc); at — место внутри «Текста к слайду», как у заметки. name, from, to — для прежних версий формы
     case 'note':       return { id, type, text:'' };   // at — место внутри «Текста к слайду» (textrows.js)
   }
 }
@@ -351,6 +350,7 @@ function normalize(d){
       } else if (cur) cur.speech = joinSpeech(cur.speech, html);
       return;
     }
+    if (b.type === 'free') b = Object.assign({}, b, { type:'image', mode:'ask' });   // «Другое» — это «Картинка» без картинки (этап 11.10)
     if (b.type === 'scripture2') b = Object.assign({}, b, { type:'scripture' });
     if (!TYPES[b.type]) return;
     const T = TYPES[b.type];
@@ -362,7 +362,7 @@ function normalize(d){
       nb.speech = sanitize(b.speech);
       nb.todo = !!b.todo;   // с 25 декабря 2026 форма сама отметку не ставит
     } else { delete nb.speech; delete nb.todo; }
-    if (b.type === 'note' && nb.at){   // где заметка стоит внутри «Текста к слайду» (этап 11.6, textrows.js): { s: слайд или часть отрывка перед ней, n: после какого абзаца }
+    if (!T.slide && nb.at){   // где заметка стоит внутри «Текста к слайду» (этап 11.6, textrows.js): { s: слайд или часть отрывка перед ней, n: после какого абзаца }
       if (typeof nb.at.s === 'string' && Number.isInteger(nb.at.n) && nb.at.n >= 0) nb.at = { s:nb.at.s, n:nb.at.n }; else delete nb.at;
     }
     if (b.type === 'scripture'){
@@ -424,6 +424,16 @@ function normalize(d){
         if (v && (b.mode === 'send' ? sec !== 0 : sec == null) && !/^(до\s+)?кон(ца|ец)\.?$/i.test(v)) add.push(label + v + '.');
       });
       if (add.length) nb.desc = add.concat(String(b.desc || '').trim() || []).join(' ');
+      // этап 11.10: видео — не слайд. Своё название и время показа переходят в комментарий, «Текст к слайду» — к слайду перед ним
+      const d = String(nb.desc || '').trim(), own = cleanName(nb.name), more = [];
+      if (own && own !== T.label && own !== autoName(textToHTML(d)) && !d.includes(own)) more.push(own);
+      if (d) more.push(d);
+      if (nb.from || nb.to) more.push('Показать: ' + (nb.from || '0:00') + '–' + (nb.to || 'до конца'));
+      nb.desc = more.join('\n'); nb.name = T.label; nb.from = nb.to = '';
+      nb.url = nb.mode === 'link' ? String(b.url || '').trim() : ''; if (!nb.url) nb.mode = 'ask';
+      const said = sanitize(b.speech);
+      if (said && cur) nb.at = tailSpeech(cur, said);
+      else if (said){ s.blocks.push(nb); cur = newBlock('splash'); cur.speech = said; s.blocks.push(cur); return; }
     }
     delete nb.custom;   // перенесено в state.settings.splashMode
     if (NAMED[b.type]) nb.name = cleanName(nb.name);
@@ -529,17 +539,18 @@ function missingNames(){
   return state.blocks.filter(b => NAMED[b.type] && !cleanName(b.name));
 }
 let flagMissing = false;   // подсвечивать пустые названия красным — после первой неудачной попытки
+/* Название слайда пишут на листе: курсор — туда */
+function goName(id){
+  selId = id;
+  if (!txOn()) navigate(sermonHash(state.id)); else renderMain();
+  setTimeout(() => { if (txOn() && TX.id === state.id){ txGo(id); if (!readOnly()) OL_EDITOR.edit(id); } }, 80);
+}
 function checkNames(){
   const miss = missingNames(); if (!miss.length) return true;
   flagMissing = true;
   const nums = slideNums();
   selId = miss[0].id;
-  if (!slidesOn()){ txGo(selId); toast('Напишите, что на слайдах: ' + miss.map(b => nums[b.id]).join(', ')); return false; }
-  if (inSlides()) renderMain(); else navigate(sermonHash(state.id, 'slides'));
-  setTimeout(() => {   // после перерисовки ставим курсор в пустое название
-    const f = sideEl && sideEl.querySelector('.namebox input');
-    if (f) f.focus({ preventScroll:true });
-  }, 80);
+  goName(selId);
   toast('Напишите названия слайдов: ' + miss.map(b => nums[b.id]).join(', '));
   return false;
 }
