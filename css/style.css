@@ -1438,7 +1438,7 @@ body.show-pop{margin:0;background:#000;overflow:hidden}
 .q-place-left .q-mini-t{right:26px}.q-place-left .q-mini-p{right:6px}
 .q-place-right .q-mini-t{left:26px}.q-place-right .q-mini-p{left:6px}
 .ph-cur .ph-change{margin-left:auto}
-.pic-add{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}   /* 26.11: плитки добавления над списком */
+.pic-add{gap:8px}
 .ly-kind-pic{background:#3d5a6b;color:#dfe9ee}.ly-kind-text{color:var(--accent)}
 .pt-style{display:flex;gap:18px;flex-wrap:wrap}   /* «Жирный» и «Курсив» рядом */
 /* Этап 10.9.6.6: строка текста как в редакторе — размер, Ж К, выравнивание, цвет */
