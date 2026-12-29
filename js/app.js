@@ -124,7 +124,8 @@ function showSkeleton(){
   svFor = null; filmEl = stageEl = sideEl = null;
   if (!slidesOn() || OL_PANELS.tri() || new URLSearchParams(location.hash.slice(1)).get('v') !== 'slides'){   // откроется «Текст» (этап 11.6): вместо миниатюр — пустой лист
     const bars = n => Array.from({ length:n }, (_, i) => h('div', { class:'sk-line ' + ['w2', 'w3', 'w1'][i % 3] }));
-    mainEl.append(slidesOn() && OL_PANELS.tri() ? h('div', { class:'sk-tri', role:'status', 'aria-label':'Открываю конспект…', 'aria-busy':'true' },
+    const tri = slidesOn() && OL_PANELS.tri();
+    mainEl.append(tri ? h('div', { class:'sk-tri', role:'status', 'aria-label':'Открываю конспект…', 'aria-busy':'true' },
         h('div', null, [0, 1, 2, 3].map(() => h('div', { class:'sk-img' }))), h('div', null, bars(8)), h('div', null, h('div', { class:'sk-img' }), bars(2)))
       : h('div', { class:'sv sk-sv sk-text', role:'status', 'aria-label':'Открываю конспект…', 'aria-busy':'true' }, h('div', { class:'sk-line w2' }), h('div', { class:'sk-line w3' }), h('div', { class:'sk-line w3' }), h('div', { class:'sk-line w1' })));
     if (was) motionAnimate(mainEl.firstElementChild, [{ opacity:0 }, { opacity:1 }], MOTION.ms('--motion', 200));
@@ -266,6 +267,7 @@ function renderTopbar(){
      Одна на обеих вкладках; просмотр и правка — на тех же местах. Остальное («Показ», «Экспорт»…) — в «⋯» (fillMenu). Вид — css/text.css */
   topbar.className = 'topbar is-doc';
   const m = state.meta, st = sermonStatus(state);
+  const tabs = slidesOn() && !OL_PANELS.tri();
   topbar.append(
     h('div', { class:'z z1' },
       h('a', { class:'icon-btn hd-back', href:LIST_HASH, 'aria-label':'К списку конспектов' }, ic('back')),
@@ -273,7 +275,7 @@ function renderTopbar(){
         h('span', { class:'hd-name' + (m.title ? '' : ' empty'), text:m.title || 'Без названия' })),
       cloudSermon() ? statusSwitch() : h('span', { class:'stchip st-' + st.key }, h('i', { class:'st-dot' }), st.label)),   // статус и список (editor.js)
     h('span', { class:'hd-break', 'aria-hidden':'true' }),   // только на телефоне: перенос на вторую строку шапки (css)
-    slidesOn() && !OL_PANELS.tri() ? h('div', { class:'seg', role:'group', 'aria-label':'Вид конспекта' },
+    tabs ? h('div', { class:'seg', role:'group', 'aria-label':'Вид конспекта' },
       h('button', { type:'button', class:view === 'text' ? 'on' : '', 'aria-pressed':String(view === 'text'), onclick:() => setView('text') }, 'Текст'),
       h('button', { type:'button', class:view === 'slides' ? 'on' : '', 'aria-pressed':String(view === 'slides'), onclick:() => setView('slides') }, 'Слайды')) : h('span', { class:'seg-no' }),   // три колонки видны сразу; на телефоне — только лист
     h('div', { class:'z z3' },
