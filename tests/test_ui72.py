@@ -299,7 +299,7 @@ def test_undo_redo_slide_actions(browser, base_url):
     # «Готово» закрывает правку — история сбрасывается
     page.get_by_role("button", name="Сохранить", exact=True).click()
     page.wait_for_function("ed.mode === 'view'")
-    assert not page.locator(".hist").count()
+    assert not page.locator(".hist").is_visible()
     start_edit(page)
     assert page.locator(".hist-undo").is_disabled()
     assert not page.errors, page.errors

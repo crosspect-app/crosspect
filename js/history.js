@@ -41,8 +41,8 @@ function histRecord(){
   if (hist.id !== state.id || !hist.cur){ histReset(); return; }
   const snap = histSnap();
   if (snap === hist.cur.snap) return;   // ничего в содержимом не поменялось (отметка, статус)
-  const now = Date.now(), a = document.activeElement;
-  const typing = step !== undefined ? step : a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName)) ? a : null;
+  const now = Date.now(), a = document.activeElement;   // набор на листе называет шаг сам (histStep); без имени — правка со стороны: лента, меню
+  const typing = step !== undefined ? step : a && !a.closest('.paper') && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName)) ? a : null;
   const top = hist.undo[hist.undo.length - 1];
   if (top && top.snap === snap && step === undefined){   // вернулись к прежнему (например, отменой набора в самом поле)
     hist.cur = hist.undo.pop();

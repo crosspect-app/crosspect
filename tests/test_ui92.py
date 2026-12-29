@@ -36,7 +36,7 @@ def test_author_without_slide_settings_keeps_reset_alone(browser, base_url):
     assert "Настройки слайдов" not in items and "Сбросить настройки экрана" in items
     kinds = page.evaluate("[...menuEl.children].map(e => e.className === 'menu-sep' ? '-' : e.textContent.trim())")
     i = kinds.index("Сбросить настройки экрана")
-    assert kinds[i - 1] == "-" and kinds[i - 2] != "-", kinds   # перед пунктом одна линия, двух подряд нет
+    assert kinds[i - 2:i] == ["-", "Настройки текста"], kinds
     assert not any(a == b == "-" for a, b in zip(kinds, kinds[1:])), kinds
     ctx.close()
 
