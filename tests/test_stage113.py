@@ -601,7 +601,7 @@ def test_book_file_unavailable(browser, base_url):
     pg.wait_for_function("[...document.querySelectorAll('.sc .v')].some(n => n.innerText.replace(/\\u00a0/g, ' ').includes('Текст не загрузился'))")   # курсор вышел из строки выбора — текст пробуют загрузить ещё раз
     pg.unroute("**/data/bible/ru/41.json*")
     pg.evaluate("window.dispatchEvent(new Event('online'))")
-    pg.wait_for_function("OL_EDITOR.doc().rows[1].verses.length === 1")
+    pg.wait_for_function("OL_EDITOR.doc().rows[1].verses.some(v => v.num === '3' && v.text)")
     assert "вышел сеятель" in texts(pg, ".sc .v")[0]
     saved(pg)
     assert cloud(pg)["rows"][1]["verses"][0]["num"] == "3"

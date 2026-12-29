@@ -76,29 +76,29 @@ function olBar(E){
     return r.sel.map(n => ({ num:String(n), text:m.get(n) || '' }));
   }
   /* Дотянуть текст, если его ещё нет. Правка не человека: в отмену не попадает */
+  const errKey = r => r.lang + '|' + r.book + '|' + r.chapter;   // не загрузилось место, а не строка: id строки меняется, когда в блоке появляется вторая часть
   function fill(id){
     const r = E.row(id);
     if (E.src){ fillSrc(id, r); return; }
     if (!r || r.type !== 'scripture' || !r.book || !r.sel.length || r.verses.length === r.sel.length) return;
     const same = () => { const q = E.row(id); return q && q.type === 'scripture' && q.lang === r.lang && q.book === r.book && q.chapter === r.chapter ? q : null; };
-    ERR.delete(id);
     bookText(r.lang, r.book).then(() => {
+      ERR.delete(errKey(r));
       const q = same(); if (!q) return;
       E.up(id, { verses:versesNow(q) }); E.changed();
       if (ed === id){ E.sync(id); paint(); } else E.draw(true);
-    }, () => { if (same()){ ERR.add(id); if (ed === id) paint(); else E.draw(true); } });
+    }, () => { if (same()){ ERR.add(errKey(r)); if (ed === id) paint(); else E.draw(true); } });
   }
   function fillSrc(id, r){
     if (!r || !r.book || !r.sel.length || r.verses.length) return;
-    ERR.delete(id);
     const mine = () => { const q = E.row(id); return E.on() && q && q.lang === r.lang && q.book === r.book && q.chapter === r.chapter; };
-    E.src.load(r).then(() => { if (mine()) E.src.fill(); }, () => { if (mine()){ ERR.add(id); if (ed === id) paint(); else E.draw(true); } });
+    E.src.load(r).then(() => { ERR.delete(errKey(r)); if (mine()) E.src.fill(); }, () => { if (mine()){ ERR.add(errKey(r)); if (ed === id) paint(); else E.draw(true); } });
   }
-  const fillAll = () => E.rows().forEach(r => { if (r.ps) r.ps.forEach(p => { if (p.lang) fill(r.id + '#' + p.k); }); else if (r.type === 'scripture') fill(r.id); });
+  const fillAll = once => { const f = (id, p) => { if (!once || !ERR.has(errKey(p))) fill(id); }; E.rows().forEach(r => { if (r.ps) r.ps.forEach(p => { if (p.lang) f(r.id + '#' + p.k, p); }); else if (r.type === 'scripture') f(r.id, r); }); };   // once — не пробовать снова то, что только что не загрузилось
   window.addEventListener('online', () => { if (E.on()){ fillAll(); if (ed) load(E.row(ed).lang); } });
   const part = r => r.vs ? r.verses.slice(r.vs[0], r.vs[1]) : r.verses;   // у части отрывка — её стихи
   const VT = r => r.sel.length && r.verses.length ? part(r).map(v => '<p><i>' + esc(v.num) + '</i>' + (v.text ? richHTML(v.text, v.m) : '<span class="mrg">Стих объединён с\u00a0соседним</span>') + '</p>').join('')
-    : r.sel.length && ERR.has(r.id) ? '<p class="fail">Текст не\u00a0загрузился. Проверьте интернет.</p>' : '';
+    : r.sel.length && ERR.has(errKey(r)) ? '<p class="fail">Текст не\u00a0загрузился. Проверьте интернет.</p>' : '';
 
   /* ----- Правка места ----- */
   const cur = () => E.row(ed);
@@ -200,7 +200,7 @@ function olBar(E){
     a.forEach((x, i) => { const q = e.children[i]; q.classList.toggle('on', !!x[3]); q.setAttribute('aria-pressed', String(!!x[3])); q.classList.toggle('hi', i === HI); });
     const hq = a.length && e.children[HI];
     if (hq){ const p = hq.offsetLeft - e.offsetLeft; if (p < e.scrollLeft + 6) e.scrollLeft = p - 40; else if (p + hq.offsetWidth > e.scrollLeft + e.clientWidth - 34) e.scrollLeft = p + hq.offsetWidth - e.clientWidth + 60; }
-    if (r.sel.length && !r.verses.length && !ERR.has(r.id)) return;   // текст ещё едет: прежний остаётся, без мигания
+    if (r.sel.length && !r.verses.length && !ERR.has(errKey(r))) return;   // текст ещё едет: прежний остаётся, без мигания
     const H = VT(r);
     if (X._h !== H){
       X.innerHTML = H; X._h = H;

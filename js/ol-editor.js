@@ -1060,8 +1060,8 @@ const OL_EDITOR = (() => {
 
   const E = { rows, row, el, up, group, changed, sync, draw, focus, after:id => after(baseOf(id)), step:(id, d) => step(baseOf(id), d), toText, setCur, place, get W(){ return W; }, get src(){ return ctx && ctx.bible; }, keep:id => !!(ctx && ctx.keep && ctx.keep(id)), put:a => { setRows(a); draw(true); }, on:() => !!o && !!R && mine, blank:id => { const u = subOf(id); if (u) ctx.dropPlace(u.id, u.k); else splice(at(id), 1, olRow('text', { id })); },
     /* Место выбрано, Enter — пустая строка внутри блока; разделено по стихам или главы ещё нет — дальше по проповеди */
-    next:id => { const u = subOf(id), r = row(baseOf(id)), p = row(id); if (!ctx.more || !r || r.of || !p || !p.sel.length) after(baseOf(id)); else { ctx.more(r.id, u ? u.k : 0, true); bar.fillAll(); } },
-    own:id => { const u = subOf(id) || { id, k:0 }; ctx.manual(u.id, u.k, 'on'); }, unown:(id, t) => { const u = subOf(id); if (u){ ctx.manual(u.id, u.k, 'off', t); bar.fillAll(); } } };
+    next:id => { const u = subOf(id), r = row(baseOf(id)), p = row(id); if (!ctx.more || !r || r.of || !p || !p.sel.length) after(baseOf(id)); else { ctx.more(r.id, u ? u.k : 0, true); bar.fillAll(true); } },
+    own:id => { const u = subOf(id) || { id, k:0 }; ctx.manual(u.id, u.k, 'on'); }, unown:(id, t) => { const u = subOf(id); if (u){ ctx.manual(u.id, u.k, 'off', t); bar.fillAll(true); } } };
   const bar = olBar(E);
 
   /* ----- Лист ----- */
