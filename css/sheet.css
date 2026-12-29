@@ -250,3 +250,23 @@ html:not([data-cols="0"]) :where(.cols) #opts:not(.pick){max-width:calc(100% - 2
   :where(.cols) .cut button{right:-38px;top:-16px;width:36px;height:29px}
 }
 @media (max-width:760px){:where(.cols) .rs{width:36px;padding:0}:where(.cols) .rs span{display:none}:where(.cols) .rs svg{display:block;margin:auto}}
+
+/* ----- этап 11.10: комментарий у картинки и видео, подпись цитаты, подсказки авторов ----- */
+:where(.cols) .cmb{display:grid;place-items:center;width:28px;padding:0;background:none}
+:where(.cols) .cmb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+:where(.cols) .cmb.has{color:var(--ink)}:where(.cols) .cmb.has svg{fill:var(--ring);fill-opacity:.55}
+@media (hover:hover){:where(.cols) .cmb:hover{background:var(--mini)}}
+:where(.cols) .cm{margin:0 0 9px 30px;font-size:var(--fv);line-height:var(--lv);font-style:italic;color:var(--bmut);white-space:pre-wrap;overflow-wrap:anywhere}
+:where(.cols) .cm textarea{display:block;width:100%;min-height:var(--lv);margin:0;padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;line-height:inherit;resize:none;overflow:hidden;outline:0;field-sizing:content}
+:where(.cols) .cm textarea::placeholder{color:var(--bmut);opacity:.75}
+:where(.cols) .vi .box{background:var(--sc)}:where(.cols) .vi .x{overflow-wrap:anywhere}
+:where(.cols) .vl{color:inherit;text-underline-offset:3px}
+:where(.cols) .auth{flex-direction:column;align-items:flex-start}
+:where(.cols) .au.cp{margin-top:-4px}
+:where(.cols) .nm.c{font-size:calc(var(--fn)*.94);color:var(--bmut)}:where(.cols) .nm.c::after{padding:0 10px}:where(.cols) .nm.c input{padding:0 8px 0 10px}:where(.cols) .nm.c::before{left:10px;right:10px}
+:where(.cols) .sig.cp{padding-top:0;color:var(--bmut)}
+:where(.cols) .sg{position:absolute;z-index:8;display:flex;flex-direction:column;min-width:220px;max-width:min(360px,90%);padding:5px;border-radius:12px;background:var(--card);box-shadow:0 0 0 1px var(--line),0 12px 32px var(--shade)}
+:where(.cols) .sg button{display:block;padding:7px 10px;border:0;border-radius:8px;background:none;color:var(--ink);text-align:left;font-size:14px;line-height:19px}
+:where(.cols) .sg b{display:block;font-weight:600}:where(.cols) .sg span{display:block;color:var(--mut);font-size:13px}
+:where(.cols) .sg button.on{background:var(--pl)}@media (hover:hover){:where(.cols) .sg button:hover{background:var(--pl)}}
+@media (max-width:760px){:where(.cols) .cmb{width:36px}:where(.cols) .cm{margin-left:0;font-size:max(16px,var(--fv))}}

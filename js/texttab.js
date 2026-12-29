@@ -118,7 +118,7 @@ function txTake(o){
   return rows;
 }
 const TX_CTX = {
-  rich:true, wide:() => OL_PANELS.wide(), onChange:txChange, who:() => openMeta(),
+  rich:true, lang:l => (l && LANGS[l] && LANGS[l].group) || textLang(null), wide:() => OL_PANELS.wide(), onChange:txChange, who:() => openMeta(),
   onCur:id => { TX_ROWS.fresh.forEach(x => { if (x !== id) TX_ROWS.fresh.delete(x); }); const r = id && OL_EDITOR.doc() && OL_EDITOR.doc().rows.find(x => x.id === id); if (r && r.type === 'scripture' && !blockById(id)) TX_ROWS.fresh.add(id); if (id) txCaret(id); },
   step:key => histStep(key, txCarOf(OL_EDITOR.car(), OL_EDITOR.doc().rows)), undo:() => undo(), redo:() => redo(),
   keep:id => !!blockById(id) && !TX_ROWS.fresh.has(id),
@@ -126,6 +126,15 @@ const TX_CTX = {
   line:(r, i, a, k, off) => txParts(r, b => txLine(b, i, a, k, off)), unline:(r, k) => txParts(r, b => txUnline(b, k)),
   cut:(r, i, on) => txScrEdit(r, b => txCut(b, i, on)), reset:r => txScrEdit(r, txReset), fixed:r => txFixed(blockById(srcId(r.id))),
   plain:r => { const b = blockById(r.id); return !b ? '' : b.type === 'scripture' ? slideText(b) : plain(b.text); },
+  clip:() => !triOn(),   // слайда рядом нет — картинку прикрепляют к строке
+  /* Подсказки автора: ищем по обоим полям, не нашлось — по тому, в котором печатают (в другом ещё прежний автор) */
+  async authors(id, typed){
+    if (!photoBank.loaded) await loadPhotoBank();
+    const b = blockById(id), cur = b && b.photo && bankEntry(b.photo.id); if (!b || !photoBank.loaded) return [];
+    const look = q => q.trim() ? photoSearch(q, b).filter(p => !cur || p.id !== cur.person) : [], both = look(quoteAuthor(b));
+    return (both.length ? both : look(typed)).slice(0, 6);
+  },
+  author(id, p){ const b = blockById(id); if (!b || readOnly()) return; histStep('', txCarOf(OL_EDITOR.car(), OL_EDITOR.doc().rows)); TX.busy = true; pickAuthor(b, p); TX.busy = false; txSync(); if (triOn()) syncSlides(); },
   async file(id, f){
     const b = blockById(id); if (!b) return;
     const pics = picLayers(b).filter(l => l.kind === 'pic');
@@ -158,7 +167,7 @@ function txScrEdit(r, f){
 function txLate(){ clearTimeout(TX.late); TX.late = setTimeout(() => { if (txOn()){ histQuiet(); txSync(); if (triOn()) syncSlides(); } }); }
 
 /* ----- Выбранный слайд: один на «Текст» и «Слайды» (selId) ----- */
-const txSlideOf = id => { const a = OL_EDITOR.doc() ? OL_EDITOR.doc().rows : []; let i = a.findIndex(r => r.id === id); while (i > 0 && (txIsText(a[i]) || a[i].type === 'note')) i--; return i >= 0 && !txIsText(a[i]) && a[i].type !== 'note' ? a[i].id : ''; };
+const txSlideOf = id => { const a = OL_EDITOR.doc() ? OL_EDITOR.doc().rows : []; let i = a.findIndex(r => r.id === id); while (i > 0 && (txIsText(a[i]) || txIsMark(a[i]))) i--; return i >= 0 && !txIsText(a[i]) && !txIsMark(a[i]) ? a[i].id : ''; };
 function txCaret(id){
   const r = OL_EDITOR.doc().rows.find(x => x.id === id), s = txSlideOf(id);
   const next = r && r.type === 'note' ? id : s; if (next && next !== selId && unitById(next)){ selId = next; histSel(next); slidesPick(); }

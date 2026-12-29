@@ -47,9 +47,6 @@ const txItems = b => b.items.filter(it => it.kind === 'scripture'), txVerses = b
 const txFix = (it, v) => v.text !== esc(v.orig || '') && (v.orig ? (x => !!x.m || x.text !== v.orig.replace(/\u00a0/g, ' '))(richParse(v.text)) : !!plain(v.text).trim() && it.verses.some(z => z.orig));
 const txFixed = b => !!b && b.type === 'scripture' && b.items.some(it => it.kind === 'scripture' && !it.manual && (it.verses || []).some(v => txFix(it, v)));
 function txReset(b){ txItems(b).forEach(it => { if (it.manual) return; it.verses.forEach(v => { if (txFix(it, v)) v.text = esc(v.orig || ''); }); syncVerses(it); }); }
-/* Название, которое задали руками: не совпадает с тем, что складывается из описания само */
-const txAuto = t => autoName(textToHTML(t));
-const txOwnName = b => { const n = cleanName(b.name); return n && n !== txAuto(b.desc) && n !== TYPES[b.type].label ? n : ''; };
 /* Слайд Писания, который целиком текстом не выразить. На месте поля n (стих, «Текст») — \u0001n\u0001: их правят и здесь, места и линии — в «Слайдах» */
 function txScrView(b){
   let n = 0;
@@ -79,15 +76,14 @@ function txRow(b, u){
       let n = 0;
       return Object.assign(r, { cx:b.parts.map((q, k) => q.kind === 'line' ? '\u0002' + k + '\u0002' : '\u0001' + n++ + '\u0001').join(''), verses:txFields(b).map(txField) });
     }
-    case 'quote': return extra([b.caption]) && Object.assign(r, richParse(b.text), { first:S(b.first), last:S(b.last) });
-    case 'image': {
-      const pics = picLayers(b).filter(l => l.kind === 'pic');
-      if (b.mode !== 'upload') return extra([txOwnName(b)]) && Object.assign(r, { text:S(b.desc) });
-      extra(picLayers(b).filter(l => l.kind === 'text').map(l => l.text).concat(S(b.desc).trim() === S(b.name).trim() ? '' : b.desc));
-      return Object.assign(r, { text:S(b.name), named:true }, pics.length ? { imageId:pics[0].imageId } : {}, pics.length > 1 ? { many:true } : {});
+    case 'quote': return Object.assign(r, richParse(b.text), { first:S(b.first), last:S(b.last), caption:S(b.caption) });
+    case 'image': {   // название и комментарий (desc); описание, которое повторяет название, комментарием не считаем
+      const pics = picLayers(b).filter(l => l.kind === 'pic'), d = S(b.desc);
+      extra(picLayers(b).filter(l => l.kind === 'text').map(l => l.text));
+      return Object.assign(r, { text:S(b.name), note:d.trim() === S(b.name).trim() ? '' : d }, pics.length ? { imageId:pics[0].imageId } : {}, pics.length > 1 ? { many:true } : {});
     }
-    case 'video': return extra([txOwnName(b), b.mode === 'link' && (b.from || b.to) ? (b.from || '0:00') + '–' + (b.to || 'до конца') : '']) && Object.assign(r, { text:S(b.desc), url:b.mode === 'link' ? S(b.url) : '' });
-    default: return extra([txOwnName(b)]) && Object.assign(r, { text:S(b.desc) });
+    case 'video': return Object.assign(r, { text:S(b.url), note:S(b.desc) });
+    default: return Object.assign(r, { text:S(b.desc) });
   }
 }
 
@@ -95,13 +91,15 @@ function txRow(b, u){
 const TX_ROWS = { rows:[], fresh:new Set() };   // rows — строки, которые сейчас на листе; fresh — места Писания, вставленные только что: передумали — исчезают; auto — пустая строка, которую лист поставил сам
 /* Место, которое ещё не выбрали: на листе — полоса, в документе — пустая строка */
 const txPending = r => r.type === 'scripture' && !r.book && r.cx === undefined && (TX_ROWS.fresh.has(r.id) || !blockById(r.id));
+/* Не слайд, а метка между абзацами: заметка оператору, видео */
+const txIsMark = r => r.type === 'note' || r.type === 'video';
 const txIsText = r => r.type === 'text' || txPending(r);
-const txKey = r => { const x = Object.assign({}, r); delete x.was; if (x.text !== undefined) Object.assign(x, txTail(x)); if (x.cx !== undefined && x.verses) x.verses = x.verses.map(v => v.tx ? Object.assign({}, v, txTail(v)) : v); if (r.type === 'image' && r.named) x.text = cleanName(x.text); return canon(x); };
+const txKey = r => { const x = Object.assign({}, r); delete x.was; if (x.text !== undefined) Object.assign(x, txTail(x)); if (x.cx !== undefined && x.verses) x.verses = x.verses.map(v => v.tx ? Object.assign({}, v, txTail(v)) : v); if (r.type === 'image') x.text = cleanName(x.text); return canon(x); };
 /* old — строки, что на листе: у тех же абзацев остаются те же id (и курсор), а пустые строки, которых в документе нет, — на месте */
 function txDerive(old){
   old = old || [];
   const was = new Map(old.map(r => [r.id, r])), prev = new Map();
-  { let k = '', note = null; old.forEach(r => { if (txIsText(r)){ if (!prev.has(k)) prev.set(k, []); prev.get(k).push({ r, note }); } else if (r.type === 'note') note = r.id; else { k = r.id; note = null; } }); }
+  { let k = '', note = null; old.forEach(r => { if (txIsText(r)){ if (!prev.has(k)) prev.set(k, []); prev.get(k).push({ r, note }); } else if (txIsMark(r)) note = r.id; else { k = r.id; note = null; } }); }
   const keep = r => { const q = was.get(r.id); return q && q.type === r.type && txKey(q) === txKey(r) ? q : r; }, out = [];
   const val = r => r.type === 'text' ? r : { text:'', m:'' };
   /* Текст одного слайда (или части отрывка) и заметки, которые стоят внутри него */
@@ -133,7 +131,7 @@ function txDerive(old){
     const b = bs[i];
     if (!TYPES[b.type].slide){ out.push(keep(txRow(b, b))); continue; }
     const us = unitsOf(b), ids = us.map(u => u.id), notes = us.map(() => []); let at = 0, n = 0;
-    while (bs[i + 1] && bs[i + 1].type === 'note'){
+    while (bs[i + 1] && !TYPES[bs[i + 1].type].slide){
       const z = bs[++i], x = z.at && typeof z.at === 'object' ? ids.indexOf(z.at.s) : -1, len = k => txParas(us[k].speech).length;
       const k = x < 0 ? us.length - 1 : x, m = x < 0 ? len(k) : Math.min(+z.at.n || 0, len(k));
       if (k > at){ at = k; n = m; } else if (k === at) n = Math.max(n, m);
@@ -166,13 +164,12 @@ function txApply(rows){
     if (isNew && r.type === 'splash' && !state.blocks.length && !real) return;
     if (isNew) b = txNew(r);
     structure += '|' + r.id;
-    if (r.type === 'note'){
+    if (txIsMark(r)){
       if (isNew || was.get(r.id) !== r) txWrite(b, r, out);
       if (cur) cur.notes.push({ b, n:cur.list.length }); else items.push({ b });
       return;
     }
     if (isNew ? !r.seed : was.get(r.id) !== r && !r.k) txWrite(b, r, out);   // место, перевод и стихи — у первой части отрывка
-    if (!isNew && r.extra && was.get(r.id) !== r && canon(txRow(b, b).extra || 0) !== canon(r.extra)) out.re = true;   // мелкая строка была своим названием, а теперь оно совпало с описанием
     cur = box(b, +r.k || 0);
   });
   const next = [];
@@ -214,19 +211,12 @@ function txWrite(b, r, out){
     if (hit && b.type === 'thesis'){ syncThesisText(b); syncAutoName(b); }
     return;
   }
-  const named = (was, now) => { if (!cleanName(b.name) || b.name === txAuto(was)) set(b, 'name', txAuto(now)); };   // название шло за описанием — идёт и дальше
   switch (r.type){
     case 'thesis': { const p = txThesis(b), h = txHTML(r); if (p && h !== txHTML(richParse(p.html))){ p.html = h; syncThesisText(b); syncAutoName(b); out.dirty = true; } return; }
-    case 'quote': { const h = txHTML(r); if (h !== txHTML(richParse(b.text))) set(b, 'text', h); set(b, 'first', r.first || ''); set(b, 'last', r.last || ''); return; }
+    case 'quote': { const h = txHTML(r); if (h !== txHTML(richParse(b.text))) set(b, 'text', h); set(b, 'first', r.first || ''); set(b, 'last', r.last || ''); set(b, 'caption', r.caption || ''); return; }
     case 'note': set(b, 'text', r.text); return;
-    case 'image': if (b.mode === 'upload'){ const n = cleanName(r.text); if (n !== cleanName(b.name)){ const one = String(b.desc || '').trim() === String(b.name || '').trim(); set(b, 'name', n); if (one && b.desc) set(b, 'desc', n); } return; }   // дальше — описание, как у «Другого»
-    case 'free': { const d = b.desc; if (d !== r.text){ set(b, 'desc', r.text); named(d, r.text); } return; }
-    case 'video': {
-      if (r.was !== undefined && !r.url) return;   // ссылку как раз правят: в документ она уйдёт, когда допишут
-      const d = b.desc; if (d !== r.text){ set(b, 'desc', r.text); named(d, r.text); }
-      if (r.url){ set(b, 'mode', 'link'); set(b, 'url', r.url); } else if (b.mode === 'link' && b.url){ set(b, 'mode', 'ask'); set(b, 'url', ''); }
-      return;
-    }
+    case 'image': { const n = cleanName(r.text); if (n !== cleanName(b.name)) set(b, 'name', n); set(b, 'desc', r.note || ''); return; }
+    case 'video': { const u = String(r.text || '').trim(); set(b, 'url', u); set(b, 'mode', u ? 'link' : 'ask'); set(b, 'desc', r.note || ''); return; }
     case 'scripture': {
       const it = txScr(b); if (!it) return;
       if (it.lang === r.lang && it.book === r.book && it.chapter === r.chapter){ if (formatSel(it.sel) === formatSel(r.sel)){ verses(it.verses); return; } it.sel = r.sel.slice(); }
@@ -243,7 +233,7 @@ function txCarOf(c, rows){
   if (c.y !== undefined) return { u:c.id, k:-1, y:c.y, off:c.off };
   let i = rows.findIndex(r => r.id === c.id); if (i < 0) return null;
   if (rows[i].type !== 'text') return { u:c.id, k:-1, off:c.off, f:c.f };
-  let k = 0; while (--i >= 0 && (txIsText(rows[i]) || rows[i].type === 'note')) if (rows[i].type !== 'note') k++;
+  let k = 0; while (--i >= 0 && (txIsText(rows[i]) || txIsMark(rows[i]))) if (!txIsMark(rows[i])) k++;
   return { u:i < 0 ? '' : rows[i].id, k, off:c.off };
 }
 function txCarAt(c, rows){
@@ -253,7 +243,7 @@ function txCarAt(c, rows){
   let i = c.u ? rows.findIndex(r => r.id === c.u) : -1; if (c.u && i < 0) return null;
   if (c.k < 0) return { id:c.u, off:c.off, f:c.f };
   let k = c.k, last = null, hit = false;
-  while (!hit && ++i < rows.length && (txIsText(rows[i]) || rows[i].type === 'note')) if (rows[i].type === 'text'){ last = rows[i]; hit = !k--; }
+  while (!hit && ++i < rows.length && (txIsText(rows[i]) || txIsMark(rows[i]))) if (rows[i].type === 'text'){ last = rows[i]; hit = !k--; }
   return hit ? { id:last.id, off:c.off } : { id:last ? last.id : c.u, off:'end', miss:true };   // той строки нет: она была пустой, а пустые живут только на листе
 }
 
@@ -287,7 +277,7 @@ function txCut(b, i, on){
   const k = on ? st.filter(x => x < i).length - 1 : st.indexOf(i), text = partSpeech(b, k), above = on ? 0 : txParas(partSpeech(b, k - 1)).length;
   toggleBreak(b, +it.verses[i].num); passageTidy(b);
   if (on){ const u = unitsOf(b); u[k].speech = ''; u[k + 1].speech = text; }
-  for (let j = state.blocks.indexOf(b) + 1; state.blocks[j] && state.blocks[j].type === 'note'; j++){
+  for (let j = state.blocks.indexOf(b) + 1; state.blocks[j] && !TYPES[state.blocks[j].type].slide; j++){
     const at = state.blocks[j].at, p = at && srcId(at.s) === b.id ? +String(at.s).split(PART_SEP)[1] || 0 : -1; if (p < k) continue;
     state.blocks[j].at = on ? { s:partId(b, p + 1), n:at.n } : { s:partId(b, p - 1), n:p === k ? at.n + above : at.n };
   }

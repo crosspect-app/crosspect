@@ -7,7 +7,14 @@ let filmEl = null, stageEl = null, sideEl = null;
 let filmOnlyTodo = false;   // в ленте только слайды с отметкой «доработать» (для редактора)
 let svFor = null;           // для какой проповеди построен экран «Слайды»: пока она та же, экран обновляется точечно (syncSlides)
 /* Выбранный слайд — «единица»: обычный блок или часть отрывка (passage.js). Части больше нет — последняя часть того же блока */
-const curBlock = () => { const u = unitById(selId); if (u && u.id !== selId) selId = u.id; return u; };
+const curBlock = () => {
+  let u = unitById(selId);
+  if (u && u.type === 'video'){ const i = state.blocks.indexOf(u), prev = state.blocks.slice(0, i).reverse().find(b => TYPES[b.type].slide) || state.blocks.slice(i).find(b => TYPES[b.type].slide); u = prev ? unitsOf(prev).slice(-1)[0] : null; }   // видео — не слайд: справа — слайд, у которого оно стоит
+  if (u && u.id !== selId) selId = u.id;
+  return u;
+};
+/* Что стоит в ленте: слайды и заметки оператору */
+const filmUnits = () => units().filter(u => u.type !== 'video');
 const blockById = id => (state && state.blocks.find(b => b.id === srcId(id))) || null;   // блок в данных (у части — весь отрывок)
 const inSlides = () => screen === 'sermon' && !!filmEl && filmEl.isConnected;
 
@@ -28,14 +35,13 @@ function slidesFill(o){
 function renderSlides(o){
   if (!state.blocks.length){ filmEl = stageEl = sideEl = null; svFor = null; mainEl.append(emptyState()); return; }
   slidesMake();
-  mainEl.append(h('div', { class:'sv' + (speechOpen ? ' speech-open' : '') }, filmEl, stageEl, sideEl));
+  mainEl.append(h('div', { class:'sv' }, filmEl, stageEl, sideEl));
   slidesFill(o);
 }
 /* Та же проповедь уже на экране: обновить только то, что изменилось. false — экрана нет, нужен renderSlides */
 function syncSlides(){
   if (!filmEl || !filmEl.isConnected || svFor !== state.id || (!state.blocks.length && !triOn())) return false;
   if (!curBlock()) selId = state.blocks.length ? state.blocks[0].id : null;
-  const sv = stageEl.closest('.sv'); if (sv) sv.classList.toggle('speech-open', speechOpen && !triOn());
   syncFilm(); syncStage(); syncSide();
   if (state.blocks.some(b => b.type === 'scripture')) loadBible(curLang());
   return true;
@@ -61,21 +67,14 @@ function emptyState(){
       h('button', { type:'button', class:'btn', onclick:() => openSheet(0) }, ic('plus'), 'Другой слайд'))));
 }
 
-/* ----- Что показывать вместо слайда у картинки, видео и свободного слайда ----- */
+/* ----- Что показывать вместо слайда у «Картинки» без картинки ----- */
 function mediaInfo(b, n){
   const name = cleanName(b.name), d = (b.desc || '').trim();
   if (b.type === 'image' && picOn(b)){   // этап 10.9.6.8: слайд собран — что на нём, а не «ещё не загрузили»; надписи слайда — строками
     const k = picCount(b);
     return { icon:'image', name, title:k > 1 ? 'Картинок: ' + k : k ? 'Картинка загружена' : 'Текст на слайде', lines:picItems(b).filter(l => l.kind === 'text').map(l => String(l.text || '').trim()).concat(d || []), short:'' };
   }
-  if (b.type === 'image' && b.mode === 'upload') return { icon:'image', name, title:'Картинку ещё не загрузили', lines:[], short:'Нет картинки' };   // этап 10.9.1; с картинкой — слайд
-  if (b.type === 'image') return { icon:'image', name, title:'Картинку сделает редактор', lines:[d], short:d || 'Сделает редактор' };   // этап 10.9.2: «Попросить редактора»
-  if (b.type === 'video'){
-    const t = b.mode === 'link' && (b.from || b.to) ? (b.from || '0:00') + '–' + (b.to || 'до конца') : '';
-    return { icon:'video', name, title:b.mode === 'link' ? 'Видео по ссылке' : 'Видео сделает редактор',
-      lines:[b.mode === 'link' ? (b.url || '').trim() : '', t && 'Показать: ' + t, d], short:b.mode === 'link' ? 'Видео' + (t ? ' · ' + t : '') : 'Сделает редактор' };
-  }
-  return { icon:'free', name, title:'Свободный слайд', lines:[d || 'Описание не заполнено'], short:d || 'Свободный слайд' };
+  return { icon:'image', name, title:'Картинки ещё нет', lines:[d], short:name || d || 'Нет картинки' };
 }
 /* Подпись под миниатюрой: номер отдельно, а здесь — название без «[N] » */
 function thumbName(b, n){
@@ -237,6 +236,7 @@ function syncFilm(){
   filmEl.querySelectorAll(':scope > .st-box').forEach(x => old.set(x.dataset.box, x));
   const want = [];
   state.blocks.forEach((b, i) => {
+    if (b.type === 'video') return;
     const grp = !!passageParts(b);
     if (filmOnlyTodo && !unitsOf(b).some(todoOn)) return;
     let box = old.get(b.id), gap = null;
@@ -428,7 +428,7 @@ function selectBlock(id){
   txGo(id);       // и лист — к этому слайду
 }
 function stepSel(d){
-  const us = units(), i = us.indexOf(curBlock()), j = i + d;
+  const us = filmUnits(), i = us.indexOf(curBlock()), j = i + d;
   if (j >= 0 && j < us.length) selectBlock(us[j].id);
 }
 
@@ -444,7 +444,7 @@ function renderStage(){
   stageEl.style.setProperty('--tc', 'var(--c-' + b.type + ')');
   put(stageEl, stageBar(b, n),
     h('div', { class:'stage-view' }, stageVisual(b, n), h('div', { class:'stage-info' })),
-    TYPES[b.type].slide && !triOn() ? speechBox(b) : null);   // рядом с листом поле не нужно: текст — на листе
+    TYPES[b.type].slide && wordCount(b.speech) ? h('div', { class:'stage-say', text:'Текст к слайду: ' + speechInfo(wordCount(b.speech)) }) : null);
   stageEl._id = b.id; stageEl._fp = thumbFp(b); stageEl._ro = readOnly();
   if (slideDrawn(b)){ clearTimeout(previewTimers[b.id]); runPreview(b); }   // и картинка — сразу, а не через 90 мс после ResizeObserver (этап 10.9.6.8)
   stageHold(b, prev);
@@ -480,12 +480,11 @@ function syncStage(){
     else if (PREVIEW[b.type]){ clearTimeout(previewTimers[b.id]); runPreview(b); }
     else { const v = stageEl.querySelector('.ph-big, .note-plate'); if (v) v.replaceWith(stageVisual(b, n)); }
   }
-  const sp = stageEl.querySelector('.speech');
-  if (sp && (sp._b !== b || sp._v !== b.speech)) sp.replaceWith(speechBox(b));   // другой объект (отмена, облако) или другой текст
-  else if (sp){ const r = sp.querySelector('.rich'); if (r) r.inert = readOnly(); }   // вход в правку и выход: только доступность
+  const n1 = TYPES[b.type].slide ? wordCount(b.speech) : 0, say = stageEl.querySelector('.stage-say'), t = 'Текст к слайду: ' + speechInfo(n1);
+  if (!n1){ if (say) say.remove(); } else if (!say) stageEl.append(h('div', { class:'stage-say', text:t })); else if (say.textContent !== t) say.textContent = t;
 }
 function stageBar(b, n){
-  const T = TYPES[b.type], us = units(), i = us.indexOf(b), total = us.length;
+  const T = TYPES[b.type], us = filmUnits(), i = us.indexOf(b), total = us.length;
   const P = b._part;
   return h('div', { class:'stage-bar' },
     h('span', { class:'cap strong', text:(T.slide ? n + ' · ' : '') + T.label + (P ? ' · отрывок, слайд ' + (P.k + 1) + ' из ' + P.n : '') }),
@@ -517,27 +516,6 @@ function imageStage(b, n){
   if (picOn(b) === !!v.querySelector('.im-empty')){ v.replaceWith(stageVisual(b, n)); }
   clearTimeout(previewTimers[b.id]); runPreview(b);
 }
-/* «Текст к слайду»: что проповедник говорит, пока слайд на экране. На экран не идёт; оператор видит его в виде «Текст» и в PDF */
-function speechBox(b){
-  const cnt = h('span', { class:'count' }), show = () => { cnt.textContent = speechInfo(wordCount(b.speech)); };
-  show();
-  const toggleBtn = h('button', { type:'button', class:'btn ghost small speech-toggle', onclick:() => {
-    speechOpen = !speechOpen;
-    const sv = stageEl.closest('.sv'); if (sv) sv.classList.toggle('speech-open', speechOpen);
-    toggleBtn.textContent = speechOpen ? 'Свернуть ↓' : 'Развернуть ↑';
-    if (PREVIEW[b.type]) schedulePreview(b);
-  } }, speechOpen ? 'Свернуть ↓' : 'Развернуть ↑');
-  const box = rich(b.speech, { key:b.id + ':speech', cls:'speech-text',
-    ph:b.type === 'splash' ? 'Что вы говорите, пока на экране заставка: вступление, история, переход к следующей мысли' : 'Что вы говорите, пока этот слайд на экране. Оператор увидит этот текст у себя',
-    onInput:v => { b.speech = v; sec._v = v; show(); change(); } });
-  const bar = fmtBar();
-  if (readOnly()) box.inert = bar.inert = true;   // просмотр: серое поле, щелчок подсвечивает «Редактировать» (lock.js)
-  const sec = h('section', { class:'speech fmt-zone', 'aria-label':'Текст к слайду' },
-    h('div', { class:'speech-head' }, h('span', { class:'cap', text:'Текст к слайду' }), bar, cnt, toggleBtn), box);
-  sec._b = b; sec._v = b.speech;   // syncStage: пересобрать, только если блок или текст поменялись не отсюда
-  return sec;
-}
-
 /* ----- Меню и поля слайда -----
    Пересобираются, когда выбран другой слайд, поменялись его номер, объект (отмена, облако), режим правки или права;
    иначе syncSide их не трогает (прокрутка панели сохраняется) */
@@ -548,7 +526,7 @@ function renderSide(){
   sideEl.className = 'side t-' + b.type;
   sideEl.style.setProperty('--tc', 'var(--c-' + b.type + ')');
   const body = h('div', { class:'bbody' });
-  BODY[b.type](srcOf(b), body, n);   // у части отрывка правится весь отрывок
+  if (BODY[b.type]) BODY[b.type](srcOf(b), body, n);   // у части отрывка правится весь отрывок
   if (readOnly()) body.inert = true;   // просмотр: поля серые (CSS по [inert]), щелчок подсвечивает «Редактировать» (lock.js); плашки «Только просмотр» нет с этапа 9.8
   const rows = underRows(b);
   put(sideEl, rows.length ? h('div', { class:'under' }, rows) : null, body.firstChild ? body : null, checksCard());
@@ -572,21 +550,26 @@ function sermonChecks(){
   state.blocks.forEach(b => {
     const k = nums[b.id];
     if (b.type === 'thesis' || b.type === 'quote'){ const c = charCount(b), lim = limitFor(b); if (c > lim) out.push({ id:b.id, text:'Слайд ' + k + ' — длинный текст: ' + c + ' знаков, лимит ' + lim }); }
-    if (b.type === 'image' && b.mode === 'upload' && !picOn(b)) out.push({ id:b.id, text:'Слайд ' + k + ' — картинку не загрузили' });
-    if (b.type === 'image' && b.mode === 'ask' && !(b.desc || '').trim()) out.push({ id:b.id, text:'Слайд ' + k + ' — не описано, какая нужна картинка' });
-    if (b.type === 'video' && b.mode === 'link' && !(b.url || '').trim()) out.push({ id:b.id, text:'Слайд ' + k + ' — нет ссылки на видео' });
-    if (b.type === 'video' && b.mode === 'ask' && !(b.desc || '').trim()) out.push({ id:b.id, text:'Слайд ' + k + ' — не описано, какое видео нужно' });
+    if (b.type === 'image' && !picOn(b)) out.push({ id:b.id, text:'Слайд ' + k + ' — нет картинки' });
+    if (b.type === 'video' && !(b.url || '').trim()) out.push({ id:b.id, text:'Видео — нет ссылки' });
     if (b.type === 'scripture' && !b.items.some(it => it.kind === 'scripture' && (it.verses || []).some(v => plain(v.text).trim()))) out.push({ id:b.id, text:'Слайд ' + k + ' — не выбрано место Писания' });
   });
   units().filter(todoOn).forEach(b => out.push({ id:b.id, text:'Слайд ' + nums[b.id] + ' — доработать' }));
-  return out.sort((a, b) => nums[a.id] - nums[b.id]);
+  const at = new Map(units().map((u, i) => [u.id, i]));
+  return out.sort((a, b) => at.get(a.id) - at.get(b.id));
 }
 let checksT = 0;
+/* Нажали замечание: слайд — справа, а если дописывать на листе — курсор туда */
+function goCheck(id){
+  const b = blockById(id); if (!b) return;
+  if (b.type !== 'video') selectBlock(id);
+  if (txOn() && !readOnly() && (b.type === 'video' || (NAMED[b.type] && !cleanName(b.name)))) OL_EDITOR.edit(id);
+}
 function checksCard(){ const el = h('section', { class:'chk-card', 'aria-label':'Проверка' }); paintChecks(el); return el; }
 function paintChecks(el){
   const list = sermonChecks(), key = JSON.stringify(list); if (el._key === key) return;
   el._key = key;
-  el.replaceChildren(h('div', { class:'cap', text:'Проверка' }), list.length ? h('div', { class:'chk-list' }, list.map(x => h('button', { type:'button', class:'chk', onclick:() => selectBlock(x.id) }, h('span', { class:'warn', 'aria-hidden':'true', text:'!' }), h('span', { text:x.text }))))
+  el.replaceChildren(h('div', { class:'cap', text:'Проверка' }), list.length ? h('div', { class:'chk-list' }, list.map(x => h('button', { type:'button', class:'chk', onclick:() => goCheck(x.id) }, h('span', { class:'warn', 'aria-hidden':'true', text:'!' }), h('span', { text:x.text }))))
     : h('div', { class:'chk' }, h('span', { class:'ok', 'aria-hidden':'true', text:'✓' }), h('span', { text:'Замечаний нет' })));
 }
 /* После правки — когда набор даст паузу */

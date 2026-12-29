@@ -34,11 +34,7 @@ function opSlide(b, n){
       card.append(h('div', { class:'op-verses', html:'«' + opText(b.text) + '»' }));
       { const a = b.author != null ? b.author : quoteAuthor(b); if (a || b.caption) card.append(h('div', { class:'op-author', text:'— ' + [a, b.caption].filter(Boolean).join(', ') })); }
       break;
-    case 'video':
-      card.append(h('div', { class:'op-name', text:cleanName(b.name) || 'Видео' }));
-      if (b.mode === 'link' && (b.from || b.to)) card.append(h('div', { class:'op-play', text:'▶ с ' + (b.from || '0:00') + ' до ' + (b.to || 'конца') }));
-      break;
-    default:   // картинка, свободный слайд
+    default:   // картинка
       card.append(h('div', { class:'op-name', text:cleanName(b.name) || TYPES[b.type].label }));
   }
   return card;
@@ -59,6 +55,10 @@ function buildOperatorPrint(){
     }
     if (b.type === 'note'){
       if ((b.text || '').trim()) to.append(h('div', { class:'op-note op-atom' }, h('div', { class:'op-note-tag', text:'⚠ Оператору' }), h('div', { class:'op-note-body', text:b.text.trim() })));
+      return;
+    }
+    if (b.type === 'video'){   // не слайд (этап 11.10): стоит на своём месте между слайдами
+      if (b.url || String(b.desc || '').trim()) to.append(h('div', { class:'op-video op-atom' }, h('div', { class:'op-play', text:'▶ Видео' }), b.url ? h('div', { class:'op-url', text:b.url }) : null, String(b.desc || '').trim() ? h('div', { class:'op-vcm', text:b.desc.trim() }) : null));
       return;
     }
     const card = opSlide(b, nums[b.id]);

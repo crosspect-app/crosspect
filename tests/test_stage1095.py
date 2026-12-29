@@ -66,7 +66,7 @@ def test_denied_permission_as_before(sh):
 def test_two_screens_show_on_second_and_console_here(sh):
     pop = ext_start(sh)
     assert sh.evaluate("window.__fs") == ["B"] and sh.evaluate("SHOW.mode") == "ext"
-    assert pop.inner_text(".con-count") == "Слайд 1 из 5"
+    assert pop.inner_text(".con-count") == "Слайд 1 из 4"
     assert pop.query_selector(".con-box-next .show-slide")   # следующий слайд виден
     assert pop.query_selector(".con-timer") and pop.query_selector(".con-clock")
     assert pop.evaluate("document.title") == "Crosspect — пульт"
@@ -77,15 +77,15 @@ def test_console_and_show_step_together(sh):
     pop.keyboard.press("ArrowRight")   # с пульта
     sh.wait_for_function("SHOW.i === 1")
     assert on_slide_id(sh) == "t1"
-    pop.wait_for_function("document.querySelector('.con-count').textContent === 'Слайд 2 из 5'")
+    pop.wait_for_function("document.querySelector('.con-count').textContent === 'Слайд 2 из 4'")
     assert "Первая мысль" in con_text(pop)
     sh.mouse.click(600, 400)   # щелчок по показу на проекторе
     sh.wait_for_function("SHOW.i === 2")
-    pop.wait_for_function("document.querySelector('.con-count').textContent === 'Слайд 3 из 5'")
+    pop.wait_for_function("document.querySelector('.con-count').textContent === 'Слайд 3 из 4'")
     pop.click(".con-nav[aria-label='Назад']")
     sh.wait_for_function("SHOW.i === 1")
     pop.keyboard.press("End")
-    sh.wait_for_function("SHOW.i === 4")
+    sh.wait_for_function("SHOW.i === 3")
     assert "Последняя мысль" in con_text(pop)
     assert pop.inner_text(".con-box-next") == "Конец показа"   # дальше — конец показа
 
@@ -95,7 +95,7 @@ def test_console_clone_matches_show(sh):
     pop.keyboard.press("ArrowRight")
     sh.wait_for_function("SHOW.i === 1")
     main = sh.evaluate("document.querySelector('.slideshow .show-slide.on').innerText")
-    pop.wait_for_function("document.querySelector('.con-count').textContent === 'Слайд 2 из 5'")
+    pop.wait_for_function("document.querySelector('.con-count').textContent === 'Слайд 2 из 4'")
     assert con_text(pop) == main
     r = pop.evaluate("(() => { const r = document.querySelector('.con-box-cur .show-mini').getBoundingClientRect(); return r.width / r.height; })()")
     assert abs(r - 16 / 9) < 0.02
@@ -176,7 +176,7 @@ def test_window_mode_steps_from_both(sh):
     pop.wait_for_function("document.querySelector('.show-out').dataset.i === '1'")
     pop.keyboard.press("ArrowRight")   # в окне показа
     sh.wait_for_function("SHOW.i === 2")
-    assert sh.inner_text(".con-count") == "Слайд 3 из 5"
+    assert sh.inner_text(".con-count") == "Слайд 3 из 4"
     pop.mouse.click(300, 200)   # щелчок по окну показа
     sh.wait_for_function("SHOW.i === 3")
     sh.mouse.click(5, 5)   # щелчок по пульту не листает

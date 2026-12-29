@@ -127,7 +127,7 @@ def test_splash_name_and_add_sheet(page):
     page.evaluate("addBlock('thesis', 1); addBlock('quote', 2); openSheet(2)")
     assert page.inner_text(".overlay.open .sheet-title") == "Слайд 3"
     names = page.evaluate("[...document.querySelectorAll('.overlay.open .type .type-name')].map(x => x.textContent)")
-    assert names == ["Заставка проповеди", "Место Писания", "Тезис", "Цитата", "Картинка", "Видео", "Свободный слайд", "Заметка оператору"]
+    assert names == ["Заставка проповеди", "Место Писания", "Тезис", "Цитата", "Картинка", "Видео", "Заметка оператору"]
     widths = page.evaluate("[...document.querySelectorAll('.overlay.open .type')].map(x => Math.round(x.getBoundingClientRect().width))")
     assert len(set(widths)) == 1, widths   # все плитки одной ширины
     descs = page.inner_text(".overlay.open .types")
@@ -137,7 +137,7 @@ def test_splash_name_and_add_sheet(page):
     assert "заставка проповеди" in page.inner_text(".stage-bar").lower()
 
 
-def test_blank_jpeg_for_image_video_free(page):
+def test_blank_jpeg_for_image_without_picture(page):
     start_blank(page)
     page.evaluate("const b = newBlock('image'); b.name = 'Фото Досс'; state.blocks.push(b); selId = b.id; change(); renderMain();")
     btn = page.locator(".stage-bar").get_by_role("button", name="JPEG")
@@ -147,31 +147,11 @@ def test_blank_jpeg_for_image_video_free(page):
     assert dl.value.suggested_filename == "[1] Фото Досс.jpg"
     # пустой слайд: рамка и фон без текста
     assert page.evaluate("(() => { const sl = slideEl(state.blocks[0]); return !sl.querySelector('.sl-content, .sl-box, .sl-sp-box') && !!sl.querySelector('.sl-frame') && !!sl.querySelector('.sl-panel'); })()")
-    for t in ("video", "free"):
-        page.evaluate("t => { const b = newBlock(t); b.name = 'Слайд ' + t; state.blocks.push(b); selId = b.id; change(); renderMain(); }", t)
-        assert page.locator(".stage-bar").get_by_role("button", name="JPEG").is_visible()
+    page.evaluate("const v = newBlock('video'); state.blocks.push(v); change(); renderMain();")   # видео — не слайд: без номера и в ленте его нет
+    assert page.evaluate("slideNums()._total === 1 && slideNums()[state.blocks[1].id] === undefined")
+    assert page.locator(".film .st").count() == 1
     # в архив «Скачать все слайды» пустые не попадают
     assert page.evaluate("state.blocks.filter(b => PREVIEW[b.type]).length") == 0
-    assert not page.errors, page.errors
-
-
-# ---------- панель оформления над полем ----------
-
-def test_format_bar_sits_above_the_field(page):
-    """С 25 декабря 2026 панель стоит над полем всегда (test_no_jump.py), яркая — у поля с курсором."""
-    start_blank(page)
-    page.evaluate("addBlock('quote', 0)")
-    rich = page.locator(".side .bbody .rich").first
-    rich.click()
-    bar = page.locator(".side .bbody .fmtbar")
-    assert bar.count() == 1 and bar.is_visible() and "on" in bar.get_attribute("class").split()
-    assert page.evaluate("document.querySelector('.side .fmtbar').nextElementSibling === document.querySelector('.side .bbody .rich')")
-    fb, rb = bar.bounding_box(), rich.bounding_box()
-    assert fb["y"] + fb["height"] <= rb["y"] + 1   # над полем, а не под слайдом
-    # курсор ушёл на лист — панель поля справа приглушена
-    page.locator(".paper .rows .x").first.click()
-    page.wait_for_timeout(100)
-    assert page.locator(".side .fmtbar.on").count() == 0 and bar.is_visible()
     assert not page.errors, page.errors
 
 
@@ -311,12 +291,11 @@ def test_undo_in_field_first_undoes_typing(page):
     page.evaluate("addBlock('quote', 0)")
     page.evaluate("addBlock('thesis', 1)")
     page.evaluate("selectBlock(state.blocks[0].id)")
-    rich = page.locator(".side .bbody .rich").first
-    rich.click()
+    page.locator(".paper .rows .ln.qu .x").click()
     page.keyboard.type("Слово")
     page.wait_for_timeout(50)
     assert page.evaluate("plain(state.blocks[0].text)") == "Слово"
-    # сначала Ctrl+Z отменяет набор в самом поле (как в браузере), слайды на месте
+    # сначала Ctrl+Z отменяет набор на листе, слайды на месте
     for _ in range(8):
         if not page.evaluate("plain(state.blocks[0].text)"):
             break

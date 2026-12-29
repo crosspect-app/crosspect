@@ -73,6 +73,12 @@ function unitData(b, p){
   return c;
 }
 function partSpeech(b, k){ return k ? ((b.split && b.split.speech) || [])[k] || '' : b.speech || ''; }
+/* Дописать к «Тексту к слайду» последней части блока; возвращает место перед дописанным — { s, n }, как у заметки (textrows.js) */
+function tailSpeech(b, html){
+  const k = partStarts(b).length - 1, was = partSpeech(b, k), all = joinSpeech(was, html);
+  if (k){ const a = b.split.speech || (b.split.speech = []); while (a.length <= k) a.push(''); a[k] = all; } else b.speech = all;
+  return { s:partId(b, k), n:txParas(was).length };
+}
 function partTodo(b, k){ return k ? !!PTODO[partId(b, k)] : !!b.todo; }
 function setPartTodo(b, k, v){ if (k) { if (v) PTODO[partId(b, k)] = true; else delete PTODO[partId(b, k)]; } else b.todo = !!v; }
 function partMeta(u, b, p){

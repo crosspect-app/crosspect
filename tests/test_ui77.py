@@ -55,9 +55,10 @@ def test_film_nodes_survive_edit_autosave_save(browser, base_url):
     start_edit(page)   # вход в правку: значки и «+» появились, узлы те же
     assert page.evaluate(CHANGED) == []
     assert page.locator(".film .film-gap").count() == 15 and page.locator(".film .st-acts").count() == 15
-    # правка текста в правой панели: меняется только содержимое своей миниатюры, узел тот же
+    # правка текста на листе: меняется только содержимое своей миниатюры, узел тот же
     page.locator(".film .st[data-id='t3']").click()
-    page.locator(".side .rich").first.click()
+    page.locator(".paper .ln[data-id='t3'] .x").click()
+    page.keyboard.press("End")
     page.keyboard.type(" и любви")
     page.wait_for_function("state.blocks.find(b => b.id === 't3').parts[0].html.includes('любви')")
     page.wait_for_function("document.querySelector('.film .st-box[data-box=\"t3\"] .sl-inner').textContent.includes('любви')")

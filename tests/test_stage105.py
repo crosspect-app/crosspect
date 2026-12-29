@@ -114,19 +114,22 @@ def test_text_view_and_pdf_show_full_name(page, sermon):
     assert "— Клайв Льюис, Просто христианство" in page.inner_text("#print-op")
     page.evaluate("setView('text')")
     page.wait_for_selector(".paper .ln")
-    assert page.evaluate("[...document.querySelectorAll('.paper .nm input')].map(i => i.value)") == ["Клайв", "Льюис"] and "Просто христианство" in page.inner_text(".paper .rows")
+    assert page.evaluate("[...document.querySelectorAll('.paper .nm input')].map(i => i.value)") == ["Клайв", "Льюис", "Просто христианство"]
     assert not page.errors, page.errors
 
 
-def test_panel_has_first_and_last_fields_and_find_replace_both(page, sermon):
+def au(page, f):
+    """Поле автора в строке цитаты на листе: first, last, caption"""
+    return page.locator(".paper .ln[data-id='q1'] [data-f=%s]" % f)
+
+
+def test_sheet_has_first_and_last_fields_and_find_replace_both(page, sermon):
     open_sermon(page, quote_sermon(sermon, first="Клайв", last="Льюис", half="full"))
     page.evaluate("selectBlock('q1')")
     side = page.locator(".side")
-    first = side.locator("label.q-in", has_text="Имя").first.locator("input")
-    last = side.locator("label.q-in", has_text="Фамилия").locator("input")
-    assert first.input_value() == "Клайв" and last.input_value() == "Льюис"
-    last.fill("тен Бум")
-    assert q(page)["last"] == "тен Бум"
+    assert au(page, "first").input_value() == "Клайв" and au(page, "last").input_value() == "Льюис"
+    au(page, "last").fill("тен Бум")
+    page.wait_for_function("state.blocks.find(b => b.id === 'q1').last === 'тен Бум'")
     assert side.locator(".ph-panel").count() == 0   # фото — только у «Текст слева / справа»
     labels = page.evaluate("findFields(state.blocks.find(b => b.id === 'q1')).map(f => f.label)")
     assert "Имя автора цитаты" in labels and "Фамилия автора цитаты" in labels
@@ -156,22 +159,22 @@ def test_search_aliases_and_match_on_top(page, sermon):
 
 
 def sugg(page):
-    return page.locator(".side .au-sugg .au-item")
+    return page.locator(".sg [role=option]")
 
 
 def test_pick_from_suggestions_replaces_names_and_caption(page, sermon):
     open_quote(page, sermon, caption="Старая подпись")
-    page.locator(".side input[placeholder='тен Бум']").fill("льюис")
+    au(page, "last").fill("льюис")
     assert sugg(page).count() == 1 and "писатель · 1898–1963" in sugg(page).first.inner_text()
     sugg(page).first.click()
     b = q(page)
     assert (b["first"], b["last"], b["caption"]) == ("Клайв", "Льюис", "писатель · 1898–1963")
     assert b["photo"] == {"id": "lewis-cs", "x": None, "y": None, "h": None, "filter": "none", "mirror": True}
-    assert page.locator(".side .au-sugg").is_hidden()
+    assert page.locator(".sg").count() == 0
     # выбрали другого — всё прежнее затирается; ↶ возвращает
-    page.locator(".side input[placeholder='Корри']").fill("Корри")
-    page.locator(".side input[placeholder='Корри']").press("ArrowDown")
-    page.locator(".side input[placeholder='Корри']").press("Enter")
+    au(page, "first").fill("Корри")
+    au(page, "first").press("ArrowDown")
+    au(page, "first").press("Enter")
     b = q(page)
     assert (b["first"], b["last"], b["photo"]["id"]) == ("Корри", "тен Бум", "ten-boom")
     page.evaluate("undo()")
@@ -182,8 +185,8 @@ def test_pick_from_suggestions_replaces_names_and_caption(page, sermon):
 
 def test_manual_author_without_photo_and_no_ask(page, sermon):
     open_quote(page, sermon)
-    page.locator(".side input[placeholder='Корри']").fill("Джон")
-    page.locator(".side input[placeholder='тен Бум']").fill("Пайпер")
+    au(page, "first").fill("Джон")
+    au(page, "last").fill("Пайпер")
     assert sugg(page).count() == 0
     b = q(page)
     assert (b["first"], b["last"], b["photo"]) == ("Джон", "Пайпер", None)
@@ -197,15 +200,15 @@ def test_search_only_by_names_not_caption(page, sermon):
     open_quote(page, sermon)
     ids = lambda qq: page.evaluate("q => photoSearch(q, null).map(a => a.id)", qq)
     assert ids("писатель") == [] and ids("1898") == []
-    page.locator(".side input[placeholder='тен Бум']").fill("писатель")
+    au(page, "last").fill("писатель")
     assert sugg(page).count() == 0
 
 
 def test_edit_name_keeps_photo_and_on_slide_switch(page, sermon):
     open_quote(page, sermon)
-    page.locator(".side input[placeholder='тен Бум']").fill("бум")
+    au(page, "last").fill("бум")
     sugg(page).first.click()
-    page.locator(".side input[placeholder='Корри']").fill("Корнелия")
+    au(page, "first").fill("Корнелия")
     assert q(page)["photo"]["id"] == "ten-boom"   # связь с банком остаётся
     page.evaluate("Object.assign(state.blocks.find(b => b.id === 'q1').photo, { x:0.3, filter:'sepia' })")
     page.locator(".side .grp-photo .ph-hide").click()
@@ -239,7 +242,7 @@ def test_preset_applies_on_pick_and_reset_mirrored_for_other_side(page, sermon):
     set_preset(page)
     assert q(page)["photo"]["x"] == 0.2   # поставленные фото не меняются
     # «Текст справа» → фото слева, как у вида по умолчанию
-    page.locator(".side input[placeholder='тен Бум']").fill("льюис")
+    au(page, "last").fill("льюис")
     sugg(page).first.click()
     assert q(page)["photo"] == {"id": "lewis-cs", "x": 0.3, "y": 1.05, "h": 1.2, "filter": "bw", "mirror": False}
     page.evaluate("Object.assign(state.blocks.find(b => b.id === 'q1').photo, { x:0.5, filter:'none' })")
@@ -253,7 +256,7 @@ def test_preset_applies_on_pick_and_reset_mirrored_for_other_side(page, sermon):
 def test_preset_from_full_width_lands_on_photo_side(page, sermon):
     open_quote(page, sermon, half="full")
     set_preset(page)
-    page.locator(".side input[placeholder='тен Бум']").fill("льюис")
+    au(page, "last").fill("льюис")
     sugg(page).first.click()
     assert q(page)["photo"]["x"] == 0.3
     page.locator(".side .q-place[data-v='left']").click()   # фото должно быть справа
@@ -313,7 +316,7 @@ def test_photobank_window_edits_names_for_everyone(page, sermon):
     page.wait_for_function("bankEntry('lewis-cs').caption === 'писатель, богослов · 1898–1963'")
     assert page.evaluate("photoSearch('джек', null).map(a => a.id)") == ["lewis-cs"]
     page.evaluate("closeSettings(true)")
-    page.locator(".side input[placeholder='тен Бум']").fill("джек")
+    au(page, "last").fill("джек")
     sugg(page).first.click()
     assert q(page)["caption"] == "писатель, богослов · 1898–1963"
     assert not page.errors, page.errors

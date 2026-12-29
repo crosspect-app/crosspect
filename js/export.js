@@ -120,8 +120,7 @@ let exporting = false;
 async function exportOne(b){
   if (exporting) return;
   if (NAMED[b.type] && !cleanName(b.name)){
-    flagMissing = true; selectBlock(b.id); rerender(b);
-    const f = sideEl && sideEl.querySelector('.namebox input'); if (f) f.focus();
+    flagMissing = true; goName(b.id);
     toast('Сначала напишите название слайда'); return;
   }
   exporting = true; motionPause(); const pr = exportProgress('Готовлю JPEG');   // на время снятия JPEG движение выключено: снимок всегда со статичного слайда (motion.js); знак окна играет
@@ -168,7 +167,7 @@ async function exportZip(one){
     }
     download(makeZip(files), folder + '.zip');
     pr.end();
-    const rest = state.blocks.some(b => (b.type === 'image' && !picOn(b)) || b.type === 'video' || b.type === 'free' || (isCustomSplash(b) && !picOn(b)));
+    const rest = state.blocks.some(b => (b.type === 'image' && !picOn(b)) || (isCustomSplash(b) && !picOn(b)));
     toast('Скачан архив: ' + list.length + ' ' + plural(list.length, 'слайд', 'слайда', 'слайдов') + (rest ? '. Картинки, видео, свободные слайды и незагруженная заставка делаются вручную' : ''));
   } catch(e){ pr.fail(); toast('Не получилось собрать слайды: ' + (e && e.message ? e.message : 'ошибка') + '. Проверьте интернет.'); }
   finally { exporting = false; motionResume(); }

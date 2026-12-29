@@ -383,7 +383,6 @@ async function beat(){
    сохранить, отпустить замок, остаться в просмотре. Возвращает 'ok' или причину, почему не вышло */
 async function closeEdit(reason){
   if (!editing()) return 'none';
-  if (txOn()) OL_EDITOR.commit();
   const s = state;
   if (ed.pending) await ed.pending;
   if (!editing() || state !== s) return 'none';

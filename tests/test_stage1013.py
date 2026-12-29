@@ -191,20 +191,6 @@ def test_done_button_readable_in_text_view(page, sermon):
     assert (b + 0.05) / (a + 0.05) > 7, (fg, bg)
 
 
-def test_placeholder_text_twice_as_big(page, sermon):
-    open_sermon(page, sermon)   # этап 11.9: у «Картинки» на сцене — место под картинку, заглушка с текстом осталась у видео
-    page.evaluate("selectBlock('b6')")
-    page.wait_for_selector(".stage .ph-big")
-    name = "parseFloat(getComputedStyle(document.querySelector('.stage .ph-name')).fontSize)"
-    assert page.evaluate(name) == 22   # три колонки: правая узкая, заглушка мельче
-    assert page.evaluate("parseFloat(getComputedStyle(document.querySelector('.film .st[data-id=b6] .ph-thumb')).fontSize)") == 20
-    page.set_viewport_size({"width": 940, "height": 900})   # узкое окно со вкладками — как прежде, вдвое крупнее
-    page.wait_for_selector(".topbar .seg")
-    page.evaluate("setView('slides'); selectBlock('b6')")
-    page.wait_for_selector(".stage .ph-big")
-    assert page.evaluate(name) == 40
-
-
 VERSE_SCRIPT = """mode => {
   const b = state.blocks.find(x => x.type === 'scripture');
   b.items = [{ kind:'scripture', manual:true, mBook:'1 Коринфянам', mChapter:'13', mVerses:'6-7', translation:'', ref:'1 Коринфянам 13:6-7',

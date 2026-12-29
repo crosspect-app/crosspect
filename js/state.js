@@ -4,7 +4,7 @@
 let state, sheetAt = 0, draftTimer = null;
 /* Экран: главная со списком проповедей или сама проповедь. view — вкладка, когда три колонки не помещаются: #s=<id> — «Текст», &v=slides — «Слайды» */
 let screen = 'home', view = 'text';
-let selId = null, speechOpen = false;   // выбранный слайд в ленте; «Текст к слайду» развёрнут во всю высоту
+let selId = null;   // выбранный слайд
 
 function readDraft(id){
   const key = id || LS.get('swp-sermon:last');
@@ -69,8 +69,7 @@ function blockSummary(b){
     case 'splash': t = state.meta.title ? 'Заставка «' + state.meta.title + '»' : 'Заставка'; break;
     case 'quote':  t = plain(b.text).trim() ? '«' + plain(b.text).trim() + '»' + (quoteAuthor(b) ? ' — ' + quoteAuthor(b) : '') : ''; break;
     case 'image':  { const n = picCount(b); t = b.mode === 'upload' ? (n > 1 ? 'Картинок: ' + n : n ? 'Картинка загружена' : picOn(b) ? 'Текст на слайде' : '') : b.desc || ''; break; }
-    case 'video':  t = (b.mode === 'link' && b.url) || b.desc || ''; break;
-    case 'free':   t = b.desc; break;
+    case 'video':  t = b.url || b.desc || ''; break;
     case 'note':   t = b.text; break;
   }
   t = String(t || '').replace(/\s+/g, ' ').trim();

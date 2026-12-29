@@ -71,53 +71,54 @@ def test_old_document_looks_the_same(browser, base_url):
     done(ctx, pg)
 
 
-# ---------- «АА» в «Слайдах» ----------
+# ---------- «АА» в трёх колонках: набор и оформление — на листе (этап 11.11) ----------
 
-def field(pg, a=None, b=None, n=0):
-    """Выделить буквы a…b в n-м поле текста слайда (без b — курсор)"""
-    pg.evaluate("([n, a, b]) => { const el = document.querySelectorAll('.side .fmt-zone .rich')[n]; el.focus(); if (a == null) setCaret(el, 'end'); else selectText(el, a, b == null ? a : b); }", [n, a, b])
-    pg.wait_for_timeout(40)
+aa = lambda pg: pg.locator("#fmt [data-f=up]")
+lit = lambda pg: aa(pg).get_attribute("aria-pressed") == "true"
 
 
-aa = lambda pg, n=0: pg.locator(".side .fmtbar .up-btn").nth(n)
-lit = lambda pg: "on" in aa(pg).get_attribute("class").split()
-
-
-def slides(browser, base_url, *blocks, sel=None):
+def sheet(browser, base_url, *blocks):
     ctx, pg = opened(browser, base_url, sermon({"id": "sp", "type": "splash", "speech": ""}, *blocks), view="slides")
-    pg.evaluate("id => selectBlock(id)", sel or blocks[0]["id"])
-    pg.wait_for_selector(".side .fmt-zone .rich")
+    pg.wait_for_selector(".paper .ln[data-id='%s']" % blocks[0]["id"])
     return ctx, pg
 
 
+def own_text(pg, id, a, b):
+    """Выделить буквы a…b в своём тексте на слайде Писания"""
+    pg.evaluate("""([id, a, b]) => { const x = OL_EDITOR.node(id).querySelector('.pt .y'), t = x.firstChild; document.querySelector('.rows').focus({ preventScroll:true }); x.focus({ preventScroll:true });
+      getSelection().setBaseAndExtent(t, a, t, b); }""", [id, a, b])
+    pg.wait_for_timeout(40)
+
+
 def test_new_texts_are_plain_and_no_switches(browser, base_url):
-    ctx, pg = slides(browser, base_url, thesis("t1", part("Мысль")), quote("q1", "Цитата"), {"id": "s1x", "type": "scripture", "speech": "", "items": [passage("q")["items"][0], part("Слово")]})
+    ctx, pg = sheet(browser, base_url, thesis("t1", part("Мысль")), quote("q1", "Цитата"), {"id": "s1x", "type": "scripture", "speech": "", "items": [passage("q")["items"][0], part("Слово")]})
     for id in ("t1", "q1", "s1x"):
         pg.evaluate("id => selectBlock(id)", id)
-        pg.wait_for_timeout(100)
+        pg.wait_for_selector(".side .under")
         assert "аглавными" not in pg.inner_text(".side") and pg.locator(".side .q-caps").count() == 0
-        assert pg.locator(".side .fmtbar .up-btn").count() >= 1
+    caret(pg, "t1", 0, 5)
+    assert aa(pg).is_visible()
     assert "caps" not in pg.evaluate("JSON.stringify([newBlock('thesis'), newBlock('quote'), newTextItem(), newThesisPart(), CFG_SAMPLES.thesis(), CFG_SAMPLES.quote(), CFG_SAMPLES.scrText()])")
     done(ctx, pg)
 
 
 def test_aa_on_selection_there_and_back(browser, base_url):
-    ctx, pg = slides(browser, base_url, thesis("t1", part("Бог <b>любит</b> нас<br>всегда")))
-    field(pg, 0, 9)
+    ctx, pg = sheet(browser, base_url, thesis("t1", part("Бог <b>любит</b> нас<br>всегда")))
+    caret(pg, "t1", 0, 9)
     assert not lit(pg)
     aa(pg).click()
     assert html(pg) == UP("Бог <b>любит</b>") + " нас<br>всегда" and lit(pg)
-    field(pg, 4, 20)   # смешанное выделение — всему
+    caret(pg, "t1", 4, 20)   # смешанное выделение — всему
     assert not lit(pg)
     aa(pg).click()
     assert html(pg) == UP("Бог <b>любит</b> нас") + "<br>" + UP("всегда") and lit(pg)
-    field(pg, 0, 3)    # снимается только с выделенного
+    caret(pg, "t1", 0, 3)    # снимается только с выделенного
     aa(pg).click()
     assert html(pg).startswith("Бог" + UP(" <b>любит</b> нас")) and not lit(pg)
     for want in (UP("Бог <b>любит</b> нас") + "<br>" + UP("всегда"), UP("Бог <b>любит</b>") + " нас<br>всегда", "Бог <b>любит</b> нас<br>всегда"):
         pg.keyboard.press("Control+z")
         assert html(pg) == want
-    field(pg, 0, 100)
+    caret(pg, "t1", 0, 100)
     aa(pg).click()
     aa(pg).click()
     assert html(pg) == "Бог <b>любит</b> нас<br>всегда"
@@ -125,54 +126,49 @@ def test_aa_on_selection_there_and_back(browser, base_url):
 
 
 def test_typing_continues_capitals(browser, base_url):
-    ctx, pg = slides(browser, base_url, thesis("t1", part("Мысль", caps=True)))
-    field(pg, 2)
+    ctx, pg = sheet(browser, base_url, thesis("t1", part("Мысль", caps=True)))
+    caret(pg, "t1", 2)
     pg.keyboard.type("э")
-    field(pg)
+    caret(pg, "t1", 6)
     pg.keyboard.type(" да")
     pg.keyboard.press("Enter")
     pg.keyboard.type("ещё")
     assert html(pg) == UP("Мыэсль да") + "<br>" + UP("ещё")   # на слайде — обе строки
-    assert pg.evaluate("[...document.querySelectorAll('.stage .sl-tp')].every(p => getComputedStyle(p.querySelector('.up')).textTransform === 'uppercase')")
+    pg.wait_for_function("[...document.querySelectorAll('.stage .sl-tp')].every(p => p.querySelector('.up') && getComputedStyle(p.querySelector('.up')).textTransform === 'uppercase')")
     done(ctx, pg)
 
 
-def test_aa_without_selection(browser, base_url):
-    """Как Ж: включает заглавные для набираемого и выключает."""
-    ctx, pg = slides(browser, base_url, thesis("t1", part("")))
-    field(pg)
+def test_capitals_only_after_capitals(browser, base_url):
+    """Обычная строка после Enter остаётся обычной; у продолжения заглавных отметку можно снять."""
+    ctx, pg = sheet(browser, base_url, thesis("t1", part("Мысль")))
+    caret(pg, "t1", 5)
+    pg.keyboard.press("Enter")
+    pg.keyboard.type("ещё")
+    assert html(pg) == "Мысль<br>ещё"
+    caret(pg, "t1", 0, 5)
     aa(pg).click()
-    assert lit(pg) and html(pg) == ""
-    aa(pg).click()
-    assert not lit(pg) and pg.evaluate("document.activeElement.innerHTML") == ""
-    aa(pg).click()
-    pg.keyboard.type("Бог")
-    assert html(pg) == UP("Бог") and "\u200b" not in pg.evaluate("document.activeElement.textContent")
-    aa(pg).click()
-    assert not lit(pg)
-    pg.keyboard.type(" и мы")
-    assert html(pg) == UP("Бог") + " и мы" and "\u200b" not in pg.evaluate("document.activeElement.textContent")
+    assert html(pg) == UP("Мысль") + "<br>ещё"
     done(ctx, pg)
 
 
 def test_quote_and_scripture_text(browser, base_url):
-    ctx, pg = slides(browser, base_url, quote("q1", "Малые дела"), {"id": "s1x", "type": "scripture", "speech": "", "items": [passage("q")["items"][0], part("Слово живое")]})
-    field(pg, 0, 5)
+    ctx, pg = sheet(browser, base_url, quote("q1", "Малые дела"), {"id": "s1x", "type": "scripture", "speech": "", "items": [passage("q")["items"][0], part("Слово живое")]})
+    caret(pg, "q1", 0, 5)
     aa(pg).click()
-    assert html(pg, "q1") == UP("Малые") + " дела" and pg.locator(".stage .sl-inner .up").inner_text() == "МАЛЫЕ"
-    pg.evaluate("selectBlock('s1x')")
-    pg.wait_for_timeout(150)
-    n = pg.locator(".side .fmtbar .up-btn").count() - 1
-    pg.evaluate("() => { const a = [...document.querySelectorAll('.side .item.k-text .rich')][0]; a.focus(); selectText(a, 6, 11); }")
-    aa(pg, n).click()
+    assert html(pg, "q1") == UP("Малые") + " дела"
+    pg.evaluate("selectBlock('q1')")
+    pg.wait_for_function("(document.querySelector('.stage .sl-inner .up') || {}).textContent === 'Малые'")
+    assert pg.locator(".stage .sl-inner .up").inner_text() == "МАЛЫЕ"
+    own_text(pg, "s1x", 6, 11)
+    aa(pg).click()
     assert html(pg, "s1x", 1) == "Слово " + UP("живое")
     done(ctx, pg)
 
 
 def test_clear_keeps_lines(browser, base_url):
-    ctx, pg = slides(browser, base_url, thesis("t1", part("Раз <b>два</b><br>три", caps=True)))
-    field(pg, 0, 100)
-    pg.locator(".side .fmtbar .fbtn[title='Убрать оформление']").first.click()
+    ctx, pg = sheet(browser, base_url, thesis("t1", part("Раз <b>два</b><br>три", caps=True)))
+    caret(pg, "t1", 0, 100)
+    pg.locator("#fmt [data-f=clear]").click()
     assert html(pg) == "Раз два<br>три"
     done(ctx, pg)
 

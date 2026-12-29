@@ -1,5 +1,7 @@
 """Этап 10.9.4: жёлтое выделение текста Писания (и его снятие) — обычная правка для отмены и возврата: стрелка сразу,
 один шаг за раз, отмена другой правки выделение не трогает."""
+from playwright.sync_api import TimeoutError as PWTimeout
+
 from conftest import start_blank
 
 
@@ -12,17 +14,32 @@ def scripture_page(page):
       it.ref = refString(it); it.translation = 'Синодальный';
       state.blocks = [b, newBlock('thesis')]; change(); renderAll(); selectBlock(b.id);
     }""")
-    page.wait_for_selector(".rich.vtext")   # перевод Библии грузится из data/bibles/, поля стихов появляются после него
+    page.wait_for_selector(".paper .y[data-y='1']")   # перевод Библии грузится из data/bibles/; стихи правят на листе (этап 11.11)
     page.evaluate("histReset()")
 
 
+def field(page, n):
+    return page.locator(".paper .y[data-y='%d']" % n)
+
+
+def select_and_mark(page, n, js):
+    """Выделить в стихе n и нажать «Выделить цветом»; отложенная перерисовка листа может сбить выделение — тогда ещё раз."""
+    field(page, n).click()
+    for left in range(5, 0, -1):
+        page.wait_for_timeout(200)
+        page.evaluate("""([n, js]) => { const el = document.querySelector(".paper .y[data-y='" + n + "']"), r = document.createRange(); new Function('el', 'r', js)(el, r);
+          const s = getSelection(); s.removeAllRanges(); s.addRange(r); }""", [n, js])
+        try:
+            page.locator("#fmt [data-f=mark]").click(timeout=1500)
+            return
+        except PWTimeout:
+            if left == 1:
+                raise
+
+
 def mark_first_word(page, n=0):
-    """Двойной щелчок по первому слову стиха n и «Выделить цветом» (кнопка не забирает фокус у поля)."""
-    page.locator(".rich.vtext").nth(n).dblclick()
-    page.evaluate("""n => { const s = getSelection(); if (s.toString().trim()) return;   // Firefox в Playwright: двойной щелчок не выделяет слово
-      const el = document.querySelectorAll('.rich.vtext')[n], t = el.firstChild, m = /\\S+/.exec(t.data), r = document.createRange();
-      r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length); s.removeAllRanges(); s.addRange(r); }""", n)
-    page.locator(".fmtbar.on").get_by_role("button", name="Выделить цветом").click()
+    """Выделить первое слово стиха n и «Выделить цветом» на панели листа."""
+    select_and_mark(page, n, "const t = document.createTreeWalker(el, 4).nextNode(), m = /\\S+/.exec(t.data); r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length);")
 
 
 def verse(page, n):
@@ -34,8 +51,9 @@ def marked(page, n=0):
 
 
 def type_at_end(page, n, text):
-    page.locator(".rich.vtext").nth(n).click()
-    page.keyboard.press("Control+End")   # в конец поля, а не строки: строки переносятся по-разному
+    field(page, n).click()
+    page.evaluate("""n => { const el = document.querySelector(".paper .y[data-y='" + n + "']"), r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
+      const s = getSelection(); s.removeAllRanges(); s.addRange(r); }""", n)   # в конец поля, а не строки: строки переносятся по-разному
     page.keyboard.type(text)
 
 
@@ -94,11 +112,7 @@ def test_removing_mark_is_a_step_too(page):
     scripture_page(page)
     mark_first_word(page)
     type_at_end(page, 1, " Аминь")
-    page.evaluate("""() => {   // выделить выделенное слово в первом стихе
-      const el = document.querySelectorAll('.rich.vtext')[0]; el.focus();
-      const r = document.createRange(); r.selectNodeContents(el.querySelector('mark')); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-    }""")
-    page.locator(".fmtbar.on").get_by_role("button", name="Выделить цветом").click()   # снять
+    select_and_mark(page, 0, "r.selectNodeContents(el.querySelector('mark'));")   # выделить выделенное слово и снять
     assert not marked(page)
     undo_btn(page).click()
     assert marked(page) and "Аминь" in verse(page, 1)   # вернулось выделение, остальное на месте

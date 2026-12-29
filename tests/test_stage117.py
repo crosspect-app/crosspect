@@ -30,7 +30,7 @@ def book(*a, **kw):
 # Поля стихов показывают модель; «Сбросить правки» — только когда есть что сбрасывать
 VERSES = """() => { const out = []; OL_EDITOR.doc().rows.forEach(r => { if (r.type !== 'scripture' || !r.verses || !r.verses.length) return; const n = OL_EDITOR.node(r.id), a = [...n.querySelectorAll('.y')], from = r.vs ? r.vs[0] : 0, to = r.vs ? r.vs[1] : r.verses.length;
   if (a.length !== to - from) return out.push(r.id + ': полей ' + a.length);
-  a.forEach((y, k) => { const z = richRead(y), v = r.verses[from + k]; if (z.text.trim() !== v.text.trim() || (v.text.trim() && z.text.trim() === z.text && z.m.slice(0, v.text.length) !== (v.m || ''))) out.push(r.id + '/' + v.num + ': ' + JSON.stringify([z, v])); if (!v.tx && y.previousSibling.textContent !== v.num) out.push('номер ' + v.num); });
+  a.forEach((y, k) => { const z = richRead(y), v = r.verses[from + k]; if (z.text.trim() !== v.text.trim() || (v.text.trim() && z.text.trim() === z.text && z.m.slice(0, v.text.length) !== (v.m || ''))) out.push(r.id + '/' + v.num + ': ' + JSON.stringify([z, v])); if (!v.tx && (y.previousSibling.value ?? y.previousSibling.textContent) !== v.num) out.push('номер ' + v.num); });
   const rs = n.querySelector('.rs'); if (rs && rs.hidden === txFixed(blockById(srcId(r.id)))) out.push(r.id + ': «Сбросить правки»'); });
   return out.join('; '); }"""
 TOPS = "[...document.querySelectorAll('.y, .rows .x, .fix, .rt')].map(n => Math.round(n.getBoundingClientRect().top * 2) / 2)"

@@ -64,8 +64,8 @@ def test_quote_settings_in_groups(page, sermon):
     from test_stage1053 import open_quote
     open_quote(page, sermon, photo={"id": "lewis-cs"})
     heads = page.evaluate("[...document.querySelectorAll('.side .grp > .grp-head')].map(e => e.firstChild.textContent)")
-    assert heads == ["Фото", "Текст", "Автор"]   # этап 11.9: фото — в меню под слайдом, поля — ниже
-    assert page.locator(".side .grp-photo .ph-panel").count() == 1 and page.locator(".side .grp-author .au-wrap").count() == 1
+    assert heads == ["Фото"]   # этап 11.11: текст и автор — на листе, справа только фото
+    assert page.locator(".side .grp-photo .ph-panel").count() == 1 and page.locator(".paper .ln[data-id=q1] [data-f=last]").count() == 1
     # тень у фото цитаты — ползунок от 0, над обводкой
     from test_stage105 import select_photo
     select_photo(page)

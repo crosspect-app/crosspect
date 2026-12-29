@@ -113,29 +113,23 @@ def test_split_disabled_for_complex_slide(page, sermon):
     assert not page.errors, page.errors
 
 
-def test_split_hides_add_buttons(page, sermon):
-    """«По стихам» и «Вручную»: добавить на слайд нечего — «Текст», «Линия» и второе место склеили бы части; «Целиком» возвращает кнопки"""
+def test_split_hides_continue_button(page, sermon):
+    """«По стихам»: добавить на слайд нечего; «Целиком» возвращает «Продолжить на новом слайде»"""
     open_sermon(page, sermon)
     put_blocks(page, "P => [P(4)]")
-    chips = page.locator(".bbody > .chips .chip")
     under = page.locator(".under")
     cont = under.get_by_role("button", name="Следующий стих — новым слайдом")   # «Продолжить…» — под слайдом (этап 11.9)
-    assert [t.strip() for t in chips.all_inner_texts()] == ["Место Писания", "Текст", "Линия"] and cont.count() == 1
+    assert cont.count() == 1
     under.get_by_role("button", name="Разделить: по нескольку стихов на слайде").click()
-    page.wait_for_function("!document.querySelector('.bbody > .chips')")
+    page.wait_for_function("isSplit(state.blocks[0])")
     assert cont.count() == 0
     page.locator(".rows .v").first.hover()
     page.locator(".rows [data-gap]").first.click()   # деление вручную — на листе
     page.wait_for_function("state.blocks[0].split.mode === 'manual'")
-    assert page.locator(".bbody > .chips").count() == 0 and cont.count() == 0
+    assert cont.count() == 0
     under.get_by_role("button", name="Убрать деление").click()
-    page.wait_for_function("!!document.querySelector('.bbody > .chips')")
-    assert chips.count() == 3 and cont.count() == 1
-    # остался один стих — разбивать нечего, кнопки на месте; старый конспект с «Текстом» при включённой разбивке — тоже
-    put_blocks(page, "P => [P(1, { split:{ mode:'manual', breaks:[] } })]")
-    assert chips.count() == 3
-    put_blocks(page, "P => { const b = P(4, { split:{ mode:'manual', breaks:[5] } }); b.items.push(newTextItem()); return [b]; }")
-    assert chips.count() == 3
+    page.wait_for_function("!isSplit(state.blocks[0])")
+    assert cont.count() == 1
     assert not page.errors, page.errors
 
 

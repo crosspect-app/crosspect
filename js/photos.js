@@ -466,33 +466,6 @@ function pickAuthor(b, person, photo){
   change(); rerender(b);
 }
 const personThumb = p => (p.photos[0] && p.photos[0].thumb) || '';
-/* Подсказки: input — поле «Имя» или «Фамилия», box — список под полями. Показываем, пока человек печатает */
-function authorSuggest(b, input, box){
-  const close = () => { box.innerHTML = ''; box.hidden = true; box._items = []; box._at = -1; };
-  const mark = i => { box._at = i; [...box.children].forEach((x, k) => x.classList.toggle('on', k === i)); };
-  const fill = () => {
-    if (!photoBank.loaded){ loadPhotoBank().then(() => { if (photoBank.loaded && document.activeElement === input) fill(); }); return close(); }
-    // ищем по обоим полям; не нашлось — по полю, в котором печатают (меняют автора: в другом поле ещё прежний)
-    const cur = b.photo && bankEntry(b.photo.id), look = q => q.trim() ? photoSearch(q, b).filter(p => !cur || p.id !== cur.person) : [];
-    let found = look(quoteAuthor(b)); if (!found.length) found = look(input.value);
-    found = found.slice(0, 6);
-    if (!found.length) return close();
-    box.innerHTML = ''; box.hidden = false; box._items = found; box._at = -1;
-    found.forEach((p, i) => box.append(h('button', { type:'button', class:'au-item', role:'option', tabindex:'-1',
-      onpointerdown:e => e.preventDefault(), onclick:() => { close(); pickAuthor(b, p); } },
-      personThumb(p) ? h('img', { src:personThumb(p), alt:'' }) : h('span', { class:'au-noimg' }),
-      h('span', { class:'au-text' }, h('span', { class:'au-name', text:bankName(p) }), p.caption ? h('span', { class:'au-cap', text:p.caption }) : null))));
-  };
-  input.addEventListener('input', fill);
-  input.addEventListener('blur', () => setTimeout(close, 0));
-  input.addEventListener('keydown', e => {
-    if (box.hidden || !box._items.length) return;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); const n = box._items.length; mark(((box._at + (e.key === 'ArrowDown' ? 1 : -1)) % n + n) % n); }
-    else if (e.key === 'Enter' && box._at >= 0){ e.preventDefault(); const p = box._items[box._at]; close(); pickAuthor(b, p); }
-    else if (e.key === 'Escape'){ e.stopPropagation(); close(); }
-  });
-  close();
-}
 
 /* ----- Блок «Фото» в правой панели: только у цитаты «Текст слева / справа» с выбранным из банка фото.
    Переключатель «На слайде» прячет фото, не забывая его (этап 10.5, решение Виталия 18 ноября 2026: «Без фото» терял выбор) ----- */

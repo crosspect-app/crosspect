@@ -14,7 +14,7 @@ Q = {"type": "quote", "text": "Быть незваным и всё же прин
 SLIDES = [P, {"type": "scripture", "lang": "ru", "book": 41, "chapter": 4, "sel": [3, 4], "verses": [{"num": "3", "text": "вот, вышел сеятель"}, {"num": "4", "text": "и, когда сеял"}]}, P,
           {"type": "thesis", "text": "Бог сеет щедро,\nне выбирая почву"}, P, Q, {"type": "note", "text": "Музыка"}, P, {"type": "image", "text": "Поле"}, P, {"type": "video", "text": "", "url": "https://youtu.be/x"}, P,
           {"type": "free", "text": ""}, {"type": "splash"}]
-NAMES = ["Заставка Милосердие", "МК. 4_3-4", "Бог сеет щедро, не выбирая", "цитата Иван ПЕТРОВ", "Поле", "Видео", "Свободный слайд", "Заставка Милосердие"]   # подписи в ленте
+NAMES = ["Заставка Милосердие", "МК. 4_3-4", "Бог сеет щедро, не выбирая", "цитата Иван ПЕТРОВ", "Поле", "Картинка", "Заставка Милосердие"]   # подписи в ленте: видео не слайд, прежний «свободный» — картинка
 
 
 def book(n=3, **kw):
@@ -295,7 +295,7 @@ def test_quote_geometry_is_the_same(browser, base_url, size, theme):
             go()
             pg.wait_for_timeout(260)
             assert pg.evaluate(GEO) == was, (f, s)
-            assert pg.evaluate("[...document.querySelectorAll('.au')].map(a => getComputedStyle(a).backgroundColor !== 'rgba(0, 0, 0, 0)')") == [k == i for k in range(len(who))]
+            assert pg.evaluate("[...document.querySelectorAll('.au')].map(a => getComputedStyle(a).backgroundColor !== 'rgba(0, 0, 0, 0)')") == [k == i for k in range(len(who)) for _ in range(2)]   # имя и подпись под ним
         neat(pg, tel)
     g = pg.evaluate("""() => [...document.querySelectorAll('.ln.qu')].map(l => { const x = l.querySelector('.x').getBoundingClientRect(), b = l.querySelector('.box').getBoundingClientRect(), i = [...l.querySelectorAll('input')].map(n => n.getBoundingClientRect());
       return { start:x.left - i[0].left, over:Math.max(i[0].right, i[1].right) - x.right, h:Math.min(i[0].height, i[1].height), row:i[0].top === i[1].top }; })""")
@@ -347,9 +347,11 @@ def test_author_grows_right_and_keys_work(browser, base_url, size):
     pg.keyboard.press("ArrowDown")
     assert f() == ["first", 0]
     pg.keyboard.press("ArrowDown")
+    assert f() == ["caption", 0]   # под фамилией — подпись
+    pg.keyboard.press("ArrowDown")
     assert caret(pg) == [2, 0]
     pg.keyboard.press("ArrowUp")
-    assert f() == ["first", 0]
+    assert f() == ["first", 0]   # снизу — в первое поле цитаты
     pg.keyboard.press("Enter")
     pg.keyboard.press("Enter")
     assert caret(pg) == [2, 0]

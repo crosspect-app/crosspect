@@ -1,5 +1,5 @@
 """25 декабря 2026 (этап 11.9 — под слайдом): настройки выбранного элемента слайда, блок настроек не меняет размер между вкладками,
-«На весь слайд» рядом с поворотом, тексты режима «Попросить редактора»."""
+«На весь слайд» рядом с поворотом, режим «Попросить редактора» в ленте."""
 from conftest import open_sermon
 from test_stage1091 import img_sermon, open_img, png, upload
 from test_stage1092 import layers, two_pics
@@ -60,16 +60,21 @@ def test_full_slide_button(page, sermon):
     assert not page.errors, page.errors
 
 
-def test_ask_mode_texts(page, sermon):
+def test_ask_mode_in_film(page, sermon):
     open_sermon(page, img_sermon(sermon, mode="ask", todo=False))
     page.evaluate("selectBlock('i1')")
-    page.wait_for_selector(".side .namebox")
-    side = page.locator(".side")
-    assert side.locator(".lbl", has_text="Требования к картинке").count() == 1 and side.locator(".hint").count() == 0
-    assert side.locator("textarea").first.get_attribute("placeholder").replace("\u00a0", " ") == "Опишите картинку или отправьте её редактору в Телеграм."
+    page.wait_for_selector(".side .pic-panel")
+    assert page.locator(".side .hint").count() == 0
     thumb = page.locator(".film .st[data-id='i1']")
-    assert "Сделает редактор" in thumb.inner_text()
-    # название и описание видны в ленте
-    page.evaluate("(() => { const b = blockById('i1'); b.name = 'Горы'; b.desc = 'Закат'; change(); rerender(b); })()")
-    assert "Горы" in thumb.locator(".st-name").text_content() and thumb.locator(".ph-thumb").inner_text() == "Закат"
+    assert thumb.locator(".ph-thumb").inner_text() == "Картинка"   # картинки ещё нет — название (этап 11.10)
+    # название и описание (комментарий) пишут на листе — видны в ленте
+    ln = page.locator(".paper .ln[data-id='i1']")
+    ln.locator(".x").click()
+    page.keyboard.press("End")
+    page.keyboard.type(" Горы")
+    ln.locator(".cmb").click()
+    ln.locator("textarea").fill("Закат")
+    page.wait_for_function("blockById('i1').desc === 'Закат' && blockById('i1').name.endsWith('Горы')")
+    page.wait_for_function("document.querySelector(\".film .st[data-id='i1'] .st-name\").textContent.includes('Горы')")
+    assert thumb.locator(".ph-thumb").inner_text().endswith("Горы")
     assert not page.errors, page.errors

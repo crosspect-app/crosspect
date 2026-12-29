@@ -170,8 +170,8 @@ function outlineBlocks(rows){
       case 'scripture': add(r, 'scripture', { items:[outlineScripture(r)] }); return;
       case 'thesis': add(r, 'thesis', { parts:[Object.assign(newThesisPart(), { html:textToHTML(text) })] }); return;
       case 'quote': add(r, 'quote', { text:textToHTML(text), first:S(r.first).trim(), last:S(r.last).trim() }); return;
-      case 'free': add(r, 'free', { name:named(t), desc:text }); return;
-      case 'video': { const url = S(r.url).trim(); add(r, 'video', { mode:url ? 'link' : 'ask', url, name:named(t) || (url ? 'Видео' : ''), desc:text }); return; }
+      case 'free': add(r, 'image', { name:named(t), desc:text }); return;   // «Другое» с 11.10 — «Картинка» без картинки
+      case 'video': { const url = S(r.url).trim(), b = add(r, 'video', { mode:url ? 'link' : 'ask', url, desc:text }); if (cur) cur.notes.push({ b, n:cur.list.length }); return; }
       case 'image': {
         const file = S(r.file), on = r.imageId && PIC_ID_RE.test(r.imageId), base = cleanName(file.replace(/\.[a-z0-9]{2,5}$/i, '')).slice(0, slidesCfg().names.maxLength);
         const f = { name:named(t) || base || (on ? 'Картинка' : ''), desc:text };
