@@ -61,8 +61,7 @@ function refreshLang(lang){
     if (!inSlides()) return;
     schedulePreview(b);   // миниатюра в ленте и слайд на сцене
     if (b.id !== srcId(selId)) return;   // выбрана часть отрывка — тоже этот блок
-    const a = document.activeElement, keep = a && a.classList && a.classList.contains('rich') && sideEl.contains(a);
-    if (!keep) rerender(b);
+    rerender(b);
   });
 }
 const bibleData = lang => { const k = srcKey(lang); return bibles[k] && bibles[k].status === 'ready' ? bibles[k].data : null; };

@@ -125,7 +125,4 @@ function opText(html){
   for (let i = 0; i < x.text.length; i++) if (/\S/.test(x.text[i]) && !(richBits(x.m[i]) & RICH.up)) return html;
   return html.replace(/<\/?span[^>]*>/g, '');
 }
-const ltrimH = s => (s || '').replace(/^(\s|&nbsp;|<br>)+/, '');
-const rtrimH = s => (s || '').replace(/(\s|&nbsp;|<br>)+$/, '');
-
 

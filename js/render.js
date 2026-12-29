@@ -82,92 +82,11 @@ function refreshSplashAll(){
 
 /* поля */
 function field(label, control){ return h('label', { class:'field' }, h('span', { class:'lbl', text:label }), control); }
-function grow(t){ t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
-function growAll(root){ requestAnimationFrame(() => root.querySelectorAll('textarea.input').forEach(grow)); }
-function area(obj, key, ph, rows){
-  const t = h('textarea', { class:'input', placeholder:ph, rows:String(rows || 3), oninput:e => { obj[key] = e.target.value; grow(e.target); change(); } });
-  t.value = obj[key] || '';
-  return t;
-}
-function input(obj, key, ph, extra){
-  return h('input', Object.assign({ class:'input', placeholder:ph, value:obj[key] || '', oninput:e => { obj[key] = e.target.value; change(); } }, extra || {}));
-}
 function sw(label, checked, fn){
   return h('label', { class:'switch' }, h('input', { type:'checkbox', checked:!!checked, onchange:e => fn(e.target.checked) }), h('span', { class:'sw' }), label);
 }
 function toggle(opts, cur, fn){
   return h('div', { class:'toggle' }, opts.map(o => h('button', { type:'button', class:o[0] === cur ? 'on' : '', onclick:() => { if (o[0] !== cur) fn(o[0]); } }, o[1])));
-}
-
-function rich(value, o){
-  // этап 9.6: язык поля — по языку текста слайда (перевод у Писания, иначе язык проповеди): браузер не подчёркивает украинский и польский целиком
-  const own = o.key ? blockById(String(o.key).split(':')[0]) : null;
-  const el = h('div', { class:'rich ' + (o.cls || ''), contenteditable:'true', 'data-ph':o.ph || '', spellcheck:'true', lang:textLang(own), role:'textbox' });
-  if (o.key) el.dataset.key = o.key;
-  if (o.lists) el.dataset.lists = '1';
-  el.innerHTML = sanitize(value);
-  el.addEventListener('input', e => {
-    if (o.lists && e.inputType === 'insertText' && e.data === ' ') autoList(el);
-    if (!e.isComposing) dropZW(el);
-    const v = finalize(lineTags(cleanHTML(el).replace(/\u200b/g, '')));
-    if (!v && el.innerHTML !== '') el.innerHTML = '';
-    o.onInput(v);
-  });
-  el.addEventListener('paste', e => {
-    e.preventDefault();
-    let t = ((e.clipboardData && e.clipboardData.getData('text/plain')) || '').replace(/\u00ad/g, '');   // мягкие переносы с сайтов вроде azbyka.ru
-    t = t.replace(/\r\n?/g, '\n');
-    if (o.single) t = t.replace(/\s*\n\s*/g, ' ').replace(/[ \t\u00a0]+/g, ' ');
-    if (o.lists){   // по строкам: переносы — это <br>, а «- » в начале строки становится «• »
-      t.split('\n').forEach((ln, i) => {
-        if (i) document.execCommand('insertLineBreak');
-        if (ln) document.execCommand('insertText', false, ln.replace(/^\s*[-*•][ \t]+/, '• ').replace(/^\s*(\d{1,2})[.)][ \t]+/, '$1. '));
-      });
-    } else document.execCommand('insertText', false, t);
-    if (o.onPasted) o.onPasted(el);
-  });
-  el.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && !e.isComposing){
-      if (o.onEnter){ e.preventDefault(); o.onEnter(el); }
-      else if (o.single) e.preventDefault();
-      return;
-    }
-    if (e.key === 'Backspace' && o.onBackStart && caretAtStart(el)) { if (o.onBackStart(el)) e.preventDefault(); }
-  });
-  el.addEventListener('beforeinput', e => {
-    if (e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak'){
-      if (o.onEnter){ e.preventDefault(); o.onEnter(el); }
-      else if (o.single) e.preventDefault();
-    }
-  });
-  return el;
-}
-function caretAtStart(el){
-  const s = getSelection(); if (!s.rangeCount) return false;
-  const r = s.getRangeAt(0);
-  if (!r.collapsed || !el.contains(r.startContainer)) return false;
-  const pre = document.createRange(); pre.selectNodeContents(el); pre.setEnd(r.startContainer, r.startOffset);
-  return pre.toString().length === 0;
-}
-function setCaret(el, off){
-  const s = getSelection(), r = document.createRange();
-  if (off == null || off === 'end'){
-    let n = el.lastChild; while (n && n.nodeType === 1 && n.lastChild) n = n.lastChild;
-    if (n && n.nodeType === 3) r.setStart(n, n.length); else r.selectNodeContents(el);   // внутри последнего куска: набор продолжает его оформление
-    r.collapse(false);
-  }
-  else {
-    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n, rem = off, placed = false;
-    while ((n = w.nextNode())){ if (rem <= n.nodeValue.length){ r.setStart(n, rem); r.collapse(true); placed = true; break; } rem -= n.nodeValue.length; }
-    if (!placed){ r.selectNodeContents(el); r.collapse(off === 0); }
-  }
-  s.removeAllRanges(); s.addRange(r);
-}
-function focusRich(key, off){
-  const el = document.querySelector('[data-key="' + key + '"]'); if (!el) return;
-  el.focus({ preventScroll:true }); setCaret(el, off);
-  const rect = el.getBoundingClientRect();
-  if (rect.top < 80 || rect.bottom > window.innerHeight - 90) el.scrollIntoView({ block:'center', behavior:'smooth' });
 }
 
 /* Размер текста: цитата — от 100% (= на 10% крупнее имени автора) до 85%, тезис — от 100% до 70%, шаг 1% */
@@ -204,62 +123,6 @@ function syncAutoName(b){
 /* ----- Списки в тезисе: строки, начинающиеся с «• » или «1. » -----
    Хранятся как обычный текст с переносами строк; на слайде такие строки становятся пунктами списка с висячим отступом */
 const LIST_RE = /^(•|\d{1,2}[.)])[ \u00a0]/;
-function richText(el){ return plain(cleanHTML(el)).replace(/\u00a0/g, ' '); }
-function caretOffset(el){
-  const s = getSelection(); if (!s.rangeCount || !el.contains(s.getRangeAt(0).startContainer)) return -1;
-  const r = s.getRangeAt(0), pre = document.createRange(); pre.selectNodeContents(el); pre.setEnd(r.startContainer, r.startOffset);
-  const tmp = document.createElement('div'); tmp.appendChild(pre.cloneContents());
-  return plain(cleanHTML(tmp)).length;
-}
-/* Точка в DOM по номеру символа (перенос строки = 1 символ) */
-function pointAt(el, off){
-  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT); let n, pos = 0;
-  while ((n = w.nextNode())){
-    if (n.nodeType === 3){ const L = n.nodeValue.replace(/\u00ad/g, '').length; if (off <= pos + L) return [n, off - pos]; pos += L; }
-    else if (n.tagName === 'BR'){ if (off <= pos) return [n.parentNode, Array.prototype.indexOf.call(n.parentNode.childNodes, n)]; pos += 1; }
-  }
-  return [el, el.childNodes.length];
-}
-function selectText(el, a, b){
-  const r = document.createRange(), p = pointAt(el, a), q = pointAt(el, b);
-  r.setStart(p[0], p[1]); r.setEnd(q[0], q[1]);
-  const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-}
-function lineAt(el){
-  const t = richText(el), c = caretOffset(el); if (c < 0) return null;
-  const start = t.lastIndexOf('\n', c - 1) + 1, e = t.indexOf('\n', c), end = e < 0 ? t.length : e;
-  const prevStart = start > 0 ? t.lastIndexOf('\n', start - 2) + 1 : -1;
-  return { t, c, start, end, line:t.slice(start, end), prev:prevStart >= 0 ? t.slice(prevStart, start - 1) : '' };
-}
-function nextMarker(prevLine, kind){
-  if (kind === '•') return '• ';
-  const m = /^(\d{1,2})[.)][ \u00a0]/.exec(prevLine || '');
-  return (m ? +m[1] + 1 : 1) + '. ';
-}
-/* Кнопки «•» и «1.»: включить или выключить список на строке с курсором */
-function toggleList(kind){
-  const el = activeRich(); if (!el || !el.dataset.lists) return;
-  const L = lineAt(el); if (!L) return;
-  const m = LIST_RE.exec(L.line), same = m && ((kind === '•') === (m[1] === '•'));
-  if (m){ selectText(el, L.start, L.start + m[0].length); document.execCommand('delete'); }
-  if (same) return;
-  selectText(el, L.start, L.start);
-  document.execCommand('insertText', false, nextMarker(L.prev, kind));
-  const L2 = lineAt(el); if (L2) selectText(el, L2.end, L2.end);
-}
-/* Enter в списке продолжает его; Enter на пустом пункте — выход из списка */
-function listEnter(el){
-  const L = lineAt(el), m = L && LIST_RE.exec(L.line);
-  if (m && !L.line.slice(m[0].length).trim() && L.c >= L.end){ selectText(el, L.start, L.end); document.execCommand('delete'); return; }
-  document.execCommand('insertLineBreak');
-  if (m) document.execCommand('insertText', false, m[1] === '•' ? '• ' : nextMarker(L.line, '1'));
-}
-/* «- » или «* » в начале строки становятся «• »; «1. » остаётся нумерацией, Enter ставит следующий номер */
-function autoList(el){
-  const L = lineAt(el); if (!L) return;
-  const head = L.t.slice(L.start, L.c);
-  if (/^[-*][ \u00a0]$/.test(head)){ selectText(el, L.start, L.c); document.execCommand('insertText', false, '• '); }
-}
 
 /* ----- Действия с блоками ----- */
 /* Окно выбора нового слайда. Заголовок — номер, который получит слайд (этап 9.8): «Слайд 5» */
@@ -357,119 +220,6 @@ function flash(id, withId){
   filmReveal(id, { with:withId });
 }
 
-/* ----- Оформление текста ----- */
-function activeRich(){ const a = document.activeElement; return a && a.classList && a.classList.contains('rich') ? a : null; }
-function fmt(cmd){ const el = activeRich(); if (!el) return; histFormat(el, () => document.execCommand(cmd, false, null)); syncFmt(); }
-/* Кнопки Ж, К, Ч подсвечиваются, если оформление уже есть: Ж + К вместе = жирный курсив */
-function syncFmt(){
-  const zone = fmtZone(activeRich()), bar = zone && zone.querySelector('.fmtbar'); if (!bar) return;
-  [['b', 'bold'], ['i', 'italic'], ['u', 'underline']].forEach(([c, cmd]) => {
-    const btn = bar.querySelector('.fbtn.' + c); if (!btn) return;
-    let on = false; try { on = document.queryCommandState(cmd); } catch(e){}
-    btn.classList.toggle('on', on);
-  });
-  const s = getSelection(), ub = bar.querySelector('.up-btn');
-  if (ub && s.rangeCount) ub.classList.toggle('on', s.isCollapsed ? !!upAt(activeRich(), s.getRangeAt(0)) : isUp(activeRich(), s.getRangeAt(0)));
-}
-document.addEventListener('selectionchange', syncFmt);
-/* «Все прописные»: выделенное показывается заглавными на слайде, в просмотре и PDF. Всё выделенное уже заглавное — снимает, иначе ставит всему.
-   Без выделения — как Ж: включает или выключает заглавные для того, что наберут дальше */
-const upAt = (el, r) => { let a = r.startContainer; if (a.nodeType === 3) a = a.parentNode; const u = a.closest && a.closest('span.up'); return u && el && el.contains(u) ? u : null; };
-function isUp(el, r){
-  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n, some = false;
-  while ((n = w.nextNode())){
-    if (!r.intersectsNode(n) || !n.data.slice(n === r.startContainer ? r.startOffset : 0, n === r.endContainer ? r.endOffset : undefined).replace(/\u200b/g, '').trim()) continue;
-    if (!n.parentNode.closest('span.up')) return false;
-    some = true;
-  }
-  return some;
-}
-/* Невидимый знак держит курсор в новом куске, пока там нет букв; в данные он не попадает */
-function dropZW(el){
-  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n;
-  while ((n = w.nextNode())) for (let i; n.length > 1 && (i = n.data.indexOf('\u200b')) >= 0;) n.deleteData(i, 1);
-}
-/* Оформить выделенное: bits(отметки буквы) → новые отметки (ol-rich.js) */
-function fmtRange(el, r, bits){
-  const at = (n, o) => { const p = document.createRange(), t = document.createElement('div'); p.selectNodeContents(el); p.setEnd(n, o); t.append(p.cloneContents()); return richParse(cleanHTML(t)).text.length; };
-  const x = richParse(cleanHTML(el)), a = at(r.startContainer, r.startOffset), b = at(r.endContainer, r.endOffset);
-  const m = [...(x.m || '').padEnd(x.text.length, '0')];
-  for (let i = a; i < b; i++) if (x.text[i] !== '\n') m[i] = bits(richBits(m[i])).toString(32);
-  el.innerHTML = richHTML(x.text, richNorm(m.join('')));
-  selectText(el, a, b);
-  histFormat(el, () => el.dispatchEvent(new Event('input', { bubbles:true })), true);
-  syncFmt();
-}
-function toggleUp(){
-  const el = activeRich(); if (!el) return;
-  const s = getSelection(); if (!s.rangeCount) return;
-  const r = s.getRangeAt(0); if (!el.contains(r.commonAncestorContainer)) return;
-  if (!r.collapsed){ const off = isUp(el, r); fmtRange(el, r, k => off ? k & ~RICH.up : k | RICH.up); return; }
-  const u = upAt(el, r), z = document.createTextNode('\u200b'), empty = n => !n.textContent.replace(/\u200b/g, '');
-  let at = z;
-  if (u){
-    r.setEnd(u, u.childNodes.length); const right = r.extractContents();
-    u.after(z); if (!empty(right)){ const v = u.cloneNode(false); v.append(right); z.after(v); }
-    if (empty(u)) u.remove();
-  } else {
-    const sp = document.createElement('span'); sp.className = 'up'; sp.append(z);
-    if (empty(el) && el.childNodes.length < 2) el.replaceChildren(sp); else r.insertNode(sp);
-  }
-  if (empty(el) && u){ el.replaceChildren(); at = null; }
-  s.collapse(at || el, at ? 1 : 0);
-  histTaint.add(el);   // отмена браузера этого куска не знает
-  syncFmt();
-}
-function toggleMark(){
-  const el = activeRich(); if (!el) return;
-  const s = getSelection(); if (!s.rangeCount) return;
-  const r = s.getRangeAt(0);
-  let anc = r.commonAncestorContainer; if (anc.nodeType === 3) anc = anc.parentNode;
-  const m = anc.closest ? anc.closest('mark') : null;
-  if (m && el.contains(m)){
-    while (m.firstChild) m.parentNode.insertBefore(m.firstChild, m);
-    m.remove();
-  } else {
-    if (r.collapsed){ toast('Сначала выделите слово'); return; }
-    const mk = document.createElement('mark');
-    mk.appendChild(r.extractContents());
-    mk.querySelectorAll('mark').forEach(x => { while (x.firstChild) x.parentNode.insertBefore(x.firstChild, x); x.remove(); });
-    r.insertNode(mk);
-    const nr = document.createRange(); nr.selectNodeContents(mk); s.removeAllRanges(); s.addRange(nr);
-  }
-  histFormat(el, () => el.dispatchEvent(new Event('input', { bubbles:true })), true);
-}
-function clearFmt(){
-  const el = activeRich(); if (!el) return;
-  const s = getSelection();
-  if (!s.rangeCount || s.isCollapsed){ toast('Выделите текст, с которого убрать оформление'); return; }
-  const r = s.getRangeAt(0); if (el.contains(r.commonAncestorContainer)) fmtRange(el, r, () => 0);
-}
-/* Панели оформления (fmtBar, shell.js) стоят на месте всегда и только меняют яркость (`.on`), поэтому соседи не сдвигаются.
-   `.fmt-zone` — место с одной панелью и своими полями: часть тезиса, цитата, стихи отрывка, «Текст к слайду», абзац в «Тексте» */
-const fmtZone = el => el && el.closest('.fmt-zone');
-/* Кнопка работает с полем своей панели: курсора в нём нет — ставим в конец того поля, где он был последним (или в первое) */
-function fmtFocus(bar){
-  const zone = fmtZone(bar), a = activeRich();
-  if (!zone) return false;
-  if (a && zone.contains(a)) return true;
-  const el = zone._rich && zone.contains(zone._rich) ? zone._rich : zone.querySelector('.rich');
-  if (!el || el.closest('[inert]')) return false;
-  el.focus({ preventScroll:true }); setCaret(el, 'end');
-  return true;
-}
-function syncFmtBars(){
-  const zone = fmtZone(activeRich());
-  document.querySelectorAll('.fmtbar.on').forEach(bar => {
-    if (fmtZone(bar) === zone) return;
-    bar.classList.remove('on'); bar.querySelectorAll('.fbtn.on').forEach(x => x.classList.remove('on'));
-  });
-  const bar = zone && zone.querySelector('.fmtbar');
-  if (bar){ zone._rich = activeRich(); bar.classList.add('on'); }
-}
-document.addEventListener('focusin', syncFmtBars);
-document.addEventListener('focusout', () => setTimeout(syncFmtBars, 0));
-
 function slideText(b){
   const P = p => {
     const head = (p.ref || '') + (p.translation ? ' (' + p.translation + ')' : '');
@@ -494,5 +244,4 @@ function copyText(t, prefix){
   };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback); else fallback();
 }
-
 

@@ -88,9 +88,7 @@ html[data-theme=dark] .ub,html[data-theme=dark] .ub-card{box-shadow:0 0 0 1px va
 .cols .sv-resize{z-index:5}.cols .sv-resize::after{background:none}.cols .sv-resize:hover::after,.cols.resizing .sv-resize:hover::after{width:2px;background:var(--ring);opacity:.8}
 .cols.resizing{cursor:col-resize;user-select:none}
 /* поля под меню */
-.cols.tri .side .bbody :is(.input,.rich,.dfield){background:var(--surface);border-color:var(--line-2)}
-.cols.tri .side .bbody[inert] :is(.input,.rich,.dfield){background:var(--surface-3);color:var(--muted)}
-.cols.tri .side .bbody>.item{background:none}
+
 .cols.tri :is(.grp-head,.half-tag){color:var(--muted)}
 .cols.tri .pg-cap{font-size:12px}
 /* заготовка, пока конспект открывается */

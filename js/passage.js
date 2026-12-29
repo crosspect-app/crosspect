@@ -33,7 +33,6 @@ function isSplit(b){
   const it = splitItem(b);
   return !!(it && (it.verses || []).length > 1 && b.split && b.split.mode !== 'whole');
 }
-const SPLIT_OFF_TIP = 'Разбить на слайды можно, когда на слайде одно место Писания из Библии и нет карточек «Текст» и «Линия»';
 
 /* С каких стихов (по порядку в it.verses) начинаются части: [0] — слайд целиком */
 function partStarts(b){
@@ -138,7 +137,6 @@ function unitById(id){
 
 /* Подписи */
 const slidesWord = n => n + ' ' + plural(n, 'слайд', 'слайда', 'слайдов');
-const versesWord = n => n + ' ' + plural(n, 'стих', 'стиха', 'стихов');
 const partPlate = P => 'Слайд ' + (P.k + 1) + ' из ' + P.n + ' · на экране ' + P.on;
 function passageLabel(b){ const it = splitItem(b), n = partStarts(b).length; return (it ? it.ref || refString(it) : '') + ' · отрывок · ' + slidesWord(n); }
 
