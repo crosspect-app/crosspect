@@ -322,17 +322,11 @@ function updateStatus(){
     }
     else { s.className = 'hd-save'; s.textContent = ''; s.title = ''; s.onclick = null; }
   }
-  checksLater();   // «Проверка» под настройками слайда (slides.js)
   const fc = $('#film-count');
   if (fc){
-    const n = slideCount(state), sp = state.blocks.filter(b => b.type === 'splash').length, todo = units().filter(todoOn).length;   // слайды без заставок — как в списке (этап 7.7)
-    const words = state.blocks.reduce((t, b) => t + (b.speech ? wordCount(b.speech) : 0), leadText(state) ? wordCount(leadText(state)) : 0), min = words / WORDS_PER_MIN;
+    const n = slideCount(state), sp = state.blocks.filter(b => b.type === 'splash').length;   // слайды без заставок — как в списке (этап 7.7)
     fc.innerHTML = '';
-    fc.append(...[h('span', { text:n + ' ' + plural(n, 'слайд', 'слайда', 'слайдов') + (sp ? ' + ' + sp + ' ' + plural(sp, 'заставка', 'заставки', 'заставок') : ''), title:'Как в списке проповедей: заставки считаются отдельно' }),
-      todo || filmOnlyTodo ? h('button', { type:'button', class:'film-todo' + (filmOnlyTodo ? ' on' : ''), 'aria-pressed':String(filmOnlyTodo),
-        title:filmOnlyTodo ? 'Показать все слайды' : 'Показать только слайды с отметкой «доработать»', onclick:() => toggleOnlyTodo(),
-        text:filmOnlyTodo ? 'только доработать · все' : todo + ' доработать' }) : null,
-      words ? h('span', { class:'film-time', text:'текст ' + (min < 0.75 ? 'меньше минуты' : '≈ ' + Math.round(min) + ' мин') }) : null].filter(Boolean));   // append(null) вывел бы «null»
+    fc.append(h('span', { text:n + ' ' + plural(n, 'слайд', 'слайда', 'слайдов') + (sp ? ' + ' + sp + ' ' + plural(sp, 'заставка', 'заставки', 'заставок') : ''), title:'Как в списке проповедей: заставки считаются отдельно' }));
   }
 }
 

@@ -31,7 +31,6 @@
 .film.list .st-cap .st-n{flex-basis:20px}
 .film.list .st-acts{bottom:7px;right:4px}
 .film.list .film-gap{height:4px}
-.film.list .st.todo .st-n{color:var(--todo)}
 .film.list .st.t-note .st-cap .st-name{font-style:normal}
 /* скрыта */
 .film.hid{padding-inline:10px}.film.hid>:not(.film-head),.film.hid .film-count,.film.hid .film-top>:not([data-nav=hide]){display:none}
@@ -44,7 +43,6 @@
 .cols.tri .stage-bar .cap{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 14px/20px Inter,sans-serif;letter-spacing:0;text-transform:none}
 .cols.tri .stage-bar .btn{flex:none;height:34px;padding:0 9px;border:0;border-radius:8px;background:none;box-shadow:none;font:500 14px/1 Inter,sans-serif;color:var(--mut)}
 .cols.tri .stage-bar .btn.nm-btn{width:34px;padding:0;justify-content:center;font-size:0;gap:0}
-.cols.tri .stage-bar .btn.todo.on{background:var(--pl);color:var(--ink)}
 @media (hover:hover){.cols.tri .stage-bar :is(.btn,.icon-btn):not(:disabled):hover{background:var(--hov);color:var(--ink)}}
 .cols.tri .stepper{margin-left:0;font-variant-numeric:tabular-nums;white-space:nowrap}.cols.tri .stepper .icon-btn{width:32px;height:32px;border:0;background:none}
 .cols.tri :is(.stage-slide,.note-plate,.ph-big){width:min(100%, max(300px, (100vh - 300px) * 16 / 9));border-radius:12px}
@@ -81,7 +79,6 @@ html[data-theme=dark] .ub,html[data-theme=dark] .ub-card{box-shadow:0 0 0 1px va
 .ub .q-places{gap:4px}
 .ub .ly-list{display:inline-flex;flex-wrap:wrap;gap:2px}.ub .ly-name{max-width:120px;overflow:hidden;text-overflow:ellipsis}.ub .ly-card{padding:0 8px;border:0;margin:0}
 .under .spic-panel{width:min(100%,520px);padding:12px 14px;border-radius:12px;background:var(--surface);box-shadow:0 1px 2px rgba(60,50,30,.1)}.under .spic-panel[hidden]{display:none}
-.chk-card{margin-top:4px}
 /* границы колонок */
 .cols .sv-resize{z-index:5}.cols .sv-resize::after{background:none}.cols .sv-resize:hover::after,.cols.resizing .sv-resize:hover::after{width:2px;background:var(--ring);opacity:.8}
 .cols.resizing{cursor:col-resize;user-select:none}
@@ -98,5 +95,4 @@ html[data-theme=light] .sv .st.on{background:#fff0b3;box-shadow:0 0 0 2px #d9a80
 html[data-theme=light] body.ro .sv .st.on{background:var(--surface-2);box-shadow:0 0 0 2px #8f8a80}
 html[data-theme=light] .sv .st-pn{color:#ffde59}
 html[data-theme=light] :is(.pic-tab,.ph-tab).on{color:var(--text);background:#fff0b3}
-.stage-say{font-size:12px;color:var(--muted);text-align:center;margin-top:-6px}
 .cols.tri .im .fnm{display:none}   /* надписи «Картинки» видны на самом слайде */

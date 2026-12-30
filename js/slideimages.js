@@ -259,7 +259,7 @@ function picPaintLayer(holder, sl, b, items){
   const pics = items.filter(l => l.kind === 'pic');
   // полупрозрачные части за краем: по картинке на слой, в том же порядке
   [...ghost.children].forEach(c => { if (!pics.some(l => l.id === c.dataset.l)) c.remove(); });
-  pics.forEach((l, i) => {   // «На весь слайд» — без полупрозрачных частей: они закрывали бы кнопки над слайдом и «Текст к слайду»
+  pics.forEach((l, i) => {   // «На весь слайд» — без полупрозрачных частей: они закрывали бы кнопки над слайдом и текст под слайдом
     let g = ghost.querySelector('[data-l="' + l.id + '"]'); if (!g) g = h('img', { alt:'', 'data-l':l.id });
     if (ghost.children[i] !== g) ghost.insertBefore(g, ghost.children[i] || null);
     const url = (sl.querySelector('.sl-pic img[data-l="' + l.id + '"]') || {})._url;

@@ -97,7 +97,7 @@ function olBar(E){
   const fillAll = once => { const f = (id, p) => { if (!once || !ERR.has(errKey(p))) fill(id); }; E.rows().forEach(r => { if (r.ps) r.ps.forEach(p => { if (p.lang) f(r.id + '#' + p.k, p); }); else if (r.type === 'scripture') f(r.id, r); }); };   // once — не пробовать снова то, что только что не загрузилось
   window.addEventListener('online', () => { if (E.on()){ fillAll(); if (ed) load(E.row(ed).lang); } });
   const part = r => r.vs ? r.verses.slice(r.vs[0], r.vs[1]) : r.verses;   // у части отрывка — её стихи
-  const VT = r => r.sel.length && r.verses.length ? part(r).map(v => '<p><i>' + esc(v.num) + '</i>' + (v.text ? richHTML(v.text, v.m) : '<span class="mrg">Стих объединён с\u00a0соседним</span>') + '</p>').join('')
+  const VT = r => r.sel.length && r.verses.length ? part(r).map(v => '<p><i class="n">' + esc(v.num) + '</i>' + (v.text ? richHTML(v.text, v.m) : '<span class="mrg">Стих объединён с\u00a0соседним</span>') + '</p>').join('')
     : r.sel.length && ERR.has(errKey(r)) ? '<p class="fail">Текст не\u00a0загрузился. Проверьте интернет.</p>' : '';
 
   /* ----- Правка места ----- */

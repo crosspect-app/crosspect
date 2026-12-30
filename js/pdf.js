@@ -9,7 +9,7 @@
    а PDF нужнее всего именно с телефона. Текст в PDF — картинкой: искать и выделять его нельзя, читать — как в печати.
    Страница — где можно, между карточками слайдов и заметками (как break-inside:avoid при печати), строки не режутся.
    Этап 10.4: слайд Писания переходит на следующую страницу только между стихами, и там повторяется его шапка (номер, тип, место,
-   плашка части); шапка внизу страницы одна не остаётся. Тезис, цитата и заметка не рвутся; «Текст к слайду» — между строками,
+   плашка части); шапка внизу страницы одна не остаётся. Тезис, цитата и заметка не рвутся; текст под слайдом — между строками,
    не меньше двух строк на странице. Места, где можно резать, — pdfCuts. */
 const PDF_MM = 96 / 25.4;   // CSS-пикселей в миллиметре
 const PDF_PAGE = { w:80, h:170, top:6, side:5, bottom:7 };   // мм, как @page op в style.css
@@ -57,12 +57,13 @@ function pdfCollect(root){
       i += len;
     }
   }
+  const links = [...root.querySelectorAll('a[href]')].flatMap(a => [...a.getClientRects()].filter(r => r.width > 0).map(r => ({ x:r.left - bx, y:r.top - by, w:r.width, h:r.height, url:a.href })));   // этап 11.12: ссылка на видео открывается из PDF
   const { cuts, cards } = pdfCuts(root, by, range);
-  return { boxes, glyphs, lines, avoid, cuts, cards, height:root.scrollHeight };
+  return { boxes, glyphs, lines, avoid, cuts, cards, links, height:root.scrollHeight };
 }
-/* Где можно начать новую страницу: перед карточкой, заметкой, «Текстом к слайду» и отрывком (кроме первой части — она с подписью);
+/* Где можно начать новую страницу: перед карточкой, заметкой, текстом под слайдом и отрывком (кроме первой части — она с подписью);
    внутри слайда Писания — перед стихом, кроме первого (head — шапка слайда, её повторить на новой странице);
-   внутри «Текста к слайду» — между строками, если по обе стороны останется хотя бы две */
+   внутри текста под слайдом — между строками, если по обе стороны останется хотя бы две */
 function pdfCuts(root, by, range){
   const cuts = [], cards = [], top = el => el.getBoundingClientRect().top - by;
   root.querySelectorAll('.op-atom, .op-passage').forEach(el => { if (!el.dataset.glue) cuts.push({ y:top(el) }); });
@@ -185,7 +186,12 @@ function pdfSlice(ctx, d, top, cut){
   });
 }
 
-/* PDF из JPEG-страниц: каталог, список страниц, сведения (название), у каждой страницы — содержимое и картинка */
+/* Ссылки страницы в пунктах PDF, от левого нижнего угла: { url, r:[x1, y1, x2, y2] } */
+function pdfLinks(d, pg){
+  const k = 72 / 25.4 / PDF_MM, H = PDF_PAGE.h * PDF_MM, dx = PDF_PAGE.side * PDF_MM, dy = PDF_PAGE.top * PDF_MM + (pg.head ? pg.head[1] - pg.head[0] : 0) - pg.top;
+  return (d.links || []).filter(l => l.y < pg.cut && l.y + l.h > pg.top).map(l => ({ url:l.url, r:[l.x + dx, H - (l.y + l.h + dy), l.x + l.w + dx, H - (l.y + dy)].map(v => (v * k).toFixed(2)) }));
+}
+/* PDF из JPEG-страниц: каталог, список страниц, сведения (название), у каждой страницы — содержимое, картинка и ссылки */
 function pdfFromJpegs(imgs, title){
   const enc = new TextEncoder(), parts = [], offs = [];
   let pos = 0;
@@ -201,7 +207,9 @@ function pdfFromJpegs(imgs, title){
   obj(3, () => put('<< /Title <' + hex(title) + '> /Producer (Crosspect) >>'));
   imgs.forEach((im, i) => {
     const p = 4 + 3 * i, cs = 'q ' + W + ' 0 0 ' + H + ' 0 0 cm /Im' + i + ' Do Q';
-    obj(p, () => put('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /XObject << /Im' + i + ' ' + (p + 2) + ' 0 R >> >> /Contents ' + (p + 1) + ' 0 R >>'));
+    const uri = u => '(' + u.replace(/[^\x20-\x7e]/g, encodeURIComponent).replace(/[\\()]/g, '\\$&') + ')';
+    const an = (im.links || []).map(l => '<< /Type /Annot /Subtype /Link /Rect [' + l.r.join(' ') + '] /Border [0 0 0] /A << /S /URI /URI ' + uri(l.url) + ' >> >>').join(' ');
+    obj(p, () => put('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /XObject << /Im' + i + ' ' + (p + 2) + ' 0 R >> >> /Contents ' + (p + 1) + ' 0 R' + (an ? ' /Annots [' + an + ']' : '') + ' >>'));
     obj(p + 1, () => put('<< /Length ' + cs.length + ' >>\nstream\n' + cs + '\nendstream'));
     obj(p + 2, () => { put('<< /Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + im.data.length + ' >>\nstream\n'); put(im.data); put('\nendstream'); });
   });
@@ -225,7 +233,7 @@ async function operatorPdfFile(onStep){
       if (onStep) onStep(i + 1, pages.length);
       const cv = pdfPage(d, pages[i]);
       const blob = await new Promise((res, rej) => cv.toBlob(x => x ? res(x) : rej(new Error('браузер не отдал страницу')), 'image/jpeg', 0.9));
-      imgs.push({ w:cv.width, h:cv.height, data:new Uint8Array(await blob.arrayBuffer()) });
+      imgs.push({ w:cv.width, h:cv.height, links:pdfLinks(d, pages[i]), data:new Uint8Array(await blob.arrayBuffer()) });
       cv.width = cv.height = 0;   // память телефона: холст больше не нужен
     }
     return new File([pdfFromJpegs(imgs, (state.meta.title || 'Без названия') + ' — оператор')], pdfName(), { type:'application/pdf' });

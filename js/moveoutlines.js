@@ -150,7 +150,7 @@ async function moveDoc(space, to, id, c, rev){
   return normalize(s);
 }
 
-/* ----- Строки (js/ol-model.js) → блоки: строка — блок того же вида, обычный текст — «Текст к слайду» слайда выше, заметка — note ----- */
+/* ----- Строки (js/ol-model.js) → блоки: строка — блок того же вида, обычный текст — текст под слайдом слайда выше, заметка — note ----- */
 function outlineBlocks(rows){
   const out = [], ids = new Set(); let cur = null;
   const S = v => String(v == null ? '' : v), named = t => autoName(textToHTML(t));
@@ -171,7 +171,7 @@ function outlineBlocks(rows){
       case 'thesis': add(r, 'thesis', { parts:[Object.assign(newThesisPart(), { html:textToHTML(text) })] }); return;
       case 'quote': add(r, 'quote', { text:textToHTML(text), first:S(r.first).trim(), last:S(r.last).trim() }); return;
       case 'free': add(r, 'image', { name:named(t), desc:text }); return;   // «Другое» с 11.10 — «Картинка» без картинки
-      case 'video': { const url = S(r.url).trim(), b = add(r, 'video', { mode:url ? 'link' : 'ask', url, desc:text }); if (cur) cur.notes.push({ b, n:cur.list.length }); return; }
+      case 'video': { const b = add(r, 'video', { desc:[S(r.url).trim(), text].filter(Boolean).join('\n') }); if (cur) cur.notes.push({ b, n:cur.list.length }); return; }
       case 'image': {
         const file = S(r.file), on = r.imageId && PIC_ID_RE.test(r.imageId), base = cleanName(file.replace(/\.[a-z0-9]{2,5}$/i, '')).slice(0, slidesCfg().names.maxLength);
         const f = { name:named(t) || base || (on ? 'Картинка' : ''), desc:text };

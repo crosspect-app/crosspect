@@ -1,4 +1,4 @@
-"""Этап 9.7: «доработать» видит автор, статус «Конспект готов», «Сделать копию» и «Копировать в пространство…»,
+"""Этап 9.7: статус «Конспект готов», «Сделать копию» и «Копировать в пространство…»,
 история сохранений. Облако подменено: tests/fixtures/fake_cloud.js."""
 from conftest import cloud_page
 from test_cloud import ADMIN, IVAN, MEMBERS, rec, wait_home
@@ -10,30 +10,6 @@ from test_stage8 import space
 
 def db(page, js):
     return page.evaluate("(() => { const db = fakeCloud.db(); return %s; })()" % js)
-
-
-# ---------- «Доработать» видит автор ----------
-
-def test_author_sees_editor_flag_in_film_and_counter(browser, base_url):
-    ctx, page = cloud_page(browser, base_url, user=IVAN, members=MEMBERS, sermons={"s1": full()})
-    page.evaluate("""() => { const db = fakeCloud.db(); db.flags = { s1: { b2: { t:1, s:'x' } } }; fakeCloud.put(db); }""")
-    wait_home(page)
-    open_sermon(page, "s1")
-    assert page.evaluate("state.blocks.map(b => b.todo)") == [False, True, False]
-    assert page.locator(".film .st.todo").count() == 1
-    assert "1 доработать" in page.inner_text("#film-count")
-    assert not page.locator(".stage-bar .btn.todo").count()   # ставить и снимать автор не может
-    assert not page.errors, page.errors
-    ctx.close()
-
-
-def test_editor_flag_button_says_author_sees_it(browser, base_url):
-    ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": full()})
-    wait_home(page)
-    open_sermon(page, "s1")
-    page.locator(".film .st").nth(1).click()
-    assert "Автор тоже её увидит" in page.locator(".stage-bar .btn.todo").get_attribute("title")
-    ctx.close()
 
 
 # ---------- «Готов» в списке ----------

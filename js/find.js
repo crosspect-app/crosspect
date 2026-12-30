@@ -1,7 +1,7 @@
 'use strict';
 
 /* ========= Найти и заменить в конспекте (этап 9.6) =========
-   Ctrl+F на экране «Слайды» открывает строку поиска по всему конспекту: тексты слайдов, текст к слайду, названия, описания, заметки.
+   Ctrl+F на экране «Слайды» открывает строку поиска по всему конспекту: тексты слайдов, текст проповеди, названия, описания, заметки.
    Совпадение — переход к слайду и подсветка в поле (CSS Custom Highlight, если браузер умеет). «Заменить» и «Заменить все» — только в правке;
    «Заменить все» — один шаг отмены (history.js). В оформленных полях ищется внутри одного оформления: «Бог <b>любит</b>» целиком не найдётся.
    Неразрывный пробел ищется как обычный. Ленты слайдов на экране нет (вкладка «Текст», телефон) — Ctrl+F работает как в браузере. */
@@ -13,7 +13,7 @@ function findFields(b){
   const html = (key, label, get, set) => f.push({ key, label, html:true, get, set });
   const text = (key, label, get, set) => f.push({ key, label, html:false, get, set });
   switch (b.type){
-    case 'lead': html('lead', 'Текст к слайду', () => leadText(state), v => { if (plain(v).trim()) state.settings.lead = v; else delete state.settings.lead; }); break;
+    case 'lead': html('lead', 'Текст проповеди', () => leadText(state), v => { if (plain(v).trim()) state.settings.lead = v; else delete state.settings.lead; }); break;
     case 'scripture':
       (b.items || []).forEach((it, pi) => {
         if (it.kind === 'text') html(b.id + ':' + pi + ':t', 'Текст на слайде', () => it.html || '', v => { it.html = v; });
@@ -30,8 +30,7 @@ function findFields(b){
       text(b.id + ':caption', 'Подпись цитаты', () => b.caption || '', v => { b.caption = v; });
       break;
     case 'video':
-      text(b.id + ':url', 'Ссылка на видео', () => b.url || '', v => { b.url = v.trim(); b.mode = b.url ? 'link' : 'ask'; });
-      text(b.id + ':desc', 'Комментарий', () => b.desc || '', v => { b.desc = v; });
+      text(b.id + ':desc', 'Видео', () => b.desc || '', v => { b.desc = v; });
       break;
     case 'image':
       text(b.id + ':name', 'Название слайда', () => b.name || '', v => { b.name = cleanName(v); });
@@ -41,7 +40,7 @@ function findFields(b){
       text(b.id + ':note', 'Заметка оператору', () => b.text || '', v => { b.text = v; });
       break;
   }
-  if (T && T.slide) html(b.id + ':speech', 'Текст к слайду', () => b.speech || '', v => { b.speech = v; });
+  if (T && T.slide) html(b.id + ':speech', 'Текст проповеди', () => b.speech || '', v => { b.speech = v; });
   return f;
 }
 const findEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -102,7 +101,7 @@ function findShow(hit){
 }
 /* То же место на листе: номер совпадения среди совпадений этого слайда — в его строке или в тексте под ней */
 function findSheet(hit){
-  const say = h => h.fd.label === 'Текст к слайду', node = hit.id ? OL_EDITOR.node(hit.id) : null; if (hit.id && !node) return;
+  const say = h => /^lead$|:speech$/.test(h.fd.key), node = hit.id ? OL_EDITOR.node(hit.id) : null; if (hit.id && !node) return;
   const k = FIND.hits.filter(h => h.id === hit.id && say(h) === say(hit) && ordLess(h.ord, hit.ord)).length, box = [];
   const own = n => n && srcId(n.dataset.id) === hit.id;
   if (!say(hit)) for (let n = node; own(n); n = n.nextElementSibling) box.push(n);

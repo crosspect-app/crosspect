@@ -139,20 +139,15 @@ def test_export_pptx_order_black_slides_and_notes(page, sermon):
     assert page.errors == []
 
 
-def test_export_pptx_todo_slide_is_black(page, sermon):
+def test_export_pptx_ignores_old_todo(page, sermon):
+    """Прежняя отметка «доработать» (убрана на этапе 11.12) слайд чёрным не делает."""
     pptx = pytest.importorskip("pptx")
+    next(b for b in sermon["blocks"] if b["type"] == "thesis")["todo"] = True
     open_sermon(page, sermon)
-    page.evaluate("state.blocks.find(b => b.type === 'thesis').todo = true")
     prs = pptx.Presentation(download_pptx(page, "exportPPTX()").path())
     types = page.evaluate("state.blocks.filter(b => TYPES[b.type].slide).map(b => b.type)")
     th = list(prs.slides)[types.index("thesis")]
-    assert not any(sh.shape_type == 13 for sh in th.shapes)
-    assert "Отмечено «доработать»" in th.notes_slide.notes_text_frame.text
-    # с этапа 9.7 автор тоже видит отметки: у него слайд такой же чёрный
-    page.evaluate("cloud.role = 'preacher'")
-    prs = pptx.Presentation(download_pptx(page, "exportPPTX()").path())
-    th = list(prs.slides)[types.index("thesis")]
-    assert not any(sh.shape_type == 13 for sh in th.shapes)
+    assert any(sh.shape_type == 13 for sh in th.shapes) and "доработать" not in th.notes_slide.notes_text_frame.text
 
 
 def test_notes_hold_only_file_name_and_black_slide_comments(page, sermon):

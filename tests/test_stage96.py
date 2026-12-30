@@ -123,15 +123,11 @@ def test_problem_markers_by_status(page, sermon):
     assert page.errors == []
 
 
-def test_problem_marker_click_selects_and_sits_away_from_todo_flag(page, sermon):
+def test_problem_marker_click_selects(page, sermon):
     open_sermon(page, sermon)
-    page.evaluate("""() => { const th = newBlock('thesis'); th.todo = true; window.__id = th.id; state.blocks.push(th); state.cloudStatus = 'submitted'; renderMain(); }""")
+    page.evaluate("""() => { const th = newBlock('thesis'); window.__id = th.id; state.blocks.push(th); state.cloudStatus = 'submitted'; renderMain(); }""")
     pb = page.locator(".st[data-id='" + page.evaluate("__id") + "'] .pb")
     pb.wait_for()
-    th = page.locator(".st[data-id='" + page.evaluate("__id") + "']")
-    page.evaluate("document.querySelector('.st[data-id=\"' + __id + '\"] .fl').style.display = 'block'")
-    a, f = pb.bounding_box(), th.locator(".fl").bounding_box()
-    assert a["x"] + a["width"] <= f["x"] or a["y"] + a["height"] <= f["y"]   # не налезают друг на друга
     page.evaluate("selectBlock(state.blocks[0].id)")
     pb.click()
     assert page.evaluate("selId") == page.evaluate("__id")

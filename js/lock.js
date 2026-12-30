@@ -95,7 +95,7 @@ function endCloud(o){
   o = o || {};
   if (!ed.id) return Promise.resolve();
   const s = state && state.id === ed.id ? state : null, wasEdit = ed.mode === 'edit', at = ed.myAt, id = ed.id, conflict = ed.conflict, verPend = ed.verPend;
-  stopWatch(); stopTimers(); flushFlags();
+  stopWatch(); stopTimers();
   if (s && wasEdit && !o.discard) putDraft(s);   // черновик — сразу, не ждём паузы
   Object.assign(ed, { id:null, mode:'view', remote:null, myAt:0, conflict:null, saving:false, slow:false, offline:false, denied:false, busy:false, pending:null });
   rememberAt(id, 0, !!s && isUnsaved(s));
@@ -147,7 +147,7 @@ function onRemote(id, r, meta){
 }
 function setRemoteState(r){
   const keep = selId;
-  state = applyFlags(normalize(r)); state.savedAt = state.updatedAt;   // отметки редактора — поверх проповеди
+  state = normalize(r); state.savedAt = state.updatedAt;
   selId = state.blocks.some(b => b.id === srcId(keep)) ? keep : null;
   histReset();   // другая версия: прежняя история отмены к ней не относится
 }
@@ -241,7 +241,7 @@ function saveNow(){
 }
 /* Копия в историю (этап 9.8). mine — запись этой правки: запомнить, когда была копия */
 function snapNow(s, mine){
-  snapVersion(s);
+  snapVersion(txStored(s));
   if (mine){ ed.verAt = Date.now(); ed.verPend = false; }
 }
 /* Правки, которые остались в этом браузере после закрытой вкладки или ухода без связи: отправить, не дожидаясь, пока конспект откроют.
@@ -285,14 +285,13 @@ async function cloudWrite(s, o){
   const slow = setTimeout(() => { if (here()){ ed.slow = true; updateStatus(); } }, SLOW_MS);
   let res = 'ok';
   const shareWas = s.cloudShare || (ed.remote && ed.remote.id === s.id ? ed.remote.cloudShare : '');   // ссылка для оператора есть: снимок обновится вместе с сохранением (этап 9)
-  const shareSnap = shareWas ? opSnapshot(s) : null;
+  const data = txStored(s), shareSnap = shareWas ? opSnapshot(data) : null;
   try {
-    const sending = cloud.api.save(cloud.space, s, cloud.user, { force:!!o.force, status:s.cloudStatus || 'draft', lock:{ name:myLockName(), at:o.at || 0, release:!!o.release, minutes:lockMins() } });
+    const sending = cloud.api.save(cloud.space, data, cloud.user, { force:!!o.force, status:s.cloudStatus || 'draft', lock:{ name:myLockName(), at:o.at || 0, release:!!o.release, minutes:lockMins() } });
     lg(3);   // верхняя правая часть: запрос ушёл
     const r = await sending;
     Object.assign(s, cloudMarks(r)); s.savedAt = Math.max(sent, s.savedAt || 0);
     if (shareSnap && r.cloudShare) opSync(r.cloudShare, shareSnap);   // отдельная запись; без ожидания и без влияния на сохранение
-    resyncFlags(s);
     if (here()){
       ed.remote = r; ed.offline = false; ed.quota = false; ed.lastBeat = Date.now();
       lg(4);   // клин: сервер подтвердил
@@ -577,7 +576,7 @@ function lockMark(d){
 /* ----- События страницы ----- */
 ['pointerdown', 'keydown', 'wheel'].forEach(t => document.addEventListener(t, () => { if (ed.mode === 'edit') ed.lastAct = Date.now(); }, { passive:true, capture:true }));
 /* В просмотре щелчок по настройкам слайда или тексту — подсказка про «Редактировать» */
-mainEl.addEventListener('pointerdown', e => { if (readOnly() && e.target.closest && e.target.closest('.side, .speech') && !e.target.closest('.chk-card')) roHint(); });   // поля в просмотре inert — щелчок приходит панели; «Проверка» работает и в просмотре; на листе «Текста» — txRead (texttab.js)
+mainEl.addEventListener('pointerdown', e => { if (readOnly() && e.target.closest && e.target.closest('.side, .speech')) roHint(); });   // поля в просмотре inert — щелчок приходит панели; на листе «Текста» — txRead (texttab.js)
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && editing() && isDirty()) putDraft(state); });   // телефон может закрыть вкладку без предупреждения
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && editing() && isDirty() && !ed.saving){ clearTimeout(ed.saveT); ed.saveT = null; autoSave(); } });
 window.addEventListener('online', () => { if (editing() && isDirty()){ ed.offline = false; scheduleSave(0); } flushDrafts(true); });

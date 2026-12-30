@@ -100,23 +100,31 @@ function txChange(o){
 }
 function txTake(o){
   if (!state || state.id !== TX.id || !TX.mine || readOnly()) return;
-  const m = state.meta; let dirty = false, rows;
+  const m = state.meta; let dirty = false, rows, pick = '';
   if (o.title !== (m.title || '')){ m.title = o.title; dirty = true; }
   if (o.date !== (m.date || '')){ m.date = o.date; dirty = true; }
   if (dirty){ const n = $('.hd-name'); if (n){ n.textContent = m.title || 'Без названия'; n.classList.toggle('empty', !m.title); } document.title = (m.title || 'Проповедь') + ' · Crosspect'; if (metaNew !== state.id) refreshSplash(); }
   if (o.rows !== TX_ROWS.rows){
-    const r = txApply(o.rows); dirty = dirty || r.dirty;
+    const had = new Set(state.blocks.map(b => b.id)), r = txApply(o.rows); dirty = dirty || r.dirty;
+    pick = txNewSlide(had);
     if (r.dirty) change();
     if (r.re){ const a = txDerive(o.rows); if (a.length !== o.rows.length || a.some((x, i) => x !== o.rows[i])) rows = a; TX_ROWS.rows = a; }
     if (!r.dirty && dirty) change();
   } else if (dirty) change();
   if (!dirty){ hist.step = undefined; hist.car = null; }
+  if (pick && triOn()){ syncSlides(); if (filmEl) filmReveal(pick); }   // новый слайд — в ленте и справа сразу, до первой буквы
   OL_PANELS.touch();
   return rows;
 }
+/* Строка с курсором стала слайдом: id прежний, курсор «не сменил строку» — слайд выбираем здесь (этап 11.12). histSel не нужен: выбор запомнит change() */
+function txNewSlide(had){
+  const b = blockById(OL_EDITOR.cur()); if (!b || had.has(b.id) || b.type === 'video') return '';
+  return selId = b.id;
+}
 const TX_CTX = {
   rich:true, lang:l => (l && LANGS[l] && LANGS[l].group) || textLang(null), wide:() => OL_PANELS.wide(), onChange:txChange, who:() => openMeta(),
-  onCur:id => { TX_ROWS.fresh.forEach(x => { if (x !== id) TX_ROWS.fresh.delete(x); }); const r = id && OL_EDITOR.doc() && OL_EDITOR.doc().rows.find(x => x.id === id); if (r && r.type === 'scripture' && !blockById(id)) TX_ROWS.fresh.add(id); if (id) txCaret(id); },
+  onCur:id => { TX_ROWS.fresh.forEach(x => { const b = blockById(x); if (x !== id && !(b && txWaits(b))) TX_ROWS.fresh.delete(x); });   // место так и не выбрали — полоса, сворачиваясь, вернёт пустую строку
+    if (id) txCaret(id); },
   step:key => histStep(key, txCarOf(OL_EDITOR.car(), OL_EDITOR.doc().rows)), undo:() => undo(), redo:() => redo(),
   keep:id => !!blockById(id) && !TX_ROWS.fresh.has(id),
   pack:txPack, unpack:txUnpack,
@@ -214,7 +222,7 @@ function txRead(e){
 const TX_DESK = {
   words:['Мои конспекты', 'Скрыть конспекты', 'Показать конспекты', 'Новый конспект'],
   add:() => newSermon(),
-  rows:() => OL_EDITOR.on() ? OL_EDITOR.doc().rows.filter(r => !txPending(r)) : null,
+  rows:() => OL_EDITOR.on() ? OL_EDITOR.doc().rows : null,
   sig:() => [state.id, state.meta.title, state.meta.date, state.cloudStatus].join('\n'),
   list(){
     const me = myEmail(), a = cloudItems().filter(d => d.cloudOwner === me && d.id !== state.id);

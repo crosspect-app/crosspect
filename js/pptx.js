@@ -3,9 +3,9 @@
 /* ========= PowerPoint (.pptx) из слайдов (этап 9.3) =========
    Файл собирается без библиотек: ZIP — тот же makeZip, что и в архиве JPEG (export.js), слайды — картинки renderJPEG.
    Слайд на весь кадр 16:9: картинка 1920×1080, порядок как в конспекте, поэтому номера [N] совпадают с названиями JPEG.
-   Чёрные слайды (картинка, видео, свободный, «своя заставка» и — у редактора и админа — слайд с отметкой «доработать»): чёрный фон, без подписи,
+   Чёрные слайды (картинка, видео, свободный, «своя заставка»): чёрный фон, без подписи,
    задание лежит в заметках докладчика. Заметки (этап 9.5): у каждого слайда — название файла (`slideName`), у чёрных — ещё комментарии
-   (описание картинки, ссылка и отрезок видео); текста конспекта, «текста к слайду» и содержимого слайдов в заметках нет.
+   (описание картинки, ссылка и отрезок видео); текста конспекта, текста под слайдом и содержимого слайдов в заметках нет.
    makePPTX(slides) — чистая сборка из готовых данных (её же проверяют тесты), exportPPTX — выгрузка из открытого конспекта. */
 const PPTX_W = 12192000, PPTX_H = 6858000;   // 13,333 × 7,5 дюйма: 16:9
 const PPTX_NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
@@ -139,9 +139,9 @@ function makePPTX(slides, title){
   return new Blob([blob], { type:'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
 }
 
-/* Чёрный слайд: форма сама его не рисует — картинка, которой ещё нет, или слайд, который редактор отметил «доработать».
+/* Чёрный слайд: форма сама его не рисует — картинка, которой ещё нет.
    «Своя заставка» с этапа 10.1.3 — не чёрный слайд, а серая заглушка, как в форме (renderJPEG рисует её сам) */
-const pptxIsBlack = b => !slideDrawn(b) || (todoOn(b) && !(isCustomSplash(b) && !picOn(b)));   // загруженная картинка (этап 10.9.1) рисуется
+const pptxIsBlack = b => !slideDrawn(b);   // загруженная картинка (этап 10.9.1) рисуется
 /* Заметки докладчика (этап 9.5): название файла слайда у каждого, у чёрных — ещё комментарии к заданию. Содержимого слайдов здесь нет */
 function pptxNotes(b, n, black){
   const out = [slideName(b, n)];
@@ -154,13 +154,12 @@ function pptxNotes(b, n, black){
     case 'splash':
       if (isCustomSplash(b) && !picOn(b)) out.push('Заставку не загрузили'); break;
   }
-  if (slideDrawn(b) && todoOn(b)) out.push('Отмечено «доработать»: слайд нужно сделать или поправить');
   return out.join('\n');
 }
 async function exportPPTX(){
   if (exporting) return;
-  const list = [], vids = {}; let first = '';   // видео — не слайд: ссылка и комментарий — в заметках слайда, за которым оно стоит
-  units().forEach(b => { if (TYPES[b.type].slide){ list.push(b); return; } if (b.type !== 'video') return; const v = [String(b.url || '').trim(), String(b.desc || '').trim()].filter(Boolean).join('\n'); if (v){ const l = list[list.length - 1]; if (l) (vids[l.id] = vids[l.id] || []).push(v); else first += '\nВидео: ' + v; } });   // части отрывка — отдельные слайды (этап 10.4)
+  const list = [], vids = {}; let first = '';   // видео — не слайд: описание со ссылкой — в заметках слайда, за которым оно стоит
+  units().forEach(b => { if (TYPES[b.type].slide){ list.push(b); return; } if (b.type !== 'video') return; const v = String(b.desc || '').trim(); if (v){ const l = list[list.length - 1]; if (l) (vids[l.id] = vids[l.id] || []).push(v); else first += '\nВидео: ' + v; } });   // части отрывка — отдельные слайды (этап 10.4)
   if (!list.length){ toast('В конспекте пока нет слайдов'); return; }
   if (!checkNames()) return;   // этап 9.6: названия нужны для файлов Holyrics — как для JPEG и PDF
   exporting = true; motionPause();

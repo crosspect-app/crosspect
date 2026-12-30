@@ -471,8 +471,8 @@ def test_bar_closed_without_place_is_saved(browser, base_url, size):
             pg.locator(".rows .x").last.click(position={"x": 2, "y": 18})
         add(pg, "scripture")
         pg.wait_for_selector(".stp button")
-        saved(pg)
-        assert "scripture" not in [r["type"] for r in cloud(pg)["rows"]]
+        saved(pg)   # на экране пустой слайд уже есть (этап 11.12), в облаке его нет
+        assert "scripture" in kinds(pg) and "scripture" not in [r["type"] for r in cloud(pg)["rows"]]
 
     def closed():
         saved(pg)
@@ -505,12 +505,12 @@ def test_bar_closed_without_place_is_saved(browser, base_url, size):
     done(ctx, pg)
 
 
-def test_video_address_kept_as_link_when_leaving(browser, base_url):
+def test_video_address_kept_when_leaving(browser, base_url):
     ctx, pg = sheet(browser, base_url, WEB, {"type": "video", "text": ""})
     put(pg, 1, 0)
     pg.keyboard.type("https://youtu.be/abc")
     back(pg)
-    pg.wait_for_function("fakeCloud.db().sermons.a.blocks[1].url === 'https://youtu.be/abc' && !fakeCloud.db().sermons.a.blocks[1].desc")
+    pg.wait_for_function("fakeCloud.db().sermons.a.blocks[1].desc === 'https://youtu.be/abc'")
     done(ctx, pg)
 
 

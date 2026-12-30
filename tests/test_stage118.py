@@ -63,7 +63,7 @@ def test_every_kind_of_row_is_moved(browser, base_url, size):
     assert (it["lang"], it["book"], it["chapter"], it["sel"], [v["text"] for v in it["verses"]], b[2]["speech"]) == ("ru", 41, 4, [3, 4], ["слушайте: вот, вышел сеятель сеять;", "и, когда сеял"], "О притче")
     assert b[3]["parts"][0]["html"] == "Бог сеет щедро,<br>не выбирая" and (b[4]["text"], b[4]["first"], b[4]["last"]) == ("Вера от слышания", "Чарльз", "Сперджен")
     assert (b[5]["mode"], b[5]["desc"], b[5]["layers"][0]["imageId"]) == ("upload", "Поле в Галилее", "pic1") and (b[6]["mode"], b[6]["desc"]) == ("ask", "Опишу потом")
-    assert (b[7]["url"], b[7]["desc"], b[8]["mode"], b[8]["desc"]) == ("https://youtu.be/abc", "Ролик", "ask", "Без ссылки") and b[9]["desc"] == "Карта\nпутешествий" and b[9]["speech"] == "Незнакомая строка"
+    assert (b[7]["desc"], b[8]["desc"]) == ("https://youtu.be/abc\nРолик", "Без ссылки") and b[9]["desc"] == "Карта\nпутешествий" and b[9]["speech"] == "Незнакомая строка"
     assert b[10]["speech"] == "Конец" and b[11]["text"] == "Музыка"
     assert d["slideImages"]["m-ol-a"]["pic1"]["img"] == PNG
     # прежняя запись цела: только пометка
@@ -316,7 +316,7 @@ def test_roles_on_computer(browser, base_url, email):
 
 def test_speaker_requests_only_his_own(browser, base_url):
     ctx, pg = as_role(browser, base_url, "sp@x.pl")
-    assert pg.evaluate("[...cloud.list.keys()]") == ["s-mine"] and pg.evaluate("cloud.people.map(p => p.email)") == ["sp@x.pl"] and pg.evaluate("canEditSlidesCfg() || canSpace() || canFlag()") is False
+    assert pg.evaluate("[...cloud.list.keys()]") == ["s-mine"] and pg.evaluate("cloud.people.map(p => p.email)") == ["sp@x.pl"] and pg.evaluate("canEditSlidesCfg() || canSpace()") is False
     pg.evaluate("navigate('#s=s-other&sp=sp1')")
     pg.wait_for_selector(".toast")
     assert "не найден" in texts(pg, ".toast span")[0]

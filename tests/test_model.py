@@ -71,34 +71,19 @@ def test_cloud_roundtrip_keeps_model(page, sermon):
 def test_new_blocks_have_speech_and_no_todo(page):
     start_blank(page)
     page.evaluate("['splash', 'scripture', 'image', 'video', 'note'].forEach((t, i) => addBlock(t, i))")
-    bs = page.evaluate("state.blocks.map(b => [b.type, b.todo, b.speech])")
-    assert bs == [["splash", False, ""], ["scripture", False, ""], ["image", False, ""], ["video", None, None], ["note", None, None]]
-    assert page.locator(".film .st.todo").count() == 0
+    bs = page.evaluate("state.blocks.map(b => [b.type, 'todo' in b, b.speech])")
+    assert bs == [["splash", False, ""], ["scripture", False, ""], ["image", False, ""], ["video", False, None], ["note", False, None]]
     assert page.evaluate("Object.keys(slideNums()).filter(k => k[0] !== '_').length") == 3   # видео и заметка — не слайды (этап 11.10)
     assert page.errors == []
 
 
-def test_speech_typing_counts_words(page):
+def test_speech_typing_is_saved(page):
     start_blank(page)
     page.evaluate("addBlock('thesis', 0); state.blocks[0].speech = 'Раз'; change(); renderMain()")
     page.locator(".paper .ln.t .x", has_text="Раз").click()
     page.keyboard.press("End")
     page.keyboard.type(" два три четыре пять")
     page.wait_for_function("plain(state.blocks[0].speech) === 'Раз два три четыре пять'")
-    page.evaluate("selectBlock(state.blocks[0].id)")
-    page.wait_for_function("(document.querySelector('.stage-say') || {}).textContent?.includes('5 слов')")   # под слайдом (этап 11.11)
-
-
-def test_todo_toggle(page):
-    start_blank(page)
-    page.evaluate("addBlock('image', 0)")
-    assert page.locator(".film .st.todo").count() == 0
-    page.locator(".stage-bar .btn.todo").click()
-    assert page.evaluate("state.blocks[0].todo") is True
-    assert page.locator(".film .st.todo").count() == 1
-    page.locator(".stage-bar .btn.todo").click()
-    assert page.evaluate("state.blocks[0].todo") is False
-    assert page.locator(".film .st.todo").count() == 0
 
 
 def test_no_done_mark_any_more(page):
@@ -113,10 +98,10 @@ def test_no_done_mark_any_more(page):
     assert "Готово" not in page.inner_text(".scard") and not page.locator(".scard .prog").count()
     assert page.inner_text(".scard .c-slides .c-n") == "2"
     assert not page.evaluate("state.blocks.some(b => 'done' in b)")
-    # старый файл: отметки «готово» в модели уже нет, «доработать» сама не появляется
+    # старый файл: отметки «готово» в модели уже нет, «доработать» тоже
     r = page.evaluate("""(() => { const s = normalize({ app:'swp-sermon', v:2, id:'x', meta:{}, settings:{}, blocks:[
-      { id:'a', type:'image', done:true }, { id:'b', type:'image' }, { id:'c', type:'thesis', done:true }] });
-      return s.blocks.map(b => [b.todo, 'done' in b]); })()""")
+      { id:'a', type:'image', done:true }, { id:'b', type:'image' }, { id:'c', type:'thesis', done:true, todo:true }] });
+      return s.blocks.map(b => ['todo' in b, 'done' in b]); })()""")
     assert r == [[False, False], [False, False], [False, False]]
 
 
@@ -129,7 +114,7 @@ def test_delete_slide_keeps_its_speech(page, sermon):
     }""")
     page.evaluate("removeBlock(state.blocks.find(b => b.type === 'thesis'))")
     assert page.evaluate("state.blocks.find(b => b.type === 'scripture').speech") == "Первый<br><br>Второй"
-    assert "перенесён к слайду 2" in page.inner_text(".toast")
+    assert page.inner_text(".toast").startswith("Слайд удалён")
     page.locator(".toast button").click()   # «Вернуть»
     assert page.evaluate("state.blocks.find(b => b.type === 'scripture').speech") == "Первый"
     assert page.evaluate("state.blocks.find(b => b.type === 'thesis').speech") == "Второй"

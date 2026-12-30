@@ -59,7 +59,7 @@ function buildOperatorPrint(){
       return;
     }
     if (b.type === 'video'){   // не слайд (этап 11.10): стоит на своём месте между слайдами
-      if (b.url || String(b.desc || '').trim()) to.append(h('div', { class:'op-video op-atom' }, h('div', { class:'op-play', text:'▶ Видео' }), b.url ? h('div', { class:'op-url', text:b.url }) : null, String(b.desc || '').trim() ? h('div', { class:'op-vcm', text:b.desc.trim() }) : null));
+      if (String(b.desc || '').trim()) to.append(h('div', { class:'op-video op-atom' }, h('div', { class:'op-play', text:'▶ Видео' }), h('div', { class:'op-vcm', html:linkHTML(b.desc.trim()) })));
       return;
     }
     const card = opSlide(b, nums[b.id]);

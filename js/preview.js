@@ -483,8 +483,12 @@ function runPreview(b){
     }
   }
 }
+/* Кадр всегда 1920×1080, раскладка от ширины не зависит: масштаб — сразу, вместе с рамкой (этап 11.12), остальное (первая раскладка, чёткость картинки) — после паузы */
 const previewRO = window.ResizeObserver ? new ResizeObserver(es => es.forEach(e => {
-  const b = unitById(e.target.dataset.id); if (b) schedulePreview(b);
+  const sl = e.target, w = sl.clientWidth, b = unitById(sl.dataset.id); if (!b) return;
+  if (w) sl.style.setProperty('--s', w / SL.W);
+  if (stageEl && stageEl.contains(sl)) paintParts();   // рамка выбранной части — в пикселях экрана
+  schedulePreview(b);
 })) : null;
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => {
   FM = null;

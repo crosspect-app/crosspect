@@ -173,7 +173,8 @@ def test_editing_text_keeps_everything_else(browser, base_url):
     exp["q1"]["text"] = "МысльЖ <i>важная</i>"
     exp["i1"]["name"] = "СвоёЖ название"
     exp["i2"]["name"] = "ДваЖ фото"
-    exp["v1"]["url"] = now["v1"]["url"]
+    assert now["v1"]["desc"] == was["v1"]["desc"][:7] + "Ж" + was["v1"]["desc"][7:]
+    exp["v1"]["desc"] = now["v1"]["desc"]
     exp["f1"]["name"] = "КартаЖ"
     exp["n1"]["text"] = "СветЖ\nпогромче"
     exp["m1"]["split"]["speech"][1] = "ГоворюДА на второй части<br><br>ещё"
@@ -290,7 +291,7 @@ def test_scripture_is_picked_on_the_sheet(browser, base_url):
     pg.keyboard.press("Enter")
     n = len(pg.evaluate("state.blocks"))
     pg.locator("#opts [data-add=scripture]").click()
-    assert len(pg.evaluate("state.blocks")) == n   # место ещё не выбрано — слайда нет
+    assert len(pg.evaluate("state.blocks")) == n + 1 and pg.evaluate("selId === state.blocks[1].id")   # слайд — сразу, ещё пустой (этап 11.12)
     pg.wait_for_function("document.querySelectorAll('.stp button').length > 10")
     keys(pg, "мк 4 3-4")
     pg.wait_for_function("((state.blocks[1].items || [])[0] || { verses:[] }).verses.filter(v => v.text).length === 2")
@@ -400,7 +401,7 @@ def test_both_tabs_see_each_other(browser, base_url):
     pg.evaluate(BIBLES)
     pg.evaluate("setView('text')")
     pg.wait_for_selector(".paper .rows")
-    pg.wait_for_timeout(200)   # подпись перевода уже взята из самого перевода
+    pg.evaluate("refreshLang('ru'); histReset()")   # подпись перевода — из самого перевода, не дожидаясь его загрузки
     start = pg.evaluate("canon({ meta:state.meta, b:state.blocks })")
     caret(pg, "t1", 0)
     pg.keyboard.type("Да! ")
@@ -565,7 +566,7 @@ def test_right_side_of_slide_rows(browser, base_url):
     pg.mouse.move(5, 5)
     rows = pg.evaluate(side)
     assert len(rows) == 16 and all(x for _, x in rows), rows
-    assert pg.locator(".ln .clip").count() == 0 and pg.locator(".ln[data-id=i1] .cmb svg").is_visible() and pg.locator(".ln[data-id=v1] .cmb svg").is_visible()   # файл добавляют на слайде рядом
+    assert pg.locator(".ln .clip").count() == 0 and pg.locator(".ln[data-id=i1] .cmb svg").is_visible() and pg.locator(".ln[data-id=v1] .cmb").count() == 0   # файл добавляют на слайде рядом
     pg.locator(".hd-act").click()
     pg.wait_for_function("ed.mode === 'view'")
     assert pg.locator(".paper .rm").count() == 0 and pg.locator(".ln[data-id=m1] .tr").is_visible()

@@ -34,8 +34,8 @@ def test_old_video_keeps_everything(browser, base_url):
     """Прежнее видео: название и время — в комментарии, «Текст к слайду» — в тексте предыдущего слайда, номера нет."""
     ctx, pg = opened(browser, base_url, BASE + [VIDEO, {"id": "qu", "type": "quote", "text": "Мысль", "first": "", "last": "", "speech": ""}])
     b = block(pg, "vi")
-    assert b["url"] == "https://youtu.be/abc"
-    for x in ("История", "1:30", "2:10", "без звука"):
+    assert b["url"] == ""   # этап 11.12: всё — в одном поле
+    for x in ("https://youtu.be/abc", "История", "1:30", "2:10", "без звука"):
         assert x in b["desc"]
     all_text = pg.evaluate("state.blocks.map(b => (b.speech || '') + ((b.split || {}).speech || []).join('')).join('|')")
     assert "Посмотрим" in all_text and "вместе" in all_text
@@ -58,8 +58,8 @@ def test_video_at_the_very_start(browser, base_url):
 
 @pytest.mark.parametrize("size", [{}, PHONE], ids=["web", "phone"])
 def test_comment_opens_and_is_saved(browser, base_url, size):
-    ctx, pg = opened(browser, base_url, BASE + [{"id": "im", "type": "image", "mode": "ask", "name": "Поле", "desc": "", "speech": ""}, dict(VIDEO, desc="", name="", **{"from": "", "to": ""}, speech="")], **size)
-    for id in ("im", "vi"):
+    ctx, pg = opened(browser, base_url, BASE + [{"id": i, "type": "image", "mode": "ask", "name": "Поле", "desc": "", "speech": ""} for i in ("im", "i2")], **size)
+    for id in ("im", "i2"):
         n = pg.locator(ln(id))
         assert n.locator(".cmb").count() == 1 and not n.locator("textarea").count()
         n.locator(".cmb").click()
@@ -70,7 +70,7 @@ def test_comment_opens_and_is_saved(browser, base_url, size):
     assert pg.locator(ln("im") + " .cmb.on, " + ln("im") + " .cmb[aria-expanded]").count() >= 1   # видно, что комментарий есть
     assert pg.evaluate("canUndo()")
     pg.evaluate("undo()")
-    assert block(pg, "vi")["desc"] != "Перед жатвой"
+    assert block(pg, "i2")["desc"] != "Перед жатвой"
     done(ctx, pg)
 
 

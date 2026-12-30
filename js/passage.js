@@ -3,14 +3,13 @@
 /* ========= Отрывок по слайдам (этап 10.4) =========
    Один блок «Место Писания» в данных, форма показывает его как несколько слайдов — «части отрывка».
    В блоке: split = { mode:'whole'|'verses'|'manual', per, breaks:[номер стиха, с которого начинается часть], speech:['', текст к части 2, …], starts:[…] }.
-   Перевод, книга, глава, стихи и правка текста стиха — общие, в самом блоке. У части — свой «Текст к слайду» (часть 1 — b.speech,
-   остальные — split.speech[k]) и своя отметка «доработать» (часть 1 — b.todo, остальные — PTODO, как отметки редактора, в документ не пишутся).
+   Перевод, книга, глава, стихи и правка текста стиха — общие, в самом блоке. У части — свой текст под слайдом (часть 1 — b.speech,
+   остальные — split.speech[k]).
    Часть в форме — «единица» (unit): копия блока со стихами только этой части, id части 1 = id блока, остальных — «id~k».
    Разрыв «Вручную» привязан к стиху после линии: стих сняли — линия у следующего выбранного; после или перед линией стихов нет — линии нет.
-   starts — начала частей при последней правке: по ним passageTidy переносит «Текст к слайду», когда части сдвинулись или пропали */
+   starts — начала частей при последней правке: по ним passageTidy переносит текст под слайдом, когда части сдвинулись или пропали */
 const SPLIT_MODES = ['whole', 'verses', 'manual'];
 const PART_SEP = '~';
-const PTODO = {};   // «доработать» у частей 2, 3…: id части → true
 
 function normSplit(sp){
   if (!sp || typeof sp !== 'object') return undefined;
@@ -63,23 +62,21 @@ const partRef = (it, sel) => refString(Object.assign({}, it, { sel }));
 /* «4:3–6» — какие стихи части на экране */
 function partVerses(it, sel){ return (it.chapter ? it.chapter + ':' : '') + formatSel(sel); }
 
-/* Данные части: блок со стихами только этой части, без split. Текст к слайду и «доработать» — свои */
+/* Данные части: блок со стихами только этой части, без split. Текст проповеди под частью — свой */
 function unitData(b, p){
   const it = splitItem(b), c = {};
-  Object.keys(b).forEach(k => { if (k !== 'split' && k !== 'items' && k !== 'speech' && k !== 'todo') c[k] = b[k]; });
+  Object.keys(b).forEach(k => { if (k !== 'split' && k !== 'items' && k !== 'speech') c[k] = b[k]; });
   c.id = partId(b, p.k);
   c.items = [Object.assign({}, it, { sel:p.sel, verses:p.verses, ref:partRef(it, p.sel) })];
   return c;
 }
 function partSpeech(b, k){ return k ? ((b.split && b.split.speech) || [])[k] || '' : b.speech || ''; }
-/* Дописать к «Тексту к слайду» последней части блока; возвращает место перед дописанным — { s, n }, как у заметки (textrows.js) */
+/* Дописать к тексту под слайдом последней части блока; возвращает место перед дописанным — { s, n }, как у заметки (textrows.js) */
 function tailSpeech(b, html){
   const k = partStarts(b).length - 1, was = partSpeech(b, k), all = joinSpeech(was, html);
   if (k){ const a = b.split.speech || (b.split.speech = []); while (a.length <= k) a.push(''); a[k] = all; } else b.speech = all;
   return { s:partId(b, k), n:txParas(was).length };
 }
-function partTodo(b, k){ return k ? !!PTODO[partId(b, k)] : !!b.todo; }
-function setPartTodo(b, k, v){ if (k) { if (v) PTODO[partId(b, k)] = true; else delete PTODO[partId(b, k)]; } else b.todo = !!v; }
 function partMeta(u, b, p){
   const it = splitItem(b);
   Object.defineProperties(u, {
@@ -88,18 +85,18 @@ function partMeta(u, b, p){
   });
   return u;
 }
-/* Единицы любого конспекта (для снимка оператору, отметок, сводок): обычные объекты, без связи с правкой */
+/* Единицы любого конспекта (для снимка оператору, сводок): обычные объекты, без связи с правкой */
 function allUnits(blocks){
   const out = [];
   (blocks || []).forEach(b => {
     const ps = b && passageParts(b);
     if (!ps){ out.push(b); return; }
-    ps.forEach(p => out.push(partMeta(Object.assign(unitData(b, p), { speech:partSpeech(b, p.k), todo:partTodo(b, p.k) }), b, p)));
+    ps.forEach(p => out.push(partMeta(Object.assign(unitData(b, p), { speech:partSpeech(b, p.k) }), b, p)));
   });
   return out;
 }
 
-/* Единицы открытого конспекта — живые: объект части тот же, пока тот же блок, а «Текст к слайду» и «доработать» пишутся в блок */
+/* Единицы открытого конспекта — живые: объект части тот же, пока тот же блок, а текст проповеди под ней пишется в блок */
 const UNITS = new Map();   // id части → { b, u }
 function liveUnit(b, p){
   const id = partId(b, p.k);
@@ -109,11 +106,10 @@ function liveUnit(b, p){
     Object.defineProperty(u, 'speech', { enumerable:true, configurable:true,
       get:() => partSpeech(b, p.k),
       set:v => { if (!p.k){ b.speech = v; return; } const sp = b.split || (b.split = normSplit({})); const a = sp.speech || (sp.speech = []); while (a.length <= p.k) a.push(''); a[p.k] = v; if (!a.some(Boolean)) delete sp.speech; } });
-    Object.defineProperty(u, 'todo', { enumerable:true, configurable:true, get:() => partTodo(b, p.k), set:v => setPartTodo(b, p.k, v) });
     e = { b, u }; UNITS.set(id, e);
   }
   const u = e.u, d = unitData(b, p);
-  Object.keys(u).forEach(k => { if (k !== 'speech' && k !== 'todo' && !(k in d)) delete u[k]; });
+  Object.keys(u).forEach(k => { if (k !== 'speech' && !(k in d)) delete u[k]; });
   Object.assign(u, d);
   return partMeta(u, b, p);
 }
@@ -138,9 +134,9 @@ function unitById(id){
 /* Подписи */
 const slidesWord = n => n + ' ' + plural(n, 'слайд', 'слайда', 'слайдов');
 const partPlate = P => 'Слайд ' + (P.k + 1) + ' из ' + P.n + ' · на экране ' + P.on;
-function passageLabel(b){ const it = splitItem(b), n = partStarts(b).length; return (it ? it.ref || refString(it) : '') + ' · отрывок · ' + slidesWord(n); }
+function passageLabel(b){ const it = splitItem(b), n = partStarts(b).length; return (it ? it.manual ? it.ref || refString(it) : olRef(it) : '') + ' · отрывок · ' + slidesWord(n); }
 
-/* После правки: начала частей, линии «Вручную» и «Текст к слайду» — в порядок.
+/* После правки: начала частей, линии «Вручную» и текст под слайдом — в порядок.
    Линия у снятого стиха переезжает к следующему, лишние исчезают; текст к пропавшей части дописывается к предыдущей */
 function passageTidy(b){
   const sp = b && b.type === 'scripture' && b.split; if (!sp) return;
@@ -165,9 +161,6 @@ function passageTidy(b){
   b.speech = next[0];
   const rest = next.slice(1);
   if (rest.some(Boolean)) sp.speech = [''].concat(rest); else delete sp.speech;
-  // «доработать» у частей 2, 3… — по началу части, как текст
-  const was = {}; old.forEach((s, i) => { if (i && PTODO[partId(b, i)]) was[s] = true; delete PTODO[partId(b, i)]; });
-  starts.forEach((s, j) => { if (j && was[s]) PTODO[partId(b, j)] = true; });
   sp.starts = starts;
 }
 function passageTidyAll(){ if (state) state.blocks.forEach(passageTidy); }

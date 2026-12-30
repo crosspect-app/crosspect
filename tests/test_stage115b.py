@@ -14,7 +14,7 @@ Q = {"type": "quote", "text": "Быть незваным и всё же прин
 SLIDES = [P, {"type": "scripture", "lang": "ru", "book": 41, "chapter": 4, "sel": [3, 4], "verses": [{"num": "3", "text": "вот, вышел сеятель"}, {"num": "4", "text": "и, когда сеял"}]}, P,
           {"type": "thesis", "text": "Бог сеет щедро,\nне выбирая почву"}, P, Q, {"type": "note", "text": "Музыка"}, P, {"type": "image", "text": "Поле"}, P, {"type": "video", "text": "", "url": "https://youtu.be/x"}, P,
           {"type": "free", "text": ""}, {"type": "splash"}]
-NAMES = ["Заставка Милосердие", "МК. 4_3-4", "Бог сеет щедро, не выбирая", "цитата Иван ПЕТРОВ", "Поле", "Картинка", "Заставка Милосердие"]   # подписи в ленте: видео не слайд, прежний «свободный» — картинка
+NAMES = ["Заставка", "Марка 4:3–4", "Бог сеет щедро, не выбирая почву", "Быть незваным и всё же принятым", "Поле", "Картинка", "Заставка"]   # подписи в ленте: видео не слайд, прежний «свободный» — картинка
 
 
 def book(n=3, **kw):
@@ -131,7 +131,7 @@ def test_switch_keeps_edits_and_panel(browser, base_url):
     pg.locator(".mine a", has_text="Конспект 12").click()   # облако записать не успело
     pg.wait_for_function("OL_EDITOR.doc() && OL_EDITOR.doc().title === 'Конспект 12'")
     pg.wait_for_function("document.querySelectorAll('.film .st').length === 2")
-    assert lines(pg) == ["Текст 12"] and texts(pg, FILM + ".st-name") == ["Заставка Конспект 12", "цитата Иван ПЕТРОВ"]
+    assert lines(pg) == ["Текст 12"] and texts(pg, FILM + ".st-name") == ["Заставка", "Быть незваным и всё же принятым"]
     mine(pg)
     assert texts(pg, ".mine .on b") == ["Конспект 12"]
     pg.keyboard.press("Escape")
@@ -264,8 +264,9 @@ def test_options_bar_and_date_stay_on_sheet(browser, base_url, size):
     add(pg, "scripture")
     pg.wait_for_selector(".stp button")
     assert inside(box(pg, ".box.op"))
-    assert pg.locator(".film .st").count() == 1   # место ещё не выбрано — слайда нет
+    assert pg.locator(".film .st").count() == 2   # пустой слайд — сразу (этап 11.12), передумали — исчезает
     pg.keyboard.press("Escape")
+    pg.wait_for_function("document.querySelectorAll('.film .st').length === 1")
     pg.locator(".dt").click()
     c, d = box(pg, ".cal"), box(pg, ".dt")
     assert c["y"] > d["y"] and abs(c["x"] - d["x"]) < 2
@@ -288,18 +289,18 @@ def test_quote_geometry_is_the_same(browser, base_url, size, theme):
     put(pg, 1, 0)
     pg.wait_for_timeout(300)
     was = pg.evaluate(GEO)
-    assert pg.evaluate("[...document.querySelectorAll('.au')].every(a => getComputedStyle(a).backgroundColor === 'rgba(0, 0, 0, 0)')")
+    assert pg.evaluate("[...document.querySelectorAll('.aus')].every(a => getComputedStyle(a).backgroundColor === 'rgba(0, 0, 0, 0)')")
     clear = "i => [...document.querySelectorAll('.ln.qu')[i].querySelectorAll('input')].map(n => getComputedStyle(n, '::placeholder').color)"
     for i, (f, s) in enumerate(who):
         for go in (lambda: put(pg, i + 2, 3), lambda: pg.locator("[data-f=first]").nth(i).click(), lambda: pg.locator("[data-f=last]").nth(i).click()):
             go()
             pg.wait_for_timeout(260)
             assert pg.evaluate(GEO) == was, (f, s)
-            assert pg.evaluate("[...document.querySelectorAll('.au')].map(a => getComputedStyle(a).backgroundColor !== 'rgba(0, 0, 0, 0)')") == [k == i for k in range(len(who)) for _ in range(2)]   # имя и подпись под ним
+            assert pg.evaluate("[...document.querySelectorAll('.aus')].map(a => getComputedStyle(a).backgroundColor !== 'rgba(0, 0, 0, 0)')") == [k == i for k in range(len(who))]   # имя и подпись — одна плашка
         neat(pg, tel)
     g = pg.evaluate("""() => [...document.querySelectorAll('.ln.qu')].map(l => { const x = l.querySelector('.x').getBoundingClientRect(), b = l.querySelector('.box').getBoundingClientRect(), i = [...l.querySelectorAll('input')].map(n => n.getBoundingClientRect());
       return { start:x.left - i[0].left, over:Math.max(i[0].right, i[1].right) - x.right, h:Math.min(i[0].height, i[1].height), row:i[0].top === i[1].top }; })""")
-    assert all(abs(q["start"] - 10) < 1 and q["over"] <= 1 and q["h"] >= (36 if tel else 32) for q in g), g
+    assert all(abs(q["start"] - 10) < 1 and q["over"] <= 1 and q["h"] >= (36 if tel else 26) for q in g), g
     assert g[0]["row"] and len({r[2][3] for r in was[:4]}) == 1   # высота с автором и без него одна
     done(ctx, pg)
 

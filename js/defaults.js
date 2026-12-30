@@ -116,7 +116,6 @@ const ICONS = {
   alignr:'<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>',
   reset:'<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/>',
   cover:'<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M8 10h8M9.5 13h5"/><path d="M6.5 16.5h11" opacity=".55"/>',
-  flag:'<path d="M5.5 21V4"/><path d="M5.5 4.5h11l-2.5 4 2.5 4h-11"/>',
   back:'<path d="m15 18-6-6 6-6"/>',
   next:'<path d="m9 18 6-6-6-6"/>',
   play:'<path d="M8 5.5v13l10.5-6.5z"/>',
@@ -139,7 +138,7 @@ const ICONS = {
 };
 
 /* Порядок здесь = порядок в окне «Что добавить?»: плитки парами (заставка — Писание, тезис — цитата, картинка — видео, заметка).
-   slide — слайд с номером; видео и заметка — не слайды: стоят между абзацами «Текста к слайду» */
+   slide — слайд с номером; видео и заметка — не слайды: стоят между абзацами текста под слайдом */
 const TYPES = {
   splash:    { label:'Заставка проповеди', icon:'cover', slide:true },
   scripture: { label:'Место Писания', icon:'book', slide:true },
@@ -153,6 +152,4 @@ const TYPES = {
 const PREVIEW = { splash:true, scripture:true, thesis:true, quote:true };
 /* Картинка, которой ещё нет: кнопка JPEG скачивает пустой слайд (рамка и фон, без текста) — основа для Canva */
 const BLANK_JPEG = { image:true };
-/* Сколько слов в минуту — для оценки времени по «Тексту к слайду» */
-const WORDS_PER_MIN = 130;
 

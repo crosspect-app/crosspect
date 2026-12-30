@@ -85,7 +85,6 @@ def test_upload_shrinks_to_webp_and_puts_it_on_slide(page, sermon, tmp_path):
     upload(page, png(tmp_path, 3200, 1600))
     b = blk(page)
     assert b["mode"] == "upload" and b["imageId"].startswith("p") and (b["imgW"], b["imgH"]) == (2560, 1280)
-    assert b["todo"] is False   # картинку загрузили — слайд готов
     stored = page.evaluate("""id => { const r = fakeCloud.db().slideImages[state.id][id]; return { w:r.w, h:r.h, bytes:atob(r.img).length, webp:atob(r.img).slice(8, 12) === 'WEBP', jpeg:atob(r.img).charCodeAt(0) === 0xFF }; }""", b["imageId"])
     assert (stored["webp"] if page.evaluate("pbCanWebp()") else stored["jpeg"]) and (stored["w"], stored["h"]) == (2560, 1280) and stored["bytes"] <= 900 * 1024
     page.wait_for_function("!!document.querySelector('.stage .sl-pic img[src]')")

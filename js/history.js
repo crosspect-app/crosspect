@@ -1,8 +1,8 @@
 'use strict';
 
 /* ========= Отмена и возврат (этап 7.2) =========
-   История — снимки содержимого проповеди (meta, settings, blocks) до каждой правки. Отметка «доработать» и статус
-   в историю не входят: это не правка содержимого (у восстановленных слайдов отметка берётся текущая).
+   История — снимки содержимого проповеди (meta, settings, blocks) до каждой правки. Статус в историю не входит:
+   это не правка содержимого.
    Набор текста в одном поле подряд (паузы меньше HIST_GROUP_MS) — один шаг.
    История живёт до конца правки: автосохранение её не стирает; «Готово», уход с проповеди и смена версии из облака — сбрасывают.
    Ctrl+Z внутри поля, где печатают, сначала отменяет набор в самом поле (как в браузере), потом — действия со слайдами.
@@ -15,7 +15,7 @@ function histStep(key, car){ hist.step = key || {}; hist.car = car; }
 function histQuiet(){ if (hist.cur && state && hist.id === state.id) hist.cur.snap = histSnap(); }
 function histSnap(s){
   s = s || state;
-  return JSON.stringify({ meta:s.meta, settings:s.settings, blocks:s.blocks.map(b => { const c = Object.assign({}, b); delete c.todo; delete c.done; return c; }) });
+  return JSON.stringify({ meta:s.meta, settings:s.settings, blocks:s.blocks.map(b => { const c = Object.assign({}, b); delete c.done; return c; }) });
 }
 /* Начать историю заново: открыли проповедь, начали или закончили правку, пришла версия из облака */
 function histReset(){
@@ -29,11 +29,11 @@ function histRecord(){
   if (hist.applying || !state) return;
   if (hist.id !== state.id || !hist.cur){ histReset(); return; }
   const snap = histSnap();
-  if (snap === hist.cur.snap) return;   // ничего в содержимом не поменялось (отметка, статус)
+  if (snap === hist.cur.snap) return;   // ничего в содержимом не поменялось (статус)
   const now = Date.now(), a = document.activeElement;   // набор на листе называет шаг сам (histStep); без имени — правка со стороны: лента, меню
   const typing = step !== undefined ? step : a && !a.closest('.paper') && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName)) ? a : null;
   const top = hist.undo[hist.undo.length - 1];
-  if (top && top.snap === snap && step === undefined){   // вернулись к прежнему (например, отменой набора в самом поле)
+  if (top && top.snap === snap && (step === undefined || /^ref\|/.test(String(hist.key)))){   // вернулись к прежнему: отменой набора в самом поле или передумали выбирать место Писания
     hist.cur = hist.undo.pop();
     hist.cur.sel = selId;
   } else if (typing && typing === hist.key && (now - hist.at < HIST_GROUP_MS || /^ref\|/.test(String(step))) && top){
@@ -52,11 +52,8 @@ function histRecord(){
 function histSel(id){ if (hist.cur && hist.id === state.id) hist.cur.sel = id; }
 
 function histApply(e){
-  const d = JSON.parse(e.snap), todo = {};
-  state.blocks.forEach(b => { todo[b.id] = b.todo; });
-  state.meta = d.meta; state.settings = d.settings;
-  state.blocks = d.blocks.map(b => { if (TYPES[b.type] && TYPES[b.type].slide) b.todo = b.id in todo ? !!todo[b.id] : !cloudOn() && !!b.todo; return b; });
-  if (cloudOn()) applyFlags(state);   // отметки редактора — поверх, как при открытии
+  const d = JSON.parse(e.snap);
+  state.meta = d.meta; state.settings = d.settings; state.blocks = d.blocks;
   selId = state.blocks.some(b => b.id === srcId(e.sel)) ? e.sel : (state.blocks[0] ? state.blocks[0].id : null);
   hist.applying = true;
   try { change(); } finally { hist.applying = false; }

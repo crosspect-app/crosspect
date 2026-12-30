@@ -52,7 +52,7 @@ function verWhen(ms){
 }
 function verSlides(v){ const n = (v.blocks || []).filter(b => b && b.type !== 'note' && b.type !== 'splash').length; return n + ' ' + plural(n, 'слайд', 'слайда', 'слайдов'); }
 /* Содержимое копии совпадает с тем, что сейчас на экране */
-const verStrip = b => { const c = Object.assign({}, b); delete c.todo; delete c.done; return c; };
+const verStrip = b => { const c = Object.assign({}, b); delete c.done; return c; };
 const verNow = v => normalize({ id:state.id, v:v.v, meta:v.meta, settings:v.settings, blocks:v.blocks });   // копия прежней модели — как если бы её открыли
 const verSame = v => (n => canon({ meta:n.meta, settings:n.settings, blocks:n.blocks.map(verStrip) }))(verNow(v)) === canon({ meta:state.meta, settings:state.settings, blocks:state.blocks.map(verStrip) });
 
@@ -127,7 +127,7 @@ function verSlide(b, n){
 }
 
 
-/* Копия текстом: название, дата и автор, слайды по порядку и «Текст к слайду» */
+/* Копия текстом: название, дата и автор, слайды по порядку и текст под слайдом */
 function verPreview(v){
   const s = verNow(v);
   const m = s.meta, out = h('div', { class:'ver-doc' },
@@ -138,6 +138,7 @@ function verPreview(v){
   s.blocks.forEach(b => {
     const T = TYPES[b.type]; if (!T) return;
     if (b.type === 'note'){ if ((b.text || '').trim()) out.append(h('div', { class:'ver-note-op' }, h('b', { text:'Оператору: ' }), b.text.trim())); return; }
+    if (b.type === 'video'){ if ((b.desc || '').trim()) out.append(h('div', { class:'ver-note-op' }, h('b', { text:'Видео: ' }), h('span', { html:linkHTML(b.desc.trim()) }))); return; }   // не слайд, без номера
     const k = b.type === 'splash' ? (sp || (sp = ++n)) : ++n;
     const card = h('div', { class:'ver-slide' }, h('div', { class:'ver-cap', text:k + ' · ' + T.label }));
     if (b.type === 'splash') card.append(h('div', { class:'vs-name', text:m.title || 'Без названия' }));
@@ -150,14 +151,12 @@ function verPreview(v){
   return out;
 }
 
-/* Вернуть копию: как обычная правка (в отмену и в облако с автосохранением). Отметки «доработать» — текущие */
+/* Вернуть копию: как обычная правка (в отмену и в облако с автосохранением) */
 function restoreVersion(v){
   if (!editing()){ roHint(); return; }
-  const src = verNow(v), todo = {};
-  state.blocks.forEach(b => { todo[b.id] = b.todo; });
+  const src = verNow(v);
   state.meta = src.meta; state.settings = src.settings;
-  state.blocks = src.blocks.map(b => { if (TYPES[b.type] && TYPES[b.type].slide) b.todo = !!todo[b.id]; return b; });
-  applyFlags(state);
+  state.blocks = src.blocks;
   if (!state.blocks.some(b => b.id === srcId(selId))) selId = state.blocks[0] ? state.blocks[0].id : null;
   change();
   closeSettings();

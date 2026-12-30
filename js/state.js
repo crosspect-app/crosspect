@@ -12,7 +12,7 @@ function readDraft(id){
   try { const d = JSON.parse(LS.get('swp-sermon:' + key) || 'null'); return d && Array.isArray(d.blocks) ? d : null; } catch(e){ return null; }
 }
 /* Черновик в браузере. draftBy — чей: за одним компьютером входят разные люди */
-const putDraft = s => LS.set('swp-sermon:' + s.id, JSON.stringify(Object.assign({}, s, { draftBy:myEmail() })));
+const putDraft = s => LS.set('swp-sermon:' + s.id, JSON.stringify(Object.assign({}, txStored(s), { draftBy:myEmail() })));
 const draftMine = d => !d.draftBy || d.draftBy === myEmail();
 function persistDraft(){
   clearTimeout(draftTimer); draftTimer = null;
@@ -23,7 +23,7 @@ function persistDraft(){
 }
 function change(){
   if (roBlock()) return;   // только просмотр: правка отменяется, подсказка про «Редактировать»
-  passageTidyAll();   // части отрывка: линии и «Текст к слайду» после правки стихов (passage.js)
+  passageTidyAll();   // части отрывка: линии и текст под слайдом после правки стихов (passage.js)
   state.updatedAt = Math.max(Date.now(), state.updatedAt + 1);   // только вперёд: иначе при отстающих часах правка выглядела бы сохранённой
   histRecord();   // отмена и возврат (history.js): запомнить, как было до правки
   if (!draftTimer) draftTimer = setTimeout(persistDraft, 250);   // не «после паузы», а раз в 0,25 с: при наборе без остановки черновик тоже свежий
@@ -69,7 +69,7 @@ function blockSummary(b){
     case 'splash': t = state.meta.title ? 'Заставка «' + state.meta.title + '»' : 'Заставка'; break;
     case 'quote':  t = plain(b.text).trim() ? '«' + plain(b.text).trim() + '»' + (quoteAuthor(b) ? ' — ' + quoteAuthor(b) : '') : ''; break;
     case 'image':  { const n = picCount(b); t = b.mode === 'upload' ? (n > 1 ? 'Картинок: ' + n : n ? 'Картинка загружена' : picOn(b) ? 'Текст на слайде' : '') : b.desc || ''; break; }
-    case 'video':  t = b.url || b.desc || ''; break;
+    case 'video':  t = b.desc || ''; break;
     case 'note':   t = b.text; break;
   }
   t = String(t || '').replace(/\s+/g, ' ').trim();

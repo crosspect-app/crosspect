@@ -256,10 +256,6 @@ def test_undo_redo_slide_actions(browser, base_url):
     undo_b.click()
     assert order(page) == ["b1", "b2", "b3"]
     redo_b.click()
-    # «доработать» в отмену не входит
-    n = page.evaluate("hist.undo.length")
-    page.evaluate("toggleTodo(state.blocks[0])")
-    assert page.evaluate("hist.undo.length") == n
     # «Готово» закрывает правку — история сбрасывается
     page.get_by_role("button", name="Сохранить", exact=True).click()
     page.wait_for_function("ed.mode === 'view'")

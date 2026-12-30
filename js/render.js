@@ -78,8 +78,6 @@ function refreshSplashAll(){
   }
 }
 
-/* Отметка «доработать» (toggleTodo) — в editor.js */
-
 /* поля */
 function field(label, control){ return h('label', { class:'field' }, h('span', { class:'lbl', text:label }), control); }
 function grow(t){ t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
@@ -176,15 +174,14 @@ function moveTo(b, at, o){
 }
 function duplicate(b){
   const c = JSON.parse(JSON.stringify(b)); c.id = uid();
-  const had = TYPES[b.type].slide && unitsOf(b).some(u => plain(u.speech).trim());
-  if (TYPES[b.type].slide) c.speech = '';   // текст к слайду не копируется: иначе он окажется в проповеди дважды
+  if (TYPES[b.type].slide) c.speech = '';   // текст проповеди под слайдом не копируется: иначе он окажется в ней дважды
   if (c.split) delete c.split.speech;   // у отрывка — и тексты к его частям
   state.blocks.splice(state.blocks.indexOf(b) + 1, 0, c);
   selId = c.id;
   motionFilm(() => { change(); renderMain(); }, { add:c.id, hl:c.id, done:() => flash(c.id, b.id) });   // копия вырастает под исходным и ~1 с светится жёлтой рамкой; видны обе
-  toast(had ? 'Слайд скопирован без текста к нему' : TYPES[b.type].slide ? 'Слайд скопирован' : 'Заметка скопирована');
+  toast(TYPES[b.type].slide ? 'Слайд скопирован' : 'Заметка скопирована');
 }
-/* Удаление слайда: его «Текст к слайду» не пропадает, а переходит к слайду перед ним; у первого — остаётся в начале конспекта (leadText) */
+/* Удаление слайда: текст проповеди под ним не пропадает, а переходит к слайду перед ним; у первого — остаётся в начале конспекта (leadText) */
 function removeBlock(b){
   const i = state.blocks.indexOf(b);
   let heir = null, heirOld = '', lead = null;
@@ -198,7 +195,7 @@ function removeBlock(b){
   state.blocks.splice(i, 1);
   { const nb = state.blocks[Math.min(i, state.blocks.length - 1)]; selId = nb ? nb.id : null; }   // выбран следующий слайд (удалили последний — предыдущий)
   motionFilm(() => { change(); renderMain(); }, { remove:b.id, done:() => { if (inSlides()) filmReveal(selId); } });   // миниатюра гаснет и схлопывается, остальные подъезжают; выбранный (следующий) — на виду
-  const msg = heir ? 'Слайд удалён, текст к нему перенесён к слайду ' + slideNums()[heir.id] : TYPES[b.type].slide ? 'Слайд удалён' : 'Заметка удалена';
+  const msg = TYPES[b.type].slide ? 'Слайд удалён' : 'Заметка удалена';
   toast(msg, 'Вернуть', () => {
     if (heir) heir.speech = heirOld;
     if (lead !== null){ if (lead) state.settings.lead = lead; else delete state.settings.lead; }
@@ -227,7 +224,7 @@ function slideText(b){
     case 'thesis':     return plain(b.text).trim();
     case 'quote':      return '«' + plain(b.text).trim() + '»' + (quoteAuthor(b) || b.caption ? '\n— ' + [quoteAuthor(b), b.caption].filter(Boolean).join(', ') : '');
     case 'splash':     return state.meta.title || '';
-    case 'video':      return [b.url, b.desc].filter(Boolean).join('\n');
+    case 'video':      return b.desc || '';
     default:           return b.desc || '';
   }
 }

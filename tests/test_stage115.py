@@ -200,7 +200,7 @@ def test_other_slides_have_even_text_too(browser, base_url, size):
     video, note, thesis, quote, image = got   # у цитаты слева полоса: текст правее на 16 px
     assert all(g[2] for g in got), got
     assert thesis == [note[0] + 30, note[1] - 30, True]   # слева значок (этап 11.6)
-    assert video == [note[0] + 30, note[1] - 75, True]   # и справа «Комментарий» (этап 11.10)
+    assert video == [note[0] + 30, note[1] - 30, True]   # одно поле, «Комментария» нет (этап 11.12)
     assert image == [note[0] + 30, note[1] - 120, True]   # «Комментарий» и скрепка
     assert quote == [note[0] + 16, note[1] - 16, True]
     done(ctx, pg)

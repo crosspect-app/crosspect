@@ -38,8 +38,8 @@ function newLineItem(){ return { kind:'line' }; }
 function newThesisPart(){ return { kind:'text', html:'', align:'center', scale:100, frame:false }; }
 /* Текст всех частей тезиса одной строкой с переносами — для названия, счётчика, просмотра и PDF */
 function syncThesisText(b){ b.text = b.parts.filter(p => p.kind === 'text' && plain(p.html).trim()).map(p => p.html).join('<br>'); }
-/* У каждого слайда есть «Текст к слайду» (speech, HTML): что проповедник говорит, пока слайд на экране.
-   todo — отметка «доработать» для того, кто готовит слайды; ставит только редактор, сама не появляется */
+/* speech (HTML) у каждого слайда — текст проповеди под ним на листе: что проповедник говорит, пока слайд на экране.
+   todo — отметка «доработать» до этапа 11.12: в прежних конспектах может встретиться, normalize её убирает */
 /* Ширина области текста у цитаты «слева / справа», % ширины слайда (этап 9.5): 30–80, по умолчанию 50 */
 const HALF_W = { min:30, max:80, step:5, dflt:50 };
 function clampHalfW(v){ v = v == null || v === '' ? NaN : Math.round(+v); return isFinite(v) ? Math.min(HALF_W.max, Math.max(HALF_W.min, v)) : HALF_W.dflt; }
@@ -120,15 +120,15 @@ function fmtDur(sec){
 
 function newBlock(type){
   const id = uid(), T = TYPES[type];
-  const slide = T && T.slide ? { speech:'', todo:false } : {};
+  const slide = T && T.slide ? { speech:'' } : {};
   switch (type){
     case 'splash':     return Object.assign({ id, type }, slide);   // настройки заставки (размер, «своя», нижняя строка) — общие на проповедь, в state.settings
     case 'scripture':  return Object.assign({ id, type, items:[newScripture()] }, slide);   // вид стихов — общий для всех слайдов (настройки слайдов, verses)
     case 'thesis':     return Object.assign({ id, type, name:'', nameAuto:true, text:'', valign:'center', scale:100, parts:[newThesisPart()] }, slide);
     case 'quote':      return Object.assign({ id, type, text:'', first:'', last:'', caption:'', photo:null, scale:100, half:'full', halfW:50, frame:false, textBox:null }, slide);   // frame — обводка текста пунктиром (этап 9.5)   // half: «Во всю ширину» / текст слева / текст справа (этап 9.3); halfW — ширина области текста при «слева / справа», % слайда (этап 9.5)
     case 'image':      return Object.assign({ id, type, name:'', mode:'ask', desc:'' }, slide);   // этап 10.9.2: «Попросить редактора»
-    case 'video':      return { id, type, name:'Видео', mode:'ask', url:'', from:'', to:'', desc:'' };   // этап 11.10: не слайд — ссылка (url) и комментарий (desc); at — место внутри «Текста к слайду», как у заметки. name, from, to — для прежних версий формы
-    case 'note':       return { id, type, text:'' };   // at — место внутри «Текста к слайду» (textrows.js)
+    case 'video':      return { id, type, name:'Видео', mode:'ask', url:'', from:'', to:'', desc:'' };   // не слайд: описание вместе со ссылками — desc (этап 11.12); at — место внутри текста под слайдом, как у заметки. name, mode, url, from, to — для прежних версий формы
+    case 'note':       return { id, type, text:'' };   // at — место внутри текста под слайдом (textrows.js)
   }
 }
 /* Автор цитаты (этап 10.5): «Имя Фамилия» из двух полей — для названия слайда, «Текста», PDF, оператора и счёта символов */
@@ -300,7 +300,7 @@ const setLook = (o, l) => { l = normLook(l); if (l) o.look = l; else delete o.lo
 const joinSpeech = (a, b) => a && b ? a + '<br><br>' + b : (a || b || '');
 const oneOf = (v, list, d) => list.includes(v) ? v : d;
 /* Любой файл проповеди (старые версии тоже) → нынешняя модель.
-   Версия 1: текст проповеди лежал отдельными блоками «Текст проповеди» между слайдами. Теперь он — «Текст к слайду»:
+   Версия 1: текст проповеди лежал отдельными блоками «Текст проповеди» между слайдами. Теперь он — текст под слайдом:
    кусок текста переходит к слайду перед ним; если перед ним слайда нет или в блоке стояла галочка «Здесь вывести заставку» —
    на этом месте появляется слайд-заставка с этим текстом. */
 function normalize(d){
@@ -357,11 +357,9 @@ function normalize(d){
     if (!nb.id) nb.id = uid();
     nb.collapsed = !!b.collapsed;
     delete nb.done;   // отметки «готово» у слайдов больше нет (этап 7)
-    if (T.slide){
-      nb.speech = sanitize(b.speech);
-      nb.todo = !!b.todo;   // с 25 декабря 2026 форма сама отметку не ставит
-    } else { delete nb.speech; delete nb.todo; }
-    if (!T.slide && nb.at){   // где заметка стоит внутри «Текста к слайду» (этап 11.6, textrows.js): { s: слайд или часть отрывка перед ней, n: после какого абзаца }
+    delete nb.todo;   // «доработать» убрали (этап 11.12)
+    if (T.slide) nb.speech = sanitize(b.speech); else delete nb.speech;
+    if (!T.slide && nb.at){   // где заметка стоит внутри текста под слайдом (этап 11.6, textrows.js): { s: слайд или часть отрывка перед ней, n: после какого абзаца }
       if (typeof nb.at.s === 'string' && Number.isInteger(nb.at.n) && nb.at.n >= 0) nb.at = { s:nb.at.s, n:nb.at.n }; else delete nb.at;
     }
     if (b.type === 'scripture'){
@@ -423,13 +421,15 @@ function normalize(d){
         if (v && (b.mode === 'send' ? sec !== 0 : sec == null) && !/^(до\s+)?кон(ца|ец)\.?$/i.test(v)) add.push(label + v + '.');
       });
       if (add.length) nb.desc = add.concat(String(b.desc || '').trim() || []).join(' ');
-      // этап 11.10: видео — не слайд. Своё название и время показа переходят в комментарий, «Текст к слайду» — к слайду перед ним
+      // этап 11.10: видео — не слайд. Своё название и время показа переходят в комментарий, текст под слайдом — к слайду перед ним
       const d = String(nb.desc || '').trim(), own = cleanName(nb.name), more = [];
       if (own && own !== T.label && own !== autoName(textToHTML(d)) && !d.includes(own)) more.push(own);
       if (d) more.push(d);
       if (nb.from || nb.to) more.push('Показать: ' + (nb.from || '0:00') + '–' + (nb.to || 'до конца'));
       nb.desc = more.join('\n'); nb.name = T.label; nb.from = nb.to = '';
-      nb.url = nb.mode === 'link' ? String(b.url || '').trim() : ''; if (!nb.url) nb.mode = 'ask';
+      const url = nb.mode === 'link' ? String(b.url || '').trim() : '';   // этап 11.12: ссылка — в том же поле, что и описание
+      if (url && !nb.desc.includes(url)) nb.desc = [url, nb.desc].filter(Boolean).join('\n');
+      nb.url = ''; nb.mode = 'ask';
       const said = sanitize(b.speech);
       if (said && cur) nb.at = tailSpeech(cur, said);
       else if (said){ s.blocks.push(nb); cur = newBlock('splash'); cur.speech = said; s.blocks.push(cur); return; }
@@ -442,13 +442,18 @@ function normalize(d){
   });
   return s;
 }
-/* «Текст к слайду»: слова и время */
-const WORD_RE = /[0-9A-Za-zА-Яа-яЁёІіЇїЄєҐґÀ-ɏͰ-Ͽἀ-῿֐-׿]+/g;
-const wordCount = html => (plain(html || '').match(WORD_RE) || []).length;
-function speechInfo(words){
-  if (!words) return '';
-  const m = words / WORDS_PER_MIN;
-  return words + ' ' + plural(words, 'слово', 'слова', 'слов') + ' · ' + (m < 0.75 ? 'меньше минуты' : '≈ ' + Math.max(1, Math.round(m)) + ' мин');
+/* Ссылки внутри текста (описание видео): на листе, у оператора, в PDF. Знаки препинания после ссылки в неё не входят */
+const LINK_RE = /(?:https?:\/\/|www\.)[^\s<>"«»]+/gi;
+function linkHTML(t){
+  t = String(t || '');
+  let out = '', at = 0;
+  for (const m of t.matchAll(LINK_RE)){
+    let u = m[0].replace(/[.,;:!?…'’”]+$/, ''); if (u.endsWith(')') && !u.includes('(')) u = u.slice(0, -1).replace(/[.,;:!?…]+$/, '');
+    if (!/^(https?:\/\/|www\.)./i.test(u)) continue;
+    out += esc(t.slice(at, m.index)) + '<a class="vl" target="_blank" rel="noopener" href="' + esc(/^http/i.test(u) ? u : 'https://' + u) + '">' + esc(u) + '</a>';
+    at = m.index + u.length;
+  }
+  return out + esc(t.slice(at));
 }
 
 /* ========= Общие настройки слайдов (пространства) =========

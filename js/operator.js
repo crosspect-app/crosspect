@@ -26,7 +26,7 @@ function opSnapshot(s){
   allUnits((s.blocks || []).filter(Boolean)).forEach(b => {   // части отрывка — отдельные слайды (этап 10.4)
     if (!b || !TYPES[b.type]) return;
     if (b.type === 'note'){ const t = String(b.text || '').trim(); if (t) blocks.push({ t:'note', text:t }); return; }
-    if (b.type === 'video'){ const url = String(b.url || '').trim(), text = String(b.desc || '').trim(); if (url || text) blocks.push({ t:'video', url, text }); return; }   // не слайд, без номера (этап 11.10)
+    if (b.type === 'video'){ const text = String(b.desc || '').trim(); if (text) blocks.push({ t:'video', text }); return; }   // не слайд, без номера (этап 11.10)
     const o = { t:b.type, n:++n };
     switch (b.type){
       case 'scripture':
@@ -364,9 +364,8 @@ function opBlock(b){
     return t ? h('div', { class:'opv-note' }, h('div', { class:'opv-note-tag', text:'⚠ Оператору' }), h('div', { class:'opv-note-body', text:t })) : null;
   }
   if (b.t === 'video' && !b.n){
-    const url = String(b.url || ''), web = /^https?:\/\/\S+$/.test(url);
-    return h('div', { class:'opv-video' }, h('div', { class:'opv-play', text:'▶ Видео' }),
-      url ? web ? h('a', { class:'opv-url', href:url, target:'_blank', rel:'noopener', text:url }) : h('div', { class:'opv-url', text:url }) : null, b.text ? h('div', { class:'opv-vcm', text:String(b.text) }) : null);
+    const t = [b.url, b.text].map(x => String(x || '').trim()).filter(Boolean).join('\n');   // url отдельно — снимки до 11.12
+    return h('div', { class:'opv-video' }, h('div', { class:'opv-play', text:'▶ Видео' }), t ? h('div', { class:'opv-vcm', html:linkHTML(t) }) : null);
   }
   const T = TYPES[b.t] || (b.t === 'free' ? TYPES.image : null);   // free, видео с номером — снимки до 11.10
   if (!T) return null;

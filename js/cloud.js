@@ -247,14 +247,14 @@ function conflictSheet(remote){
 }
 function takeRemote(remote){
   ed.conflict = null;
-  state = applyFlags(normalize(remote)); state.savedAt = state.updatedAt; selId = null;
+  state = normalize(remote); state.savedAt = state.updatedAt; selId = null;
   if (!ed.myAt) beginCloud(remote);   // замка у нас нет — дальше просмотр; если есть, правка продолжается с облачной версии
   histReset();
   persistDraft(); renderAll(); toast('Открыта версия из облака');
 }
 /* Копия получает новый номер и уходит в облако как отдельная проповедь: черновик того, кто копирует (этап 9.7 — «Сделать копию»
    у всех, кто видит конспект). keep — оригинал сохраняется как обычно (меню «⋯»); без него — оригинал не сохраняется,
-   его несохранённые правки уходят только в копию (окно «Конспект уже изменили»). Отметок «доработать» у копии нет */
+   его несохранённые правки уходят только в копию (окно «Конспект уже изменили») */
 function copyOf(src, space){
   const c = JSON.parse(JSON.stringify(src));
   c.id = uid();
@@ -263,7 +263,6 @@ function copyOf(src, space){
   if (c.settings) delete c.settings.outline;   // копия — уже не тот конспект, который перенесли (moveoutlines.js)
   c.cloudSpace = space;
   c.savedAt = 0; c.updatedAt = Date.now();
-  c.blocks.forEach(b => { if (TYPES[b.type] && TYPES[b.type].slide) b.todo = false; });
   return c;
 }
 function saveAsCopy(o){
@@ -313,7 +312,7 @@ async function openCloudSermon(id, local, seq){
   let remote = null, failed = false;
   try { remote = await cloud.api.get(cloud.space, id); } catch(e){ failed = !/permission-denied/.test((e && e.code) || ''); }
   if (remote && remote.deletedAt) return { missing:true, trashed:true };   // в корзине (этап 9.1): не открывается, пока не вернут
-  if (remote) await loadFlags(id);   // отметки «доработать» (с этапа 9.7 их видит и автор)   // «нет прав» — это «нет такой для вас», а не обрыв связи
+  // «нет прав» — это «нет такой для вас», а не обрыв связи
   if (remote || (failed && local)) await adoptDead(id, remote ? remote.lock : undefined);   // правку начала вкладка, которой уже нет (lock.js)
   if (seq !== routeSeq) return null;   // пока грузили, человек ушёл на другой экран
   const unsaved = local && isUnsaved(local);
@@ -326,7 +325,7 @@ async function openCloudSermon(id, local, seq){
     else { pick = remote; const c = await rescueCopy(normalize(local)); note = 'Ваши правки — в копии «' + c.title + '»'; if (seq !== routeSeq) return null; }
   } else if (local){ pick = local; if (failed) note = 'Нет связи с облаком: открыта копия из браузера'; }
   if (!pick) return { missing:true, failed };
-  const s = applyFlags(normalize(pick));
+  const s = normalize(pick);
   if (pick === remote) s.savedAt = s.updatedAt;
   return { state:s, note, remote, local:pick === local, offline:failed };
 }

@@ -24,7 +24,7 @@
 const OL_EDITOR = (() => {
   const TOUCH = matchMedia('(pointer:coarse)').matches;
   const CLS = { splash:'sp', scripture:'sc', thesis:'th', quote:'qu', image:'im', video:'vi', note:'nt' };
-  const PH = { text:'', thesis:'Тезис', quote:'Цитата', image:'Название', video:'Ссылка на видео', note:'Заметка оператору' };
+  const PH = { text:'', thesis:'Тезис', quote:'Цитата', image:'Название', video:'Опишите видео и/или вставьте ссылку', note:'Заметка оператору' };
   const ADD = ['splash', 'scripture', 'thesis', 'quote', 'image', 'video', 'note'], SOFT = ['scripture', 'thesis', 'quote', 'note'];
   const ICO = { splash:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 12h8"/>', scripture:'<path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14"/>',
     thesis:'<path d="M9 17.5h6M10 21h4"/><path d="M9 17.5c0-2.3-3.2-3.6-3.2-7.5a6.2 6.2 0 0 1 12.4 0c0 3.9-3.2 5.2-3.2 7.5"/>', quote:'<path d="M10 7c-3 1-5 3-5 7v3h5v-5H7M20 7c-3 1-5 3-5 7v3h5v-5h-3"/>',
@@ -32,7 +32,7 @@ const OL_EDITOR = (() => {
     note:'<path d="M12 3.8 21 19.5H3z"/><path d="M12 10v4.5"/><path d="M12 17.3v.2"/>' };
   const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H10l-5 4z"/></svg>';
   const CLIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="p" d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/><circle class="r" cx="12" cy="12" r="8"/></svg>';
-  const N = ' contenteditable="false"', isUrl = s => /^\s*https?:\/\/\S+\s*$/.test(s);
+  const N = ' contenteditable="false"';
   const isTxt = r => !!r && r.type in PH && r.cx === undefined, isle = r => !isTxt(r), more = r => !!(r.imageId || r.file || r.note || r.first || r.last || r.caption);
 
   const TIC = { thesis:1, image:1, video:1 };   // вид слайда — значком перед текстом; у остальных он понятен и так
@@ -42,7 +42,7 @@ const OL_EDITOR = (() => {
   let W, D, T, R, O, F, FILE, ctx = null, mine = false, o = null, cur = null, saved = null, car = null, off = null, armed = null, pend = null, shift = false, comp = false, later = null, inUndo = false;
   let hot = null, over = null, marked = null;
   let hist = [], redoS = [], grp = null, hi = -1, down = null;
-  const busyPic = new Set(), badPic = new Set(), noteOn = new Set();   // noteOn — у каких картинок и видео открыт «Комментарий»
+  const busyPic = new Set(), badPic = new Set(), noteOn = new Set();   // noteOn — у каких картинок открыт «Комментарий»
 
   /* ----- Модель ----- */
   const rows = () => o.rows, at = id => o.rows.findIndex(r => r.id === id);
@@ -167,7 +167,7 @@ const OL_EDITOR = (() => {
 
   /* ----- Отрисовка: меняются только те строки, которые изменились ----- */
   const txt = s => esc(s) + (!s || s.endsWith('\n') ? '<br>' : '');
-  const rtxt = r => r.m ? richHTML(r.text, r.m, '\n') + (r.text.endsWith('\n') ? '<br>' : '') : txt(r.text);
+  const rtxt = r => r.m ? richHTML(r.text, r.m, '\n') + (r.text.endsWith('\n') ? '<br>' : '') : r.type === 'video' ? linkHTML(r.text) + (!r.text || r.text.endsWith('\n') ? '<br>' : '') : txt(r.text);
   const X = r => '<div class="x' + (r.text ? '' : ' e') + '" data-ph="' + PH[r.type] + '">' + rtxt(r) + '</div>';
   /* Автор цитаты: ширину поля держит невидимая копия текста (data-v → ::after), поэтому вид в цитате и вне её совпадает до пикселя */
   const nmCls = (f, v) => 'nm ' + (f === 'first' ? 'f' : f === 'last' ? 'l' : 'c') + (v ? '' : ' e');
@@ -176,7 +176,7 @@ const OL_EDITOR = (() => {
   const RS = '<button type="button" class="mini rs" data-reset hidden aria-label="Сбросить правки"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg><span>Сбросить правки</span></button>';
   const GAP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 8V3M9.500 5.500 12 3l2.500 2.500M12 16v5M9.500 18.500 12 21l2.500-2.500"/></svg>';
   const Y = (r, i, gap) => { const v = r.verses[i];
-    return '<p class="vy"><i>' + esc(v.num) + '</i><span class="y' + (v.text ? '' : ' e') + '"' + (v.mg ? ' data-ph="Стих объединён с\u00a0соседним"' : '') + (mine ? ' contenteditable="true" role="textbox" data-y="' + i + '" aria-label="Стих ' + esc(v.num) + '"' : '') + '>' + rtxt(v) + '</span>'
+    return '<p class="vy"><i class="n">' + esc(v.num) + '</i><span class="y' + (v.text ? '' : ' e') + '"' + (v.mg ? ' data-ph="Стих объединён с\u00a0соседним"' : '') + (mine ? ' contenteditable="true" role="textbox" data-y="' + i + '" aria-label="Стих ' + esc(v.num) + '"' : '') + '>' + rtxt(v) + '</span>'
       + (gap ? '<button type="button" class="gap" data-gap="' + (i + 1) + '" aria-label="Разделить здесь">' + GAP + '</button>' : '') + '</p>'; };
   function VY(r){
     if (!ctx.cut || !r.verses.length || !r.sel.length) return bar.VT(r);
@@ -206,7 +206,7 @@ const OL_EDITOR = (() => {
   const mf = (f, label, ph, v, w) => '<input data-mf="' + f + '" aria-label="' + label + '" placeholder="' + ph + '" autocomplete="off"' + (w ? ' class="' + w + '"' : '') + ' maxlength="80" value="' + esc(v) + '">';
   const MAN = p => mine ? mf('book', 'Книга', 'Книга', p.book) + mf('chapter', 'Глава', 'Глава', p.chapter, 'n') + mf('vs', 'Стихи', 'Стихи', p.vs, 'n vs') + '<button type="button" class="mini tr" data-tr aria-label="Перевод: Свой">Свой</button>'
     : '<span class="rt">' + esc(manualRef({ mBook:p.book, mChapter:p.chapter, mVerses:p.vs }) || 'Место не\u00a0указано') + '</span>';
-  const MY = (r, i) => { const v = r.verses[i]; return '<p class="vy my">' + (mine ? '<input class="vn" data-vn="' + i + '" aria-label="Номер стиха" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="№" value="' + esc(v.num) + '">' : '<i>' + esc(v.num) + '</i>')
+  const MY = (r, i) => { const v = r.verses[i]; return '<p class="vy my">' + (mine ? '<input class="vn" data-vn="' + i + '" aria-label="Номер стиха" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="№" value="' + esc(v.num) + '">' : '<i class="n">' + esc(v.num) + '</i>')
     + '<span class="y' + (v.text ? '' : ' e') + '" data-ph="Текст стиха"' + (mine ? ' contenteditable="true" role="textbox" data-y="' + i + '" aria-label="Стих ' + esc(v.num) + '"' : '') + '>' + rtxt(v) + '</span></p>'; };
   /* Шапка места: название и перевод */
   function header(r, rs){
@@ -229,14 +229,13 @@ const OL_EDITOR = (() => {
       a = header(r, ctx.cut ? RS : '');
       b = '<div class="v"' + LA(r.lang) + '>' + VY(r) + '</div>';
     }
-    else if (r.type === 'video' && !mine && isUrl(r.text)) a = '<a class="x vl" target="_blank" rel="noopener" href="' + esc(r.text.trim()) + '">' + esc(r.text.trim()) + '</a>';
     else if (isTxt(r)) a = X(r);
     else a = '<span class="fix">' + esc(r.text || name) + '</span>';   // вид строки из новой версии: показать, что есть, и не трогать
     if (TIC[r.type]) a = '<svg class="tic" viewBox="0 0 24 24" role="img" aria-label="' + name + '"' + N + '>' + ICO[r.type] + '</svg>' + a;
     if (r.cx !== undefined){}
-    else if (r.type === 'quote') b = mine ? '<div class="auth"' + N + '><div class="au">' + inp(r, 'first', 'Имя') + inp(r, 'last', 'Фамилия') + '</div><div class="au cp">' + inp(r, 'caption', 'Книга, год') + '</div></div>'
+    else if (r.type === 'quote') b = mine ? '<div class="auth"' + N + '><div class="aus"><div class="au">' + inp(r, 'first', 'Имя') + inp(r, 'last', 'Фамилия') + '</div><div class="au cp">' + inp(r, 'caption', 'Подпись') + '</div></div></div>'
       : r.first || r.last || r.caption ? '<div class="auth"><p class="sig">' + esc(r.first) + ' <b class="up">' + esc(r.last) + '</b></p>' + (r.caption ? '<p class="sig cp">' + esc(r.caption) + '</p>' : '') + '</div>' : '';
-    if ((r.type === 'image' || r.type === 'video') && (mine || (r.note || '').trim())){   // комментарий: значок справа, поле открывается и сворачивается
+    if (r.type === 'image' && (mine || (r.note || '').trim())){   // комментарий: значок справа, поле открывается и сворачивается
       const on = noteOn.has(r.id), has = !!(r.note || '').trim();
       a += '<button type="button" class="mini cmb' + (has ? ' has' : '') + '" data-note' + N + ' aria-label="Комментарий" aria-expanded="' + on + '">' + NOTE + '</button>';
       if (on) b = mine ? '<div class="cm"' + N + '><textarea data-f="note" rows="1" aria-label="Комментарий" placeholder="Комментарий" maxlength="4000">' + esc(r.note || '') + '</textarea></div>' : '<p class="cm">' + esc(r.note) + '</p>';
@@ -539,7 +538,7 @@ const OL_EDITOR = (() => {
       return;
     }
     const id = cur, i = at(id); if (i < 0) return;
-    if (k === 'scripture'){ snap(); grp = null; setRows(rows().map(r => r.id === id ? olRow(k, { id, lang:bar.lastTr() }) : r)); changed(); grp = { k:'ref|' + id, t:0 }; bar.open(id); grp = { k:'ref|' + id, t:0 }; return; }
+    if (k === 'scripture'){ if (ctx.step) group('ref', id); else snap(); grp = null; setRows(rows().map(r => r.id === id ? olRow(k, { id, lang:bar.lastTr() }) : r)); changed(); grp = { k:'ref|' + id, t:0 }; bar.open(id); grp = { k:'ref|' + id, t:0 }; return; }
     let foc = id;
     act(() => {
       splice(i, 1, olRow(k, { id }));
@@ -703,6 +702,15 @@ const OL_EDITOR = (() => {
     try { await c.file(id, f); } finally { if (ctx === c){ busyPic.delete(id); draw(true); } }
   }
 
+  /* Ссылки в описании видео: пока печатают, узлы обновляются, только если сама ссылка появилась, изменилась или кончилась */
+  function relink(x, t){
+    if (comp) return;
+    const d = document.createElement('div'), sig = n => [...n.querySelectorAll('a')].map(a => a.textContent + '\n' + a.getAttribute('href')).join('\n'); d.innerHTML = linkHTML(t);
+    if (sig(d) === sig(x)) return;
+    const s = getSelection(), k = s.rangeCount && x.contains(s.anchorNode) ? offIn(x, s.anchorNode, s.anchorOffset) : -1;
+    x.innerHTML = d.innerHTML + (!t || t.endsWith('\n') ? '<br>' : '');
+    if (k >= 0) setCaret(x, k);
+  }
   /* ----- Чтение листа обратно в модель: после ввода браузером ----- */
   function reconcile(){
     const list = kids(), a = rows();
@@ -721,6 +729,7 @@ const OL_EDITOR = (() => {
         up(hit, z);
         if (!x.firstChild) x.append(document.createElement('br'));
         x.classList.toggle('e', !t);
+        if (a[i].type === 'video') relink(x, t);
         sync(hit);
       }
       if (hit){ changed(); if (cur !== hit) setCur(hit); }
@@ -979,7 +988,8 @@ const OL_EDITOR = (() => {
     if (d > 0 && r.type === 'quote') focus(r.id, { f:'first', off:0 }); else step(r.id, d);
   }
   function onClick(e){
-    const t = e.target.closest('button'), ln = e.target.closest('.ln'), id = ln && ln.dataset.id;
+    const t = e.target.closest('button'), ln = e.target.closest('.ln'), id = ln && ln.dataset.id, link = mine && e.target.closest('a.vl');
+    if (link && getSelection().isCollapsed){ e.preventDefault(); window.open(link.href, '_blank', 'noopener'); return; }   // в правке браузер ссылку сам не открывает
     if (!t && mine && id && id === off && getSelection().isCollapsed){ off = null; place(); return; }
     if (!t && mine && e.target.classList.contains('auth')){ focus(id, { f:'last', off:'end' }); return; }   // пустое место рядом с автором
     if (!t && mine && ctx.step && between(e)) return;
@@ -1162,5 +1172,5 @@ const OL_EDITOR = (() => {
     W = D = T = R = O = F = C0 = C1 = FILE = ctx = o = null; mine = false;
     ['--vh', '--vt'].forEach(k => document.documentElement.style.removeProperty(k));
   }
-  return { ICO, open, update, close, undo, redo, drop(id){ bar.stop(); E.blank(id); draw(true); changed(); }, focus, select, edit(id){ const r = row(id); if (!mine || !r) return; if (r.type === 'scripture' && !/#/.test(id) && r.ps){ focus(id, 0); return; } if (r.type === 'scripture') bar.open(id); else focus(id, 0); }, bar:id => bar.open(id), doc:() => o, car:() => car, node:el, on:() => !!R };
+  return { ICO, open, update, close, undo, redo, drop(id){ bar.stop(); E.blank(id); draw(true); changed(); }, focus, select, edit(id){ const r = row(id); if (!mine || !r) return; if (r.type === 'scripture' && !/#/.test(id) && r.ps){ focus(id, 0); return; } if (r.type === 'scripture') bar.open(id); else focus(id, 0); }, bar:id => bar.open(id), doc:() => o, car:() => car, cur:() => cur, node:el, on:() => !!R };
 })();
