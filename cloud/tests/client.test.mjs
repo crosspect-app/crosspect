@@ -912,7 +912,7 @@ describe('пространства, люди и серии (этап 10)', () =>
     const anna = await client('anna@x.pl');
     let list = await once((f) => anna.watchMembers('sp1', f));
     let a = list.find((p) => p.email === 'anna@x.pl');
-    assert.deepEqual(a, { key: 'anna@x.pl', email: 'anna@x.pl', role: 'preacher', firstName: 'Анна', lastName: 'Ковальская', tg: '', seenAt: 0, seen: false });
+    assert.deepEqual(a, { key: 'anna@x.pl', email: 'anna@x.pl', role: 'preacher', firstName: 'Анна', lastName: 'Ковальская', tg: '', seenAt: 0, seen: false, app: false });
     await anna.markSeen('sp1', 'anna@x.pl');
     const first = (await raw('spaces/sp1/members/anna@x.pl')).seenAt.toMillis();
     await new Promise((r) => setTimeout(r, 20));
