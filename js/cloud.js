@@ -107,7 +107,7 @@ async function spacesFor(email){
 }
 /* Сделать пространство текущим (слушатели запускает и останавливает вызывающий) */
 function useSpace(sp){
-  Object.assign(cloud, { space:sp.id, spaceName:sp.name, settings:sp.settings || {}, role:sp.role, member:sp.member, list:null, listError:'', fromCache:false, people:null });
+  Object.assign(cloud, { space:sp.id, spaceName:sp.name, settings:sp.settings || {}, role:sp.role, member:sp.member, list:null, listError:'', fromCache:false, people:null, appPreachers:false });
   LS.set('swp-space', sp.id);
   PREACHERS.length = 0;   // список авторов — из людей этого пространства (этап 10), придёт слушателем
   loadSlidesCache(sp.id);   // настройки слайдов этого пространства — последняя копия, пока не пришли из облака
@@ -155,6 +155,8 @@ function startListen(){
   if (isSpeaker()){ const m = cloud.member || {}; setPeople([{ key:myEmail(), email:myEmail(), role:'speaker', firstName:m.firstName || '', lastName:m.lastName || '', tg:'', seenAt:0, seen:false }]); }
   else if (cloud.api.watchMembers) cloud.peopleUnsub = cloud.api.watchMembers(cloud.space, list => setPeople(list), () => {});
   if (cloud.api.watchSeries) cloud.seriesUnsub = cloud.api.watchSeries(cloud.space, m => setSeriesData(m), () => {});
+  // авторы приходят только из SWP Planner (этап 11.17): в «О проповеди» нет «Ввести вручную»
+  if (cloud.api.appConfig) cloud.api.appConfig(space).then(c => { if (cloud.space === space) cloud.appPreachers = !!(c && c.preachers); }, () => {});
   if (canSpace()) migrateOps(cloud.space);   // операторы этапа 10.1 → люди с ролью «Оператор» (этап 10.1.2, space.js)
 }
 function stopListen(){

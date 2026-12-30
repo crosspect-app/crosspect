@@ -365,6 +365,69 @@ describe('участники', () => {
   });
 });
 
+describe('люди из SWP Planner (этап 11.17)', () => {
+  // Записи из приложения пишет его служба в обход правил: поле src, номер человека в приложении — pid
+  const fromApp = async (s, key, data) => env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'spaces', s, 'members', key), { src: 'app', pid: 'P1', addedAt: minutesAgo(10), ...data });
+  });
+  const onlyApp = async (s) => env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'spaces', s, 'config', 'app'), { preachers: true });
+  });
+  test('запись из приложения не правят и не удаляют ни редактор, ни админ', async () => {
+    await fromApp('sw', 'app@example.com', { email: 'app@example.com', role: 'speaker', firstName: 'Иван', lastName: 'Приложенцев' });
+    await fromApp('sw', 'app-p2', { role: 'operator', firstName: 'Оля', tg: 'olya_op' });
+    for (const who of ['ed', 'admin']) {
+      const db = as(who);
+      await assertFails(updateDoc(doc(db, 'spaces', 'sw', 'members', 'app@example.com'), { role: 'editor' }));
+      await assertFails(updateDoc(doc(db, 'spaces', 'sw', 'members', 'app@example.com'), { firstName: 'Пётр' }));
+      await assertFails(updateDoc(doc(db, 'spaces', 'sw', 'members', 'app-p2'), { tg: deleteField() }));
+      await assertFails(updateDoc(doc(db, 'spaces', 'sw', 'members', 'app-p2'), { src: deleteField() }));
+      await assertFails(deleteDoc(doc(db, 'spaces', 'sw', 'members', 'app@example.com')));
+      await assertFails(deleteDoc(doc(db, 'spaces', 'sw', 'members', 'app-p2')));
+    }
+    // поле src вручную не поставить
+    await assertFails(setDoc(doc(as('ed'), 'spaces', 'sw', 'members', 'x@example.com'), {
+      email: 'x@example.com', role: 'operator', src: 'app', addedBy: PEOPLE.ed, addedAt: serverTimestamp(),
+    }));
+  });
+  test('человек из приложения отмечает свой вход, больше ничего', async () => {
+    const env2 = 'app@example.com';
+    await fromApp('sw', env2, { email: env2, role: 'speaker', firstName: 'Иван' });
+    await fromApp('closed', env2, { email: env2, role: 'preacher', firstName: 'Иван' });
+    const me = env.authenticatedContext('app', { email: env2, email_verified: true }).firestore();
+    await assertSucceeds(getDoc(doc(me, 'spaces', 'sw', 'members', env2)));
+    await assertSucceeds(updateDoc(doc(me, 'spaces', 'sw', 'members', env2), { seenAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(doc(me, 'spaces', 'closed', 'members', env2), { seenAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(me, 'spaces', 'closed', 'members', env2), { firstName: 'Ваня' }));
+    await assertFails(updateDoc(doc(me, 'spaces', 'closed', 'members', env2), { seenAt: minutesAgo(1) }));
+    await assertFails(deleteDoc(doc(me, 'spaces', 'closed', 'members', env2)));
+  });
+  test('если авторы приходят из приложения, вручную их не добавить, остальных — можно', async () => {
+    await onlyApp('sw');
+    const add = (key, role, who = 'ed', s = 'sw') => setDoc(doc(as(who), 'spaces', s, 'members', key), {
+      ...(key.includes('@') ? { email: key } : {}), role, firstName: 'Новый', addedBy: PEOPLE[who], addedAt: serverTimestamp(),
+    });
+    await assertFails(add('n1@example.com', 'preacher'));
+    await assertFails(add('n2@example.com', 'speaker'));
+    await assertFails(add('p-guest01', 'preacher'));
+    await assertFails(add('n3@example.com', 'speaker', 'admin'));
+    await assertSucceeds(add('n4@example.com', 'editor'));
+    await assertSucceeds(add('p-oper02', 'operator'));
+    await assertSucceeds(add('n5@example.com', 'speaker', 'ed', 'closed'));   // в другом пространстве — как раньше
+    // в автора не превратить, а прежних авторов, добавленных вручную, править можно
+    await assertFails(updateDoc(doc(as('ed'), 'spaces', 'sw', 'members', 'n4@example.com'), { role: 'preacher' }));
+    await assertFails(updateDoc(doc(as('ed'), 'spaces', 'sw', 'members', 'p-oper02'), { role: 'speaker' }));
+    await assertSucceeds(updateDoc(doc(as('ed'), 'spaces', 'sw', 'members', PEOPLE.ivan), { lastName: 'Иванов' }));
+    await assertSucceeds(updateDoc(doc(as('ed'), 'spaces', 'sw', 'members', PEOPLE.ivan), { role: 'speaker' }));
+    await assertSucceeds(updateDoc(doc(as('ed'), 'spaces', 'sw', 'members', PEOPLE.ivan), { role: 'editor' }));
+    await assertSucceeds(deleteDoc(doc(as('ed'), 'spaces', 'sw', 'members', PEOPLE.petr)));
+    // config/app форма не пишет
+    await assertFails(setDoc(doc(as('ed'), 'spaces', 'closed', 'config', 'app'), { preachers: true }));
+    await assertFails(setDoc(doc(as('admin'), 'spaces', 'closed', 'config', 'app'), { preachers: true }));
+    await assertSucceeds(getDoc(doc(as('ed'), 'spaces', 'sw', 'config', 'app')));
+  });
+});
+
 describe('проповеди: чтение', () => {
   test('редактор и админ видят всё', async () => {
     for (const who of ['ed', 'admin']) {

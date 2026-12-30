@@ -222,13 +222,18 @@ export function createCloudAPI(fb){
 
     /* ----- люди пространства (этапы 10 и 10.1.2): spaces/{s}/members/{ключ} -----
        Ключ — почта (с ней человек входит в форму) или p-<случайный> у людей без почты (гость-автор, оператор).
-       Строка: { key, email, role, firstName, lastName, tg, seenAt (мс, последний вход), seen } */
+       Строка: { key, email, role, firstName, lastName, tg, seenAt (мс, последний вход), seen, app — из SWP Planner (этап 11.17) } */
     watchMembers(space, onList, onError){
       return F.onSnapshot(F.collection(db, 'spaces', space, 'members'), snap => {
         onList(snap.docs.map(d => { const x = d.data(); return { key: d.id, email: x.email || (d.id.includes('@') ? d.id : ''),
           role: x.role === 'admin' ? 'editor' : x.role === 'claude' ? 'operator' : x.role || 'preacher', firstName: x.firstName || '', lastName: x.lastName || '',
-          tg: x.tg || '', seenAt: ms(x.seenAt), seen: !!x.seenAt }; }));
+          tg: x.tg || '', seenAt: ms(x.seenAt), seen: !!x.seenAt, app: !!x.src }; }));
       }, onError);
+    },
+    /* Связь с SWP Planner (этап 11.17): config/app пишет служба приложения. preachers: true — авторов и проповедников
+       в это пространство приносит только приложение. Нет документа или нет доступа — {} */
+    async appConfig(space){
+      try { const s = await F.getDoc(F.doc(db, 'spaces', space, 'config', 'app')); return s.exists() ? s.data() : {}; } catch(e){ return {}; }
     },
     /* p: { email?, role, firstName, lastName, tg? }. Возвращает ключ записи; почта уже есть — ошибка 'exists' */
     async addMember(space, me, p){

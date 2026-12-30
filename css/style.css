@@ -1064,6 +1064,9 @@ html[data-theme=light] :is(.btn.hd-done,.btn.sp-save):hover{background:#3a3834;b
 .sp-tg .sp-check{flex:none}
 .sp-mail{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
 .sp-role{color:var(--muted)}
+.sp-app{display:inline-flex;align-items:center;gap:3px;margin-left:8px;font-size:11px;color:var(--faint);white-space:nowrap;vertical-align:middle}
+.sp-app .ic svg{width:11px;height:11px}
+.sp-locked .sp-cell,.sp-locked .sp-tg{color:var(--muted)}   /* этап 11.17: запись из SWP Planner в правке — только текстом */
 .sp-seen{font-size:12px;color:var(--faint)}
 .sp-seen.on{color:var(--muted)}
 .sp-del-off{display:inline-flex}

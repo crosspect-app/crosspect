@@ -31,7 +31,7 @@ function preacherField(){
       ...list.map(k => ({ label:label(k), on:k === preacherKey(m) && names.style.display === 'none', pick:() => { Object.assign(m, splitPreacher(k)); delete m.noAuthor; upd(); show(); recheck(); } })),
       { sep:true },
       { label:'Без автора', on:!!m.noAuthor && !preacherKey(m), pick:() => { Object.assign(m, { firstName:'', lastName:'', noAuthor:true }); upd(); show(); recheck(); } },
-      { label:'Ввести вручную', cls:'man', on:names.style.display !== 'none', pick:() => { m.firstName = ''; m.lastName = ''; delete m.noAuthor; first.value = ''; last.value = ''; upd(); show('manual'); recheck(); first.focus(); } }]) },
+      cloud.appPreachers ? null : { label:'Ввести вручную', cls:'man', on:names.style.display !== 'none', pick:() => { m.firstName = ''; m.lastName = ''; delete m.noAuthor; first.value = ''; last.value = ''; upd(); show('manual'); recheck(); first.focus(); } }].filter(Boolean)) },
     text, ic('down'));
   show(manualNow ? 'manual' : '');
   return h('div', { class:'field author-field' }, h('span', { class:'lbl', text:'Автор' }), trig, names);

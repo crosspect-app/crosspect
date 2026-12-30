@@ -20,6 +20,10 @@
 const FREE_SERIES = 'Свободная тема';
 const ROLE_LABEL = { editor:'Редактор', preacher:'Автор', speaker:'Проповедник', operator:'Оператор' };   // speaker видит только свои конспекты и только «Текст» (этап 11.8); preacher в данных — «Автор»
 const NO_LOGIN = { operator:'Оператор в форму не входит' };
+/* Люди из SWP Planner (этап 11.17): запись меняется только в приложении. Если авторы приходят оттуда, вручную их не добавить */
+const APP_ROLES = ['preacher', 'speaker'];
+const APP_TIP = 'Добавлен из SWP Planner, меняется только там';
+const appMark = () => h('span', { class:'sp-app', title:APP_TIP }, ic('lock'), 'из приложения');
 const canSpace = () => cloudOn() && (cloud.role === 'admin' || cloud.role === 'editor');
 /* Пространства, которые человек настраивает: админ — все, редактор — те, где он редактор */
 const setupSpaces = () => cloudOn() ? cloud.spaces.filter(sp => sp.role === 'admin' || sp.role === 'editor') : [];
@@ -233,6 +237,7 @@ function spwSelect(id, tab){
     if (api.watchSlides) me.off.push(api.watchSlides(id, cfg => { if (live()){ me.slides = cfg || null; renderSpaceSheet(); } }, () => {}));
     if (api.spaceUsage) api.spaceUsage(id).then(u => { if (live()){ me.usage = u; renderSpaceSheet(); } }, () => {});
   }
+  if (api.appConfig) api.appConfig(id).then(c => { if (live()){ me.appPreachers = !!(c && c.preachers); renderSpaceSheet(); } }, () => {});
   migrateOps(id);
   drawSpace();
 }
@@ -386,11 +391,18 @@ function peopleTable(){
       txt(p.lastName), txt(p.firstName), txt(p.email, 'sp-mail'),
       h('span', { class:'sp-tg' }, txt(p.tg ? '@' + p.tg : ''),
         p.tg ? iconBtn('telegram', 'Проверить: откроется профиль в Telegram, посмотрите, тот ли это человек', () => openTgProfile(p.tg), 'sp-check') : null),
-      txt(ROLE_LABEL[p.role] || p.role, 'sp-role'), seen(p), h('span')));
+      h('span', { class:'sp-role' }, ROLE_LABEL[p.role] || p.role, p.app ? appMark() : null), seen(p), h('span')));
   } else {
     const E = SPW.edit;
+    const roleKeys = r => Object.keys(ROLE_LABEL).filter(k => !SPW.appPreachers || !APP_ROLES.includes(k) || (!r.isNew && APP_ROLES.includes(r.orig.role)));
     rows = E.rows.filter(r => !r.del).map(r => {
       const id = r.key || r.tmp;
+      if (r.app){
+        const txt = (v, cls) => h('span', { class:'sp-cell' + (cls ? ' ' + cls : ''), text:v || '' });
+        return h('div', { class:'sp-row sp-locked', role:'row', 'data-key':r.key, 'data-email':r.email || null, title:APP_TIP },
+          txt(r.lastName), txt(r.firstName), txt(r.email, 'sp-mail'), txt(r.tg ? '@' + r.tg : '', 'sp-tg'),
+          h('span', { class:'sp-role' }, ROLE_LABEL[r.role] || r.role, appMark()), seen(r), h('span'));
+      }
       const inp = (k, ph, extra) => h('input', Object.assign({ class:'input', value:r[k] || '', placeholder:ph, 'aria-label':ph, autocomplete:'off',
         oninput:e => { r[k] = e.target.value; } }, extra || {}));
       const mail = self(r) ? h('span', { class:'sp-mail', title:'Свою почту вам поменяет админ', text:r.email })
@@ -399,13 +411,13 @@ function peopleTable(){
         autocomplete:'off', autocapitalize:'off', spellcheck:'false', oninput:e => { r.tg = e.target.value; } }));
       const role = self(r) ? h('span', { class:'sp-role', title:'Свою роль вам поменяет админ', text:ROLE_LABEL[r.role] || r.role })
         : h('label', { class:'hf-sel' }, h('select', { 'aria-label':'Роль', onchange:e => { r.role = e.target.value; } },
-          Object.keys(ROLE_LABEL).map(k => h('option', { value:k, text:ROLE_LABEL[k], selected:r.role === k }))), ic('down'));
+          roleKeys(r).map(k => h('option', { value:k, text:ROLE_LABEL[k], selected:r.role === k }))), ic('down'));
       const del = self(r) ? h('span') : iconBtn('trash', r.isNew ? 'Убрать строку' : 'Убрать из пространства', () => { r.del = true; drawSpace(); }, 'danger');
       return h('div', { class:'sp-row' + (r.isNew ? ' sp-new' : ''), role:'row', 'data-key':r.key || null, 'data-email':r.email || null, 'data-tmp':r.tmp || null },
         inp('lastName', 'Фамилия', { maxlength:'100' }), inp('firstName', 'Имя', { maxlength:'100' }), mail, tg, role, seen(r), del, errLine(E.err[id]));
     });
     rows.push(h('div', { class:'sp-row sp-addline', role:'row' }, h('button', { type:'button', class:'btn ghost small sp-addrow', onclick:() => {
-      SPW.edit.rows.push({ tmp:'n' + Math.random().toString(36).slice(2, 8), isNew:true, firstName:'', lastName:'', email:'', tg:'', role:'preacher' });
+      SPW.edit.rows.push({ tmp:'n' + Math.random().toString(36).slice(2, 8), isNew:true, firstName:'', lastName:'', email:'', tg:'', role:SPW.appPreachers ? 'operator' : 'preacher' });
       drawSpace();
       const ins = settingsOverlay.querySelectorAll('.sp-people .sp-new input[aria-label="Фамилия"]');
       if (ins.length) ins[ins.length - 1].focus();
@@ -424,6 +436,7 @@ function checkPeople(E){
   const touched = (r, k) => r.isNew || String(r[k] || '') !== String(r.orig[k] || '');
   const dup = (r, other, k, m) => { const t = touched(r, k) || !touched(other, k) ? r : other, tid = t.key || t.tmp; if (!E.err[tid]) E.err[tid] = m; };
   live.forEach(r => {
+    if (r.app){ if (r.email) mails.set(r.email, r); if (r.tg) tgs.set(String(r.tg).toLowerCase(), r); return; }
     const id = r.key || r.tmp, bad = m => { if (!E.err[id]) E.err[id] = m; };
     r.firstName = normName(r.firstName); r.lastName = normName(r.lastName);
     r.email = String(r.email || '').trim().toLowerCase();
@@ -456,7 +469,7 @@ async function savePeople(sid){
     try { await api.removeMember(sid, r.key); r.done = true; } catch(e){ failed = true; r.del = false; E.err[r.key] = cloudExplain(e) || 'Не получилось убрать'; }
   }
   E.rows = E.rows.filter(r => !r.done);
-  for (const r of E.rows.filter(x => !x.del)){
+  for (const r of E.rows.filter(x => !x.del && !x.app)){
     if (r.isNew){
       try { await api.addMember(sid, cloud.user, { email:r.email, role:r.role, firstName:r.firstName, lastName:r.lastName, tg:r.tg }); r.isNew = false; r.orig = clone(r); r.saved = true; }
       catch(e){ fail(r, e, 'Не получилось добавить'); }
