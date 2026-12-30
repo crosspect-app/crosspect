@@ -590,6 +590,7 @@ def test_all_translations(browser, base_url):
 
 def test_book_file_unavailable(browser, base_url):
     ctx, pg = sheet(browser, base_url, WEB)
+    pg.route("**/data/bibles/**", lambda r: r.abort())   # и перевод целиком: с ним текст пришёл бы и без файла книги
     pg.route("**/data/bible/ru/41.json*", lambda r: r.abort())
     put(pg, 1, 0)
     add(pg, "scripture")
