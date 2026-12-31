@@ -187,9 +187,11 @@
       if (speaker(S(load(), space))){ setTimeout(() => onError(denied()), 0); return () => {}; }
       const f = () => { const x = S(load(), space); onList(Object.keys(x.members).map(key => { const m = x.members[key];
         return { key, email:m.email || (key.includes('@') ? key : ''), role:m.role === 'admin' ? 'editor' : m.role === 'claude' ? 'operator' : m.role, firstName:m.firstName || '', lastName:m.lastName || '',
-          tg:m.tg || '', seenAt:m.seenAt || 0, seen:!!m.seenAt }; })); };
+          tg:m.tg || '', seenAt:m.seenAt || 0, seen:!!m.seenAt, app:!!m.src }; })); };
       listeners.add(f); setTimeout(f, 0); return () => listeners.delete(f);
     },
+    /* связь с SWP Planner (этап 11.17): в тестах — x.app пространства */
+    async appConfig(space){ const x = S(load(), space); return (x && x.app) || {}; },
     async addMember(space, who, p){
       offline();
       const db = load(), x = S(db, space);

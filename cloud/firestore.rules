@@ -173,27 +173,42 @@ service cloud.firestore {
           || (key == me() && request.resource.data.seenAt == request.time);
       }
 
+      // Связь с SWP Planner (этап 11.17): записи людей с полем src (и pid — номер человека в приложении) пишет только служба
+      // приложения, в обход правил. В форме их не правят и не удаляют. Если в пространстве есть config/app с preachers: true,
+      // авторов и проповедников вручную не добавить: они приходят только из приложения.
+      function APP_ROLES() { return ['preacher', 'speaker']; }
+      function appPreachers(s) {
+        return exists(/databases/$(database)/documents/spaces/$(s)/config/app)
+          && get(/databases/$(database)/documents/spaces/$(s)/config/app).data.get('preachers', false) == true;
+      }
+
       match /members/{key} {
         allow get: if isMember(s) || (signedIn() && key == me());   // проповедник — только свою запись (имя и фамилия)
         allow list: if isMember(s);
         allow create: if isEditor(s)
           && validMember(key, request.resource.data)
+          && !(request.resource.data.role in APP_ROLES() && appPreachers(s))
           && !('seenAt' in request.resource.data)
           && request.resource.data.addedBy == me()
           && request.resource.data.addedAt == request.time;
         // Админ и редактор правят всех (роль — только editor, preacher, speaker или operator). Проповедник у себя отмечает
         // только вход (seenAt). Каждый участник может поправить
         // своё имя и фамилию и отметить вход (seenAt); так и со старой ролью admin, которую validMember не пропустит.
-        allow update: if request.resource.data.get('addedBy', null) == resource.data.get('addedBy', null)
+        // Запись из приложения SWP Planner (src, этап 11.17): человек отмечает только свой вход, остальное пишет служба приложения.
+        allow update: if ('src' in resource.data)
+          ? (key == me() && seenOk(key) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenAt'])
+             && (isMember(s) || isSpeaker(s)))
+          : request.resource.data.get('addedBy', null) == resource.data.get('addedBy', null)
           && request.resource.data.get('addedAt', null) == resource.data.get('addedAt', null)
           && seenOk(key)
+          && !(request.resource.data.role in APP_ROLES() && !(resource.data.role in APP_ROLES()) && appPreachers(s))
           && ((isMember(s) && key == me()
                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['firstName', 'lastName', 'seenAt'])
                && optStr(request.resource.data, 'firstName', 100) && optStr(request.resource.data, 'lastName', 100))
               || (key == me() && isSpeaker(s)
                   && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenAt']))
               || (isEditor(s) && validMember(key, request.resource.data)));
-        allow delete: if isEditor(s);
+        allow delete: if isEditor(s) && !('src' in resource.data);
       }
 
       // ---------- настройки слайдов (этап 7.1) и серии проповедей (этап 10) ----------
