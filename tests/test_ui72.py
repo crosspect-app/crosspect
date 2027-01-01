@@ -183,7 +183,7 @@ def test_layout_keeps_proportions_on_any_screen(browser, base_url):
     ctx, page = cloud_page(browser, base_url, user=ADMIN, members=MEMBERS, sermons={"s1": three_slides()})
     page.evaluate("() => { const db = fakeCloud.db(); db.prefs = { 'admin@x.pl':{ v:4, film:0.18, paper:0.4 } }; fakeCloud.put(db); localStorage.removeItem('swp-layout'); }")
     shares = []
-    for w in (1900, 1280):
+    for w in (1900, 1680):   # уже лист упирается в ряд вариантов (test_stage119)
         page.set_viewport_size({"width": w, "height": 900})
         page.evaluate("history.replaceState(null, '', location.pathname + '#list')")
         page.reload()

@@ -3,7 +3,7 @@
 
 ## Когда и из чего
 - `OL_PANELS.tri()` (`ol-panels.js`): окно от 1000 px, не телефон. `fit()` ставит `html[data-cols]` = 0, 1 или 3. `TX.shape` (`texttab.js`) — `tri`, `text` или `slides`; последние два — вкладки узкого окна.
-- Стол `OL_PANELS.use(src)`: `src.sides()` отдаёт `{ left, right }` — ленту (`.film`) и слайд (`.sv` со `.stage` и `.side`). Стили — `css/tri.css`, ширины — `--grid` из `layout.js`.
+- Стол `OL_PANELS.use(src)`: `src.sides()` отдаёт `{ left, right }` — ленту (`.film`) и слайд (`.sv` со `.stage` и `.side`). Стили — `css/tri.css`, ширины — `--grid` из `layout.js`. Нижний предел листа — ряд вариантов `#opts` (`paperMin`); изменились слова или шрифт ряда — поправить `LAY_OPTS` и `LAY_OPTS_FULL` (проверяет `test_sheet_not_narrower_than_kinds_row`).
 - «Мои конспекты» — `OL_PANELS.mine()`, список поверх ленты, пункт «⋯».
 
 ## Один выбранный слайд

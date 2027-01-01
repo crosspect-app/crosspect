@@ -123,7 +123,7 @@
 
 /* Выбор и подсказки лежат поверх листа и места в нём не занимают */
 :where(.cols) #opts{position:absolute;z-index:4;left:10px;height:36px;display:flex;align-items:center;gap:0;font-size:15px;white-space:nowrap}
-:where(.cols) #opts button{height:32px;border:0;border-radius:8px;background:none;padding:0 9px;color:var(--mut);font-weight:500}
+:where(.cols) #opts button{flex:none;height:32px;border:0;border-radius:8px;background:none;padding:0 9px;color:var(--mut);font-weight:500}
 :where(.cols) #opts [data-add=note]{color:var(--op-b);font-weight:600}
 :where(.cols) #opts.pick{height:auto;min-height:0;padding:4px;border-radius:12px;background:#2b2925;box-shadow:0 0 0 1px var(--line),0 8px 22px var(--shade)}
 :where(.cols) #opts.pick button{height:36px;color:#fff;font-weight:600}:where(.cols) #opts.pick [data-add=note]:not(:hover,:active){color:#bfa5e6}
@@ -197,7 +197,8 @@ html.mine-over:not([data-cols="0"]) :where(.cols) .veil{display:block;position:a
 @keyframes hit{0%,40%{box-shadow:0 0 0 3px var(--ring)}}
 
 /* Ряд вариантов не шире листа: не поместился — прокручивается */
-html:not([data-cols="0"]) :where(.cols) #opts:not(.pick){max-width:calc(100% - 2*var(--px) - 10px);overflow-x:auto;scrollbar-width:none}
+.cols.tri.tight #opts:not(.pick) button{padding:0 6px}   /* узкий лист; ширины ряда — LAY_OPTS в layout.js */
+html:not([data-cols="0"]) :where(.cols) #opts:not(.pick){max-width:calc(100% - var(--px) - 22px);overflow-x:auto;scrollbar-width:none}
 @media (max-width:760px){
   :where(.cols) .scr{padding:12px max(20px, env(safe-area-inset-right)) 40vh max(20px, env(safe-area-inset-left))}
   :where(.cols) #opts:not(.pick){right:-20px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent)}

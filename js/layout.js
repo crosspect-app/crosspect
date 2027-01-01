@@ -10,6 +10,11 @@ const LAY_MIN = { film:176, paper:380, slide:380 };       // px
 const LAY_MAX = { film:0.25, paper:0.62 };                // доля
 const LAY_CAP = { film:268, paper:820 };                  // px — пока ширину не меняли: на большом экране лишнее достаётся слайду
 const LAY_PAD = 48, LAY_HID = 52;                         // поля вокруг листа; лента скрыта — остаётся кнопка
+const LAY_OPTS = 510, LAY_OPTS_FULL = 552, LAY_EDGE = 22;   // ряд вариантов на листе («Заставка … Оператору»): плотный (.tight) и обычный; его отступы от поля слева и края листа справа (#opts, css/sheet.css)
+/* Уже этого лист не сузить: ряд вариантов помещается целиком. Поле листа (--px) зависит от экрана; 10 — полоса прокрутки */
+const paperFor = row => { const c = mainEl.querySelector('.cols.tri'); return row + LAY_EDGE + 10 + (c && parseFloat(getComputedStyle(c).getPropertyValue('--px')) || 40); };
+const paperMin = () => paperFor(LAY_OPTS);
+const layMin = k => k === 'paper' ? paperMin() : LAY_MIN[k];
 const LAYOUT_SAVE_MS = 1500, NAVS = ['thumb', 'list', 'hide'];
 function normLayout(o){
   o = o && typeof o === 'object' && o.v === 4 ? o : {};
@@ -17,13 +22,16 @@ function normLayout(o){
   const nav = NAVS.includes(o.nav) ? o.nav : 'thumb';
   return { v:4, film:w('film'), paper:w('paper'), nav, last:o.last === 'list' || nav === 'list' ? 'list' : 'thumb' };
 }
-/* Ширины в пикселях: доли → px, нижние пределы; слайду — не меньше LAY_MIN.slide, сначала сужается лист, потом лента */
+/* Ширины в пикселях: доли → px, нижние пределы; слайду — не меньше LAY_MIN.slide. Не хватает места — сужается лист до ряда вариантов (paperMin), потом лента,
+   и только в совсем узком окне лист уже ряда: тогда ряд прокручивается */
 function layoutPx(total){
-  const px = k => { const w = Math.max(LAY_MIN[k], Math.round(layout[k] * total)); return layout[k] === LAYOUT_DEFAULT[k] ? Math.min(LAY_CAP[k], w) : w; };
+  const px = k => { const w = Math.max(layMin(k), Math.round(layout[k] * total)); return layout[k] === LAYOUT_DEFAULT[k] ? Math.min(LAY_CAP[k], w) : w; };
   const out = { film:layout.nav === 'hide' ? LAY_HID : px('film'), paper:px('paper') + LAY_PAD };
   let over = out.film + out.paper - (total - LAY_MIN.slide);
-  if (over > 0){ const d = Math.min(over, out.paper - LAY_MIN.paper); out.paper -= d; over -= d; }
-  if (over > 0 && layout.nav !== 'hide') out.film -= Math.min(over, out.film - LAY_MIN.film);
+  const cut = (k, min) => { const d = Math.max(0, Math.min(over, out[k] - min)); out[k] -= d; over -= d; };
+  cut('paper', paperMin() + LAY_PAD);
+  if (layout.nav !== 'hide') cut('film', LAY_MIN.film);
+  cut('paper', LAY_MIN.paper);
   return out;
 }
 let layout = (() => { try { return normLayout(JSON.parse(LS.get('swp-layout') || 'null')); } catch(e){ return normLayout(null); } })();
@@ -73,6 +81,7 @@ function applyLayout(){
   const c = mainEl.querySelector('.cols.tri'); if (!c) return;
   const px = layoutPx(c.clientWidth || document.documentElement.clientWidth);
   c.style.setProperty('--grid', px.film + 'px ' + px.paper + 'px minmax(0,1fr)');
+  c.classList.toggle('tight', px.paper - LAY_PAD < paperFor(LAY_OPTS_FULL));
   if (!c.querySelector('.sv-resize')) ['film', 'paper'].forEach(k => c.append(h('div', { class:'sv-resize', 'data-k':k, role:'separator', 'aria-orientation':'vertical', title:'Потяните, чтобы изменить ширину' })));
   const [a, b] = c.querySelectorAll('.sv-resize'); a.style.left = px.film + 'px'; a.hidden = layout.nav === 'hide'; b.style.left = px.film + px.paper + 'px';
 }
@@ -87,7 +96,7 @@ mainEl.addEventListener('pointerdown', e => {
   const move = ev => {
     const w = (k === 'film' ? w0.film : w0.paper - LAY_PAD) + ev.clientX - x0, other = k === 'film' ? w0.paper : w0.film + LAY_PAD;
     const hi = Math.min(LAY_MAX[k] * total, total - LAY_MIN.slide - other);
-    layout[k] = Math.round(Math.max(LAY_MIN[k], Math.min(hi, w)) / total * 10000) / 10000;
+    layout[k] = Math.round(Math.max(layMin(k), Math.min(hi, w)) / total * 10000) / 10000;
     applyLayout();
   };
   const up = () => {

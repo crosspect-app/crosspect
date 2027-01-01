@@ -189,8 +189,8 @@ def test_drag_borders(wide):
     open_sermon(wide, doc(OTHERS))
     b = wide.locator(".sv-resize[data-k=paper]").bounding_box()
     w = wide.evaluate("document.querySelector('.paper').clientWidth")
-    wide.mouse.move(b["x"] + 5, 400); wide.mouse.down(); wide.mouse.move(b["x"] - 75, 400, steps=4); wide.mouse.up()
-    assert abs(wide.evaluate("document.querySelector('.paper').clientWidth") - (w - 80)) <= 2
+    wide.mouse.move(b["x"] + 5, 400); wide.mouse.down(); wide.mouse.move(b["x"] + 85, 400, steps=4); wide.mouse.up()
+    assert abs(wide.evaluate("document.querySelector('.paper').clientWidth") - (w + 80)) <= 2
     wide.evaluate("resetLayout()")
     assert wide.evaluate("document.querySelector('.paper').clientWidth") == w
 
@@ -284,3 +284,24 @@ def test_split_under_slide(wide):
         wide.evaluate("id => selectBlock(id)", id)
         assert ub(wide, "Разделить: по нескольку стихов на слайде").count() == 0, id
         assert ub(wide, "Следующий стих — новым слайдом").count() == 1, id
+
+
+@pytest.mark.parametrize("w", [1000, 1280, 1366, 1536, 1920])
+def test_sheet_not_narrower_than_kinds_row(browser, base_url, w):
+    """Лист сузили до упора: ряд «Заставка … Оператору» помещается целиком; в узком окне — прокручивается, но кнопки не наезжают."""
+    ctx, pg = sheet(browser, base_url, {"viewport": {"width": w, "height": 700}}, "Всем привет", "")
+    grip = pg.locator('.sv-resize[data-k="paper"]').bounding_box()
+    pg.mouse.move(grip["x"] + grip["width"] / 2, 400)
+    pg.mouse.down()
+    pg.mouse.move(60, 400, steps=4)
+    pg.mouse.up()
+    pg.locator(".rows .ln").last.click()
+    pg.wait_for_selector("#opts:not([hidden])")
+    g = pg.evaluate("""() => { const O = document.querySelector('#opts'), b = [...O.children], r = x => x.getBoundingClientRect();
+      return { n:b.length, cut:b.some(x => x.scrollWidth > x.clientWidth), lap:b.some((x, i) => i && r(x).left < r(b[i - 1]).right - .5), roll:O.scrollWidth - O.clientWidth,
+        out:r(O).right - r(document.querySelector('.paper')).right, slide:r(document.querySelector('.cols>.sv')).width, over:document.documentElement.scrollWidth - innerWidth }; }""")
+    assert g["n"] == 7 and not g["cut"] and not g["lap"] and g["out"] <= 0 and g["over"] <= 0
+    assert g["slide"] >= 379
+    if w >= 1280:
+        assert g["roll"] <= 0
+    ctx.close()
