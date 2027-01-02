@@ -10,7 +10,7 @@ const LAY_MIN = { film:176, paper:380, slide:380 };       // px
 const LAY_MAX = { film:0.25, paper:0.62 };                // доля
 const LAY_CAP = { film:268, paper:820 };                  // px — пока ширину не меняли: на большом экране лишнее достаётся слайду
 const LAY_PAD = 48, LAY_HID = 52;                         // поля вокруг листа; лента скрыта — остаётся кнопка
-const LAY_OPTS = 516, LAY_OPTS_FULL = 558, LAY_EDGE = 22;   // ряд вариантов на листе («Заставка … Оператору»): плотный (.tight) и обычный, с запасом 6 px — на разных системах буквы разной ширины; его отступы от поля слева и края листа справа (#opts, css/sheet.css)
+const LAY_OPTS = 510, LAY_OPTS_FULL = 558, LAY_EDGE = 22;   // ряд вариантов на листе («Заставка … Оператору»): плотный (.tight) и обычный, с запасом 6–7 px — на разных системах буквы разной ширины; его отступы от поля слева и края листа справа (#opts, css/sheet.css)
 /* Уже этого лист не сузить: ряд вариантов помещается целиком. Поле листа (--px) зависит от экрана; 10 — полоса прокрутки */
 const paperFor = row => { const c = mainEl.querySelector('.cols.tri'); return row + LAY_EDGE + 10 + (c && parseFloat(getComputedStyle(c).getPropertyValue('--px')) || 40); };
 const paperMin = () => paperFor(LAY_OPTS);

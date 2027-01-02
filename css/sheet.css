@@ -197,7 +197,7 @@ html.mine-over:not([data-cols="0"]) :where(.cols) .veil{display:block;position:a
 @keyframes hit{0%,40%{box-shadow:0 0 0 3px var(--ring)}}
 
 /* Ряд вариантов не шире листа: не поместился — прокручивается */
-.cols.tri.tight #opts:not(.pick) button{padding:0 6px}   /* узкий лист; ширины ряда — LAY_OPTS в layout.js */
+.cols.tri.tight #opts:not(.pick) button{padding:0 5.5px}   /* узкий лист; ширины ряда — LAY_OPTS в layout.js */
 html:not([data-cols="0"]) :where(.cols) #opts:not(.pick){max-width:calc(100% - var(--px) - 22px);overflow-x:auto;scrollbar-width:none}
 @media (max-width:760px){
   :where(.cols) .scr{padding:12px max(20px, env(safe-area-inset-right)) 40vh max(20px, env(safe-area-inset-left))}
