@@ -196,8 +196,7 @@ def test_layout_keeps_proportions_on_any_screen(browser, base_url):
     # очень широкие колонки на маленьком экране: слайду всё равно хватает места
     page.evaluate("setLayout({ v:4, film:0.25, paper:0.62 })")
     page.set_viewport_size({"width": 1200, "height": 900})
-    page.wait_for_timeout(200)
-    assert page.evaluate("document.querySelector('.cols>.sv').getBoundingClientRect().width") >= 378
+    page.wait_for_function("document.querySelector('.cols>.sv').getBoundingClientRect().width >= 378", timeout=5000)   # пересчёт колонок приходит не сразу
     ctx.close()
 
 

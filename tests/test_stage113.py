@@ -564,14 +564,14 @@ def test_all_translations(browser, base_url):
     ctx, pg = sheet(browser, base_url, WEB, {"type": "scripture", "lang": "ru", "book": 43, "chapter": 3, "sel": [16], "verses": []})
     seen = []
     pg.locator(".tr").click()
-    for lang, n in (("RU", 6), ("UA", 5), ("PL", 7), ("EN", 4)):
+    for lang, n in (("RU", 7), ("UA", 5), ("PL", 7), ("EN", 4)):
         pg.locator(".lgs button", has_text=lang).click()
         codes = pg.evaluate("[...document.querySelectorAll('.stp button')].map(b => b.dataset.z.slice(2))")
         assert codes[-1] == "__own"   # последняя ячейка — «Свой перевод»
         codes = codes[:-1]
         assert len(codes) == n
         seen += codes
-    assert sorted(seen) == sorted(pg.evaluate("Object.keys(OL_TR)")) and len(seen) == 22
+    assert sorted(seen) == sorted(pg.evaluate("Object.keys(OL_TR)")) and len(seen) == 23
     for c in seen:
         pg.locator(".lgs button").nth(pg.evaluate("c => ['ru', 'uk', 'pl', 'en'].indexOf(LANGS[c].group)", c)).click()
         pg.locator(f".stp [data-z='t:{c}']").click()
@@ -579,7 +579,7 @@ def test_all_translations(browser, base_url):
         assert (rows(pg)[1]["chapter"], rows(pg)[1]["sel"]) == (3, [16])
         pg.locator(".trb").click()
     pg.keyboard.press("Escape")
-    pg.locator(".pl button").first.click()   # ветхозаветное место: переводов только Нового Завета в списке нет
+    pg.locator(".pl button").first.click()   # Бытие: нет переводов только Нового Завета и Десницкого (у него не все книги)
     pg.locator(".stp [data-z='b:1']").click()
     pg.locator(".stp button").first.click()
     pg.locator(".trb").click()
